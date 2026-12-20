@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#100d12" />
+    <title>RISE — Train beyond limits</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wolf-backdrop" aria-hidden="true">
+      <img class="wolf-art" src="Wolf.jpg" alt="" />
+      <span></span>
+    </div>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="RISE home">
+          <span class="brand-mark" aria-hidden="true"><span>↗</span></span>
+          <span class="brand-wordmark">RISE<span class="brand-period">_</span></span>
+        </a>
+        <div class="side-label">WORKSPACE</div>
+        <nav class="side-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+          <button class="nav-link" data-view="progress"><span class="nav-icon">⌁</span> Progress</button>
+          <button class="nav-link" data-view="level-up"><span class="nav-icon">↗</span> Level Up</button>
+          <button class="nav-link" data-view="saved-sessions"><span class="nav-icon">▤</span> Saved sessions</button>
+          <button class="nav-link" data-view="profile"><span class="nav-icon">◎</span> My profile</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-note">
+            <span class="note-icon">✳</span>
+            <p>Rise through the dark.<br /><strong>Become more.</strong></p>
+          </div>
+          <button class="user-chip" data-view="profile">
+            <span class="avatar" id="sidebar-avatar">?</span>
+            <span class="user-chip-copy"><strong id="sidebar-name">Your profile</strong><small id="sidebar-rank">Novice</small></span>
+            <span class="chip-arrow">↗</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>RISE</span><span class="crumb-slash">/</span><strong id="page-title">Overview</strong></div>
+          <div class="topbar-right">
+            <span class="today-label" id="today-label"></span>
+            <button class="button button-primary top-log-button" id="open-session"><span>＋</span> Log session</button>
+          </div>
+        </header>
+
+        <section class="view active" id="overview-view">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow"><span class="status-dot"></span> YOUR TRAINING SPACE</p>
+              <h1 id="welcome-title">Show up. Get stronger.</h1>
+              <p class="subheading">Every rep counts. Your next level is built one session at a time.</p>
+            </div>
+            <div class="streak-pill"><span>✦</span><span><strong id="streak-value">0</strong> day streak</span></div>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <div class="stat-top"><span>CURRENT RANK</span><span class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
+              <div class="stat-value" id="stat-rank">Novice</div>
+              <div class="stat-foot"><span class="rank-mini-track"><span id="rank-mini-fill"></span></span><span id="rank-next-label">10% to Contender</span></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>SESSIONS LOGGED</span><span class="stat-icon">▤</span></div>
+              <div class="stat-value"><span id="stat-sessions">0</span><small>sessions</small></div>
+              <div class="stat-foot"><span class="accent-text" id="sessions-this-month">0 this month</span><span>all time</span></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span>BODY WEIGHT</span><span class="stat-icon">↗</span></div>
+              <div class="stat-value"><span id="stat-weight">—</span><small>kg</small></div>
+              <div class="stat-foot"><span id="weight-change" class="accent-text">Add your starting weight</span><span>latest check-in</span></div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="panel calendar-panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">YOUR ACTIVITY</p><h2>Training calendar</h2></div>
+                <div class="calendar-controls">
+                  <button class="icon-button" id="prev-month" aria-label="Previous month">‹</button>
+                  <strong id="calendar-month"></strong>
+                  <button class="icon-button" id="next-month" aria-label="Next month">›</button>
+                </div>
+              </div>
+              <div class="calendar-weekdays" aria-hidden="true">
+                <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+              </div>
+              <div class="calendar-days" id="calendar-days"></div>
+              <div class="calendar-legend"><span><span class="calendar-workout-key" aria-hidden="true">✓</span> Workout day</span><span><b id="calendar-count">0 sessions</b> this month</span></div>
+            </section>
+
+            <section class="panel selected-day-panel">
+              <div class="panel-heading selected-day-heading">
+                <div><p class="eyebrow">DAY AT A GLANCE</p><h2 id="selected-date-title">Today</h2></div>
+                <span class="date-badge" id="selected-date-badge"></span>
+              </div>
+              <div class="selected-day-content" id="selected-day-content"></div>
+              <button class="button button-secondary full-button" id="log-selected-day"><span>＋</span> Log this day</button>
+            </section>
+          </div>
+
+          <section class="panel recent-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">KEEP THE MOMENTUM</p><h2>Recent sessions</h2></div>
+              <button class="text-button" id="view-progress">View progress <span>↗</span></button>
+            </div>
+            <div class="recent-list" id="recent-list"></div>
+          </section>
+        </section>
+
+        <section class="view" id="progress-view">
+          <div class="view-intro">
+            <p class="eyebrow"><span class="status-dot"></span> THE WORK ADDS UP</p>
+            <h1>Your progress</h1>
+            <p class="subheading">Your rank reflects how far you’ve grown from the numbers you started with.</p>
+          </div>
+          <div class="progress-layout">
+            <section class="panel rank-panel" id="rank-panel">
+              <p class="eyebrow">CURRENT LEVEL</p>
+              <div class="rank-display">
+                <span class="rank-emblem" id="progress-rank-symbol" aria-hidden="true">◌</span>
+                <div><span class="rank-kicker" id="progress-rank-kicker">RANK 01 · THE BEGINNING</span><h2 id="progress-rank">Novice</h2><p id="progress-summary">Your journey starts here.</p></div>
+              </div>
+              <div class="rank-progress-copy"><span>STRENGTH PROGRESS</span><strong id="progress-score">0%</strong></div>
+              <div class="progress-track"><span id="progress-fill"></span></div>
+              <div class="rank-next-copy"><span id="progress-current-label">Novice</span><span id="progress-next-label">Contender at 10%</span></div>
+            </section>
+            <section class="panel rank-ladder-panel">
+              <div class="panel-heading"><div><p class="eyebrow">THE CLIMB</p><h2>Rank ladder</h2></div></div>
+              <div class="rank-ladder" id="rank-ladder"></div>
+            </section>
+          </div>
+          <section class="panel gains-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">YOUR PERSONAL BESTS</p><h2>Strength markers</h2></div>
+              <span class="quiet-label">Compared to your starting profile</span>
+            </div>
+            <div class="markers-grid" id="strength-markers"></div>
+          </section>
+          <section class="panel ranking-info">
+            <span class="info-symbol">i</span>
+            <div><strong>How your rank is earned</strong><p>Your pull-up, push-up, and dip rep bests are compared with your starting numbers. Weighted lifts are measured against your starting profile or first logged result. Use the Level Up tab to record one-rep maxes for weighted exercises or rep maxes for bodyweight exercises. Your progress score averages gains across your strength markers. Body-weight check-ins do not affect your strength score.</p></div>
+          </section>
+        </section>
+
+        <section class="view" id="level-up-view">
+          <div class="view-intro">
+            <p class="eyebrow"><span class="status-dot"></span> EARN YOUR NEXT RANK</p>
+            <h1>Level up</h1>
+            <p class="subheading">Record a new one-rep max or a bodyweight rep best to update your strength progress.</p>
+          </div>
+          <section class="panel max-log-panel">
+            <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Upload a new max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
+            <p class="checkin-copy">Use kilograms for weighted exercises. For bodyweight exercises, record your best number of reps.</p>
+            <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
+            <form id="max-form" class="max-form">
+              <label class="field">EXERCISE
+                <select id="max-exercise" name="exercise" required></select>
+              </label>
+              <label class="field"><span id="max-value-label">NEW ONE-REP MAX</span> <span class="unit" id="max-unit">KG</span><input id="max-value" name="value" type="number" min="1" max="1000" step="0.1" placeholder="e.g. 80" required /></label>
+              <button class="button button-primary" type="submit">Save new max</button>
+            </form>
+            <div class="modal-error" id="max-error" role="alert"></div>
+            <div class="checkin-history" id="max-history"></div>
+          </section>
+        </section>
+
+        <section class="view" id="saved-sessions-view">
+          <div class="view-intro">
+            <p class="eyebrow"><span class="status-dot"></span> YOUR WORKOUT BLUEPRINTS</p>
+            <h1>Saved sessions</h1>
+            <p class="subheading">Build reusable workouts, then load one while logging and adjust any set.</p>
+          </div>
+          <section class="panel saved-sessions-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">YOUR ROUTINES</p><h2>Session templates</h2></div>
+              <button class="button button-primary" id="create-session-template" type="button"><span>＋</span> New saved session</button>
+            </div>
+            <div class="saved-sessions-list" id="saved-sessions-list"></div>
+          </section>
+        </section>
+
+        <section class="view" id="profile-view">
+          <div class="view-intro">
+            <p class="eyebrow"><span class="status-dot"></span> YOUR STARTING POINT</p>
+            <h1>Your profile</h1>
+            <p class="subheading">Your first numbers are your baseline. The rest is your progress.</p>
+          </div>
+          <div class="profile-layout">
+            <section class="panel profile-card">
+              <div class="profile-card-top">
+                <button class="profile-avatar-button" id="change-avatar" type="button" aria-label="Change avatar">
+                  <span class="profile-avatar" id="profile-avatar">🐉</span><span class="avatar-pencil">✎</span>
+                </button>
+                <div class="profile-identity"><h2 id="profile-name-display">Athlete</h2><p>Member since <span id="member-since">—</span></p><span class="profile-rank-chip"><b id="profile-rank-symbol">◌</b><span id="profile-rank-name">Novice</span></span></div>
+              </div>
+              <div class="profile-divider"></div>
+              <div class="profile-stats">
+                <div><span>HEIGHT</span><strong id="profile-height">—</strong><small>cm</small></div>
+                <div><span>STARTING WEIGHT</span><strong id="profile-start-weight">—</strong><small>kg</small></div>
+                <div><span>CURRENT RANK</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
+              </div>
+              <button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
+            </section>
+            <section class="panel checkin-card">
+              <div class="panel-heading"><div><p class="eyebrow">KEEP YOUR NUMBERS CURRENT</p><h2>Weight check-in</h2></div><span class="stat-icon">↗</span></div>
+              <p class="checkin-copy">Log your current body weight whenever you want. Your starting weight stays saved as your baseline.</p>
+              <form id="checkin-form" class="checkin-form">
+                <label for="checkin-weight">CURRENT WEIGHT <span>KG</span></label>
+                <div class="input-with-action"><input id="checkin-weight" name="weight" type="number" min="1" max="500" step="0.1" placeholder="e.g. 72.5" required /><button class="button button-primary" type="submit">Save check-in</button></div>
+              </form>
+              <div class="checkin-history" id="checkin-history"></div>
+            </section>
+          </div>
+          <section class="panel baseline-panel">
+            <div class="panel-heading"><div><p class="eyebrow">YOUR BASELINE</p><h2>Starting strength</h2></div><span class="quiet-label">Set when you joined</span></div>
+            <div class="markers-grid" id="baseline-markers"></div>
+          </section>
+        </section>
+
+        <footer class="app-footer"><span>RISE <i>•</i> BUILT ONE REP AT A TIME</span><span>YOUR DATA IS SAVED ON THIS DEVICE</span></footer>
+      </main>
+    </div>
+
+    <dialog class="modal" id="profile-modal">
+      <form class="modal-form" id="profile-form">
+        <div class="modal-top">
+          <div class="modal-logo">R</div>
+          <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <p class="eyebrow"><span class="status-dot"></span> LET’S SET YOUR BASELINE</p>
+        <h2 id="profile-modal-title">Start your story.</h2>
+        <p class="modal-intro">A few starting numbers help RISE measure how far you go. You can update your profile later.</p>
+        <div class="form-grid">
+          <label class="field field-wide">YOUR NAME<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
+          <label class="field">HEIGHT <span class="unit">CM</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
+          <label class="field">STARTING WEIGHT <span class="unit">KG</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
+          <div class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
+          <label class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
+          <label class="field">PUSH-UPS<input name="pushups" type="number" min="0" max="1000" step="1" placeholder="20" required /></label>
+          <label class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="8" required /></label>
+          <div class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Use kg for each lift. For dumbbell curls, enter one dumbbell’s weight.</span></div>
+          <label class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="60" required /></label>
+          <label class="field">BICEP CURL · PER DUMBBELL<input name="bicepCurlMax" type="number" min="1" max="1000" step="0.1" placeholder="12" required /></label>
+          <label class="field field-wide">SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
+        </div>
+        <div class="avatar-picker-block">
+          <div class="avatar-picker-heading"><strong>CHOOSE YOUR AVATAR</strong><span>Your mark, your story.</span></div>
+          <div class="avatar-picker" id="avatar-picker" role="group" aria-label="Choose an avatar"></div>
+        </div>
+        <div class="password-setup-fields" id="password-setup-fields">
+          <div class="avatar-picker-heading"><strong>SECURE YOUR ACCOUNT</strong><span>At least 8 characters.</span></div>
+          <div class="form-grid">
+            <label class="field">PASSWORD<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
+            <label class="field">CONFIRM PASSWORD<input name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
+          </div>
+        </div>
+        <div class="modal-error" id="profile-error" role="alert"></div>
+        <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
+        <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
+        <p class="privacy-note">Your password encrypts training data. Your account name stays visible on this device for login.</p>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="auth-modal">
+      <form class="modal-form" id="auth-form">
+        <div class="modal-top"><div class="modal-logo">R</div></div>
+        <p class="eyebrow"><span class="status-dot"></span> RISE ACCOUNT ACCESS</p>
+        <h2 id="auth-title">Welcome back.</h2>
+        <p class="modal-intro" id="auth-description">Enter your password to unlock your training data.</p>
+        <label class="field" id="auth-account-field" for="auth-account-select">ACCOUNT
+          <select id="auth-account-select" name="account" required></select>
+        </label>
+        <button class="auth-delete-account" id="auth-delete-account" type="button" hidden>Delete selected account</button>
+        <label class="field" for="auth-password">ACCOUNT PASSWORD<input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required /></label>
+        <label class="field auth-confirm-field" id="auth-confirm-field" for="auth-password-confirm" hidden>CONFIRM NEW PASSWORD<input id="auth-password-confirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" /></label>
+        <div class="modal-error" id="auth-error" role="alert"></div>
+        <button class="button button-primary modal-submit" id="auth-submit" type="submit"><span id="auth-submit-label">Log in</span><span>→</span></button>
+        <button class="button button-secondary modal-submit auth-create-account" id="auth-create-account" type="button">Create a new account</button>
+        <button class="button button-secondary modal-submit auth-create-account" id="auth-migrate-account" type="button" hidden>Secure existing data</button>
+        <p class="privacy-note" id="auth-note">Accounts are stored on this device. Forgotten passwords cannot be recovered.</p>
+      </form>
+    </dialog>
+
+    <dialog class="modal session-modal" id="session-modal">
+      <form class="modal-form" id="session-form">
+        <div class="modal-top"><span class="modal-kicker">TRAINING LOG</span><button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button></div>
+        <p class="eyebrow"><span class="status-dot"></span> MAKE IT COUNT</p>
+        <h2>Log a session.</h2>
+        <p class="modal-intro">Choose an exercise and set count, then adjust each set's weight and reps. Bodyweight movements can be logged with or without added weight.</p>
+        <label class="field date-field" id="session-template-picker-field">LOAD A SAVED SESSION
+          <select id="session-template-picker" name="savedSession">
+            <option value="">Start with a blank session</option>
+          </select>
+        </label>
+        <label class="field date-field" id="session-template-name-field" hidden>SAVED SESSION NAME
+          <input id="session-template-name" name="templateName" type="text" maxlength="60" placeholder="e.g. Upper body A" />
+        </label>
+        <label class="field date-field" id="session-date-field">SESSION DATE<input id="session-date" name="date" type="date" required /></label>
+        <div class="exercise-entry">
+          <label class="field">SEARCH EXERCISES<input id="exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
+          <label class="field">EXERCISE
+            <select id="exercise-name" name="exercise"></select>
+          </label>
+          <div class="exercise-inputs">
+            <label class="field" id="exercise-load-mode-field" hidden>WEIGHT TYPE
+              <select id="exercise-load-mode" name="loadMode">
+                <option value="bodyweight">Bodyweight</option>
+                <option value="weighted">Additional weight</option>
+              </select>
+            </label>
+            <label class="field" id="exercise-weight-field">WEIGHT <span class="unit">KG</span><input id="exercise-weight" name="weight" type="number" min="0" max="1000" step="0.5" value="0" /></label>
+            <label class="field">REPS<input id="exercise-reps" name="reps" type="number" min="1" max="1000" step="1" placeholder="10" /></label>
+            <label class="field">SETS<input id="exercise-sets" name="sets" type="number" min="1" max="30" step="1" value="3" required /></label>
+            <button class="button button-add" id="add-exercise" type="button" aria-label="Add exercise">＋</button>
+          </div>
+        </div>
+        <div class="session-exercises-wrap">
+          <div class="session-list-heading"><span>EXERCISES AND SETS</span><span id="exercise-count">0</span></div>
+          <div class="session-exercises" id="session-exercises"><p class="empty-exercises">Your exercises will show up here.</p></div>
+        </div>
+        <div class="modal-error" id="session-error" role="alert"></div>
+        <button class="button button-primary modal-submit" id="session-submit" type="submit"><span>Log session</span><span>→</span></button>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>

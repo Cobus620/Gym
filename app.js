@@ -1,0 +1,1329 @@
+const STORAGE_KEY = "rise-data-v1";
+const LEGACY_STORAGE_KEY = "ironlog-data-v1";
+const ACCOUNTS_STORAGE_KEY = "rise-accounts-v1";
+const VAULT_VERSION = 1;
+const PBKDF2_ITERATIONS = 310000;
+const WEIGHTED_EXERCISES = [
+  "Bicep curls",
+  "Hammer curls",
+  "Bench press",
+  "Dumbbell press",
+  "Incline bench press",
+  "Incline dumbbell press",
+  "Shoulder press",
+  "Lateral raises",
+  "Rows",
+  "Shrugs",
+  "Forearm curls",
+  "Skull crushers",
+  "Barbell squats",
+  "Deadlift"
+];
+const BODYWEIGHT_EXERCISES = [
+  "Push-ups",
+  "Incline push-ups",
+  "Decline push-ups",
+  "Pull-ups",
+  "Sit-ups",
+  "Leg raises",
+  "Dips",
+  "Squats",
+  "Bulgarian split squats",
+  "Inverted rows"
+];
+const EXERCISE_GROUPS = [
+  { label: "WEIGHTED", exercises: WEIGHTED_EXERCISES },
+  { label: "BODYWEIGHT", exercises: BODYWEIGHT_EXERCISES }
+];
+const EXERCISES = [...WEIGHTED_EXERCISES, ...BODYWEIGHT_EXERCISES];
+const PROFILE_MAX_LIFTS = [
+  { key: "benchPress", profileField: "benchPressMax", name: "Bench Press", exercise: "Bench press", legacyExercises: [] },
+  { key: "bicepCurl", profileField: "bicepCurlMax", name: "Bicep Curl", exercise: "Bicep curls", legacyExercises: ["Dumbbell curls"] },
+  { key: "squat", profileField: "squatMax", name: "Squat", exercise: "Barbell squats", legacyExercises: ["Squats"] }
+];
+const RANKS = [
+  { id: "sleeper", name: "Novice", threshold: 0, symbol: "◌", kicker: "RANK 01 · THE BEGINNING", motto: "Every journey begins with a first step." },
+  { id: "awakened", name: "Contender", threshold: 10, symbol: "✦", kicker: "RANK 02 · FIRST SPARK", motto: "You have entered the climb." },
+  { id: "ascended", name: "Challenger", threshold: 25, symbol: "⚡", kicker: "RANK 03 · BREAK THE SKY", motto: "You are rising beyond the old limits." },
+  { id: "transcended", name: "Expert", threshold: 45, symbol: "✧", kicker: "RANK 04 · BEYOND FORM", motto: "Discipline is becoming transformation." },
+  { id: "supreme", name: "Master", threshold: 70, symbol: "✹", kicker: "RANK 05 · FORCE OF NATURE", motto: "Your strength changes the atmosphere." },
+  { id: "sacred", name: "Grandmaster", threshold: 100, symbol: "❖", kicker: "RANK 06 · THE UNTOUCHED", motto: "Mastery, earned one impossible rep at a time." },
+  { id: "divine", name: "Champion", threshold: 140, symbol: "☼", kicker: "RANK 07 · ASCENDANT", motto: "You have become the standard." },
+  { id: "legend", name: "Legend", threshold: 180, symbol: "★", kicker: "RANK 08 · LEGENDARY", motto: "Your work inspires the next generation." },
+  { id: "mythic", name: "Mythic", threshold: 230, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
+  { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
+];
+const AVATARS = [
+  { id: "dragon", name: "Dragon", symbol: "🐉" },
+  { id: "phoenix", name: "Phoenix", symbol: "🔥" },
+  { id: "griffin", name: "Griffin", symbol: "🦅" },
+  { id: "cerberus", name: "Cerberus", symbol: "🐺" },
+  { id: "valkyrie", name: "Valkyrie", symbol: "⚔️" },
+  { id: "titan", name: "Titan", symbol: "⚡" },
+  { id: "kitsune", name: "Kitsune", symbol: "🦊" },
+  { id: "minotaur", name: "Minotaur", symbol: "🐂" }
+];
+const LEGACY_AVATARS = {
+  wolf: "cerberus",
+  tiger: "minotaur",
+  eagle: "griffin",
+  bear: "titan",
+  fox: "kitsune",
+  owl: "valkyrie",
+  bull: "minotaur"
+};
+const EXERCISE_ICONS = {
+  "Bench press": "↗",
+  "Bicep curls": "◉",
+  "Hammer curls": "◉",
+  "Dumbbell press": "↗",
+  "Incline bench press": "↗",
+  "Incline dumbbell press": "↗",
+  "Shoulder press": "↑",
+  "Lateral raises": "↔",
+  "Rows": "↙",
+  "Shrugs": "↗",
+  "Forearm curls": "◉",
+  "Skull crushers": "↓",
+  "Barbell squats": "⌄",
+  "Deadlift": "↗",
+  "Incline push-ups": "↑",
+  "Decline push-ups": "↑",
+  "Push-ups": "↑",
+  "Pull-ups": "⌃",
+  "Sit-ups": "⌁",
+  "Leg raises": "⌁",
+  "Dips": "↓",
+  "Squats": "⌄",
+  "Bulgarian split squats": "⌄",
+  "Inverted rows": "↙"
+};
+const initialStorage = loadStoredData();
+const state = emptyState();
+let accounts = initialStorage.accounts;
+let activeAccountId = null;
+let vaultRecord = null;
+let migrationData = initialStorage.migration;
+let migrationKey = initialStorage.migrationKey;
+let sessionKey = null;
+let isAuthenticated = false;
+let authMode = "";
+let selectedDate = localDate(new Date());
+let visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let draftExercises = [];
+let sessionMode = "log";
+let editingTemplateId = null;
+let selectedAvatar = getAvatar(state.profile?.avatar).id;
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[char]));
+
+function emptyState() {
+  return { profile: null, sessions: [], weighIns: [], maxEntries: [], savedSessions: [] };
+}
+
+function loadStoredData() {
+  try {
+    const storedAccounts = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    const accounts = storedAccounts ? JSON.parse(storedAccounts).accounts : [];
+    if (!Array.isArray(accounts)) throw new Error("The saved account list is invalid.");
+    let migration = null;
+    let migrationKey = null;
+    for (const key of [STORAGE_KEY, LEGACY_STORAGE_KEY]) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const saved = JSON.parse(raw);
+      if (saved.vaultVersion === VAULT_VERSION) {
+        if (!accounts.some((account) => account.id === saved.salt)) {
+          accounts.push({ id: saved.salt, label: "Existing account", vault: saved });
+        }
+      } else if (saved.profile && !migration) {
+        migration = saved;
+        migrationKey = key;
+      }
+    }
+    return { accounts, migration, migrationKey };
+  } catch (error) {
+    console.error("Could not read RISE data from this browser.", error);
+    return { accounts: [], migration: null, migrationKey: null };
+  }
+}
+
+function encodeBytes(bytes) {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function decodeBytes(encoded) {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function requireSecureCrypto() {
+  if (!window.crypto || !window.crypto.subtle || !window.crypto.getRandomValues) {
+    throw new Error("Secure password storage is unavailable. Open RISE in a modern browser over HTTPS or localhost.");
+  }
+}
+
+async function deriveVaultKey(password, salt) {
+  requireSecureCrypto();
+  const material = await window.crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  return window.crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function saveState() {
+  if (!sessionKey || !vaultRecord || !vaultRecord.salt || !activeAccountId) {
+    throw new Error("Unlock your RISE account before saving changes.");
+  }
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await window.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    sessionKey,
+    new TextEncoder().encode(JSON.stringify(state))
+  );
+  const nextVault = {
+    vaultVersion: VAULT_VERSION,
+    salt: vaultRecord.salt,
+    iv: encodeBytes(iv),
+    ciphertext: encodeBytes(new Uint8Array(ciphertext))
+  };
+  vaultRecord = nextVault;
+  const account = accounts.find((item) => item.id === activeAccountId);
+  if (!account) throw new Error("The active RISE account could not be found.");
+  account.vault = nextVault;
+  account.label = state.profile.name;
+  persistAccounts();
+}
+
+function persistAccounts() {
+  localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify({ accounts }));
+  if (!migrationData) {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } else {
+    const obsoleteKey = migrationKey === STORAGE_KEY ? LEGACY_STORAGE_KEY : STORAGE_KEY;
+    localStorage.removeItem(obsoleteKey);
+  }
+}
+
+async function createVault(password) {
+  requireSecureCrypto();
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  sessionKey = await deriveVaultKey(password, salt);
+  const encodedSalt = encodeBytes(salt);
+  vaultRecord = { vaultVersion: VAULT_VERSION, salt: encodedSalt };
+  activeAccountId = encodedSalt;
+  accounts.push({ id: activeAccountId, label: state.profile.name, vault: vaultRecord });
+  try {
+    await saveState();
+  } catch (error) {
+    accounts.pop();
+    activeAccountId = null;
+    vaultRecord = null;
+    sessionKey = null;
+    throw error;
+  }
+}
+
+async function unlockVault(password, accountVault) {
+  if (!accountVault || !accountVault.salt || !accountVault.iv || !accountVault.ciphertext) {
+    throw new Error("The encrypted account data is incomplete.");
+  }
+  const key = await deriveVaultKey(password, decodeBytes(accountVault.salt));
+  const plaintext = await window.crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: decodeBytes(accountVault.iv) },
+    key,
+    decodeBytes(accountVault.ciphertext)
+  );
+  const account = JSON.parse(new TextDecoder().decode(plaintext));
+  if (!account.profile) throw new Error("The encrypted account has no profile.");
+  return { account, key };
+}
+
+function hydrateState(account) {
+  state.profile = account.profile || null;
+  state.sessions = Array.isArray(account.sessions) ? account.sessions : [];
+  state.weighIns = Array.isArray(account.weighIns) ? account.weighIns : [];
+  state.maxEntries = Array.isArray(account.maxEntries) ? account.maxEntries : [];
+  state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
+}
+
+function showAuthModal(mode) {
+  authMode = mode;
+  const migrating = mode === "migrate";
+  const loginWithoutAccount = mode === "login" && accounts.length === 0;
+  const accountSelect = $("#auth-account-select");
+  $("#auth-form").reset();
+  accountSelect.replaceChildren();
+  const labelCounts = new Map();
+  accounts.forEach((account, index) => {
+    const label = account.label || `Account ${index + 1}`;
+    labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
+  });
+  const displayedLabels = new Map();
+  accounts.forEach((account, index) => {
+    const option = document.createElement("option");
+    option.value = account.id;
+    const label = account.label || `Account ${index + 1}`;
+    const labelIndex = (displayedLabels.get(label) || 0) + 1;
+    displayedLabels.set(label, labelIndex);
+    option.textContent = labelCounts.get(label) > 1 ? `${label} (${labelIndex})` : label;
+    accountSelect.append(option);
+  });
+  $("#auth-account-field").hidden = migrating || loginWithoutAccount;
+  accountSelect.disabled = migrating || loginWithoutAccount;
+  accountSelect.required = !migrating && !loginWithoutAccount;
+  $("#auth-title").textContent = migrating
+    ? "Secure your account."
+    : loginWithoutAccount ? "Ready to rise?" : "Welcome back.";
+  $("#auth-description").textContent = migrating
+    ? "Choose a password to encrypt your existing RISE profile and workouts."
+    : loginWithoutAccount
+      ? "No RISE accounts are saved in this browser yet. Create one to get started."
+      : "Choose an account and enter its password to unlock your training data.";
+  $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
+  $("#auth-confirm-field").hidden = !migrating;
+  $("#auth-password-confirm").required = migrating;
+  $("#auth-password").disabled = loginWithoutAccount;
+  $("#auth-password").required = !loginWithoutAccount;
+  $("#auth-submit").disabled = loginWithoutAccount;
+  $("#auth-create-account").hidden = migrating;
+  $("#auth-migrate-account").hidden = migrating || !migrationData;
+  $("#auth-delete-account").hidden = migrating || loginWithoutAccount;
+  $("#auth-note").textContent = loginWithoutAccount
+    ? "Accounts are stored on this device only."
+    : "Account names are visible on this device; training data is encrypted. Forgotten passwords cannot be recovered.";
+  $("#auth-password").autocomplete = migrating ? "new-password" : "current-password";
+  $("#auth-error").textContent = "";
+  if (!$("#auth-modal").open) $("#auth-modal").showModal();
+}
+
+function localDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function dateFromKey(key) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatDate(key, options = { month: "short", day: "numeric", year: "numeric" }) {
+  return dateFromKey(key).toLocaleDateString(undefined, options);
+}
+
+function getSessionsOn(date) {
+  return state.sessions.filter((session) => session.date === date)
+    .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+}
+
+function getAllSets() {
+  return state.sessions.flatMap((session) => session.exercises.map((exercise) => ({
+    ...exercise,
+    date: session.date,
+    createdAt: session.createdAt || session.date
+  })));
+}
+
+function bestRepsFor(name) {
+  const matching = getAllSets().filter((set) => set.name === name);
+  const loggedMaxes = state.maxEntries
+    .filter((entry) => maxEntryExercise(entry) === name && maxEntryMetric(entry) === "reps")
+    .map((entry) => Number(entry.value));
+  const values = [...matching.map((set) => Number(set.reps) || 0), ...loggedMaxes];
+  return values.length ? Math.max(...values) : null;
+}
+
+function oneRepMax(weight, reps) {
+  return Number(weight) * (1 + Number(reps) / 30);
+}
+
+function maxEntryExercise(entry) {
+  if (entry.exerciseName) return entry.exerciseName;
+  return PROFILE_MAX_LIFTS.find((lift) => lift.key === entry.liftKey)?.exercise || "";
+}
+
+function maxEntryMetric(entry) {
+  return entry.metric || "kg";
+}
+
+function strengthMarkers() {
+  if (!state.profile) return [];
+  const profile = state.profile;
+  const allSets = getAllSets();
+  const markers = [
+    { name: "Pull-ups", baseline: Number(profile.pullups), current: bestRepsFor("Pull-ups"), unit: "reps", kind: "reps" },
+    { name: "Push-ups", baseline: Number(profile.pushups), current: bestRepsFor("Push-ups"), unit: "reps", kind: "reps" },
+    { name: "Dips", baseline: Number(profile.dips), current: bestRepsFor("Dips"), unit: "reps", kind: "reps" }
+  ];
+  const profileExercises = new Set(PROFILE_MAX_LIFTS.map((lift) => lift.exercise));
+  PROFILE_MAX_LIFTS.forEach((lift) => (lift.legacyExercises || []).forEach((name) => profileExercises.add(name)));
+  for (const lift of PROFILE_MAX_LIFTS) {
+    const baseline = Number(profile[lift.profileField]);
+    if (!Number.isFinite(baseline) || baseline <= 0) continue;
+    const liftExercises = [lift.exercise, ...(lift.legacyExercises || [])];
+    const sessionMaxes = allSets
+      .filter((set) => liftExercises.includes(set.name) && set.isBodyweight !== true && Number(set.reps) === 1 && Number(set.weight) > 0)
+      .map((set) => Number(set.weight));
+    const manualMaxes = state.maxEntries
+      .filter((entry) => (entry.liftKey === lift.key || liftExercises.includes(maxEntryExercise(entry)))
+        && maxEntryMetric(entry) === "kg" && Number(entry.value) > 0)
+      .map((entry) => Number(entry.value));
+    markers.push({
+      name: lift.name,
+      baseline,
+      current: Math.max(baseline, ...sessionMaxes, ...manualMaxes),
+      unit: "kg e1RM",
+      kind: "e1rm",
+      baselineSource: "profile"
+    });
+  }
+  for (const name of WEIGHTED_EXERCISES.filter((exercise) => !profileExercises.has(exercise))) {
+    const observations = [
+      ...allSets
+        .filter((set) => set.name === name && set.isBodyweight !== true && Number(set.weight) > 0)
+        .map((set) => ({ value: oneRepMax(set.weight, set.reps), at: set.createdAt })),
+      ...state.maxEntries
+        .filter((entry) => maxEntryExercise(entry) === name && maxEntryMetric(entry) === "kg" && Number(entry.value) > 0)
+        .map((entry) => ({ value: Number(entry.value), at: entry.createdAt || entry.date || "" }))
+    ].sort((a, b) => a.at.localeCompare(b.at));
+    if (!observations.length) continue;
+    markers.push({
+      name,
+      baseline: observations[0].value,
+      current: Math.max(...observations.map((observation) => observation.value)),
+      unit: "kg e1RM",
+      kind: "e1rm"
+    });
+  }
+  const profileRepExercises = new Set(["Pull-ups", "Push-ups", "Dips"]);
+  for (const name of BODYWEIGHT_EXERCISES.filter((exercise) => !profileRepExercises.has(exercise))) {
+    const observations = [
+      ...allSets
+        .filter((set) => set.name === name && (set.isBodyweight === true || name !== "Squats"))
+        .map((set) => ({ value: Number(set.reps) || 0, at: set.createdAt })),
+      ...state.maxEntries
+        .filter((entry) => maxEntryExercise(entry) === name && maxEntryMetric(entry) === "reps" && Number(entry.value) > 0)
+        .map((entry) => ({ value: Number(entry.value), at: entry.createdAt || entry.date || "" }))
+    ].sort((a, b) => a.at.localeCompare(b.at));
+    if (!observations.length) continue;
+    markers.push({
+      name,
+      baseline: observations[0].value,
+      current: Math.max(...observations.map((observation) => observation.value)),
+      unit: "reps",
+      kind: "reps"
+    });
+  }
+  return markers;
+}
+
+function markerGain(marker) {
+  if (marker.current === null || marker.current === undefined) return null;
+  if (marker.baseline === 0) return marker.current > 0 ? 100 : 0;
+  return Math.max(0, ((marker.current - marker.baseline) / marker.baseline) * 100);
+}
+
+function getProgress() {
+  const markers = strengthMarkers();
+  const gains = markers.map(markerGain).filter((value) => value !== null);
+  const score = gains.length ? gains.reduce((sum, gain) => sum + gain, 0) / gains.length : 0;
+  let rankIndex = 0;
+  RANKS.forEach((rank, index) => {
+    if (score >= rank.threshold) rankIndex = index;
+  });
+  const current = RANKS[rankIndex];
+  const next = RANKS[rankIndex + 1] || null;
+  const progressToNext = next
+    ? Math.max(0, Math.min(100, ((score - current.threshold) / (next.threshold - current.threshold)) * 100))
+    : 100;
+  return { markers, score, rankIndex, current, next, progressToNext };
+}
+
+function currentWeight() {
+  const checkins = [...state.weighIns].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  return checkins.length ? Number(checkins[checkins.length - 1].weight) : Number(state.profile?.weight);
+}
+
+function render() {
+  if (!isAuthenticated) {
+    $("#profile-modal").close();
+    showAuthModal("login");
+    return;
+  }
+  $("#auth-modal").close();
+  if (!state.profile) {
+    selectedAvatar = "dragon";
+    renderAvatarPicker();
+    $("#profile-modal").showModal();
+    $(".close-modal").hidden = true;
+    return;
+  }
+  $("#profile-modal").close();
+  renderProfileBits();
+  renderOverview();
+  renderProgress();
+  renderProfile();
+  renderLevelUp();
+}
+
+function setPasswordSetupVisible(visible) {
+  const fields = $("#password-setup-fields");
+  fields.hidden = !visible;
+  fields.querySelectorAll("input").forEach((input) => {
+    input.required = visible;
+    if (!visible) input.value = "";
+  });
+}
+
+function renderProfileBits() {
+  const name = state.profile.name || "Athlete";
+  const progress = getProgress();
+  document.documentElement.dataset.rank = progress.current.id;
+  $("#welcome-title").textContent = `Show up, ${name.split(/\s+/)[0]}.`;
+  $("#sidebar-name").textContent = name;
+  $("#sidebar-avatar").textContent = getAvatar(state.profile.avatar).symbol;
+  $("#sidebar-rank").textContent = progress.current.name;
+  $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
+}
+
+function getAvatar(id) {
+  const resolvedId = LEGACY_AVATARS[id] || id;
+  return AVATARS.find((avatar) => avatar.id === resolvedId) || AVATARS[0];
+}
+
+function renderAvatarPicker() {
+  const picker = $("#avatar-picker");
+  if (!picker) return;
+  picker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}" aria-label="${avatar.name} avatar"><span class="avatar-glyph" aria-hidden="true">${avatar.symbol}</span><span class="avatar-name">${avatar.name}</span></button>`).join("");
+  picker.querySelectorAll("[data-avatar]").forEach((button) => button.addEventListener("click", () => {
+    selectedAvatar = button.dataset.avatar;
+    renderAvatarPicker();
+  }));
+}
+
+function renderOverview() {
+  const progress = getProgress();
+  const sessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+  const now = new Date();
+  const thisMonth = sessions.filter((session) => {
+    const date = dateFromKey(session.date);
+    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+  }).length;
+  const weight = currentWeight();
+  const weightDelta = weight - Number(state.profile.weight);
+  $("#stat-rank").textContent = progress.current.name;
+  $("#rank-mini-fill").style.width = `${progress.progressToNext}%`;
+  $("#rank-next-label").textContent = progress.next
+    ? `${Math.max(0, Math.ceil(progress.next.threshold - progress.score))}% to ${progress.next.name}`
+    : "Top rank reached";
+  $("#stat-sessions").textContent = String(sessions.length);
+  $("#sessions-this-month").textContent = `${thisMonth} this month`;
+  $("#stat-weight").textContent = Number.isFinite(weight) ? weight.toFixed(weight % 1 ? 1 : 0) : "—";
+  $("#weight-change").textContent = `${weightDelta > 0 ? "+" : ""}${weightDelta.toFixed(1)} kg from start`;
+  $("#weight-change").classList.toggle("accent-text", weightDelta >= 0);
+  $("#streak-value").textContent = String(calculateStreak());
+  renderCalendar();
+  renderSelectedDay();
+  renderRecent(sessions.slice(0, 3));
+}
+
+function calculateStreak() {
+  const workoutDays = new Set(state.sessions.map((session) => session.date));
+  let day = dateFromKey(localDate(new Date()));
+  if (!workoutDays.has(localDate(day))) day.setDate(day.getDate() - 1);
+  let streak = 0;
+  while (workoutDays.has(localDate(day))) {
+    streak += 1;
+    day.setDate(day.getDate() - 1);
+  }
+  return streak;
+}
+
+function renderCalendar() {
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  $("#calendar-month").textContent = visibleMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const firstDay = new Date(year, month, 1);
+  const offset = (firstDay.getDay() + 6) % 7;
+  const start = new Date(year, month, 1 - offset);
+  const sessionDays = new Set(state.sessions.map((session) => session.date));
+  const today = localDate(new Date());
+  const calendar = $("#calendar-days");
+  calendar.innerHTML = "";
+  for (let index = 0; index < 42; index += 1) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const key = localDate(date);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "calendar-day";
+    if (date.getMonth() !== month) button.classList.add("outside");
+    if (key === today) button.classList.add("today");
+    if (key === selectedDate) button.classList.add("selected");
+    if (sessionDays.has(key)) button.classList.add("has-session");
+    button.textContent = String(date.getDate());
+    button.setAttribute("aria-label", `${formatDate(key)}${sessionDays.has(key) ? ", workout completed" : ""}`);
+    button.setAttribute("aria-pressed", String(key === selectedDate));
+    button.addEventListener("click", () => {
+      selectedDate = key;
+      if (date.getMonth() !== visibleMonth.getMonth() || date.getFullYear() !== visibleMonth.getFullYear()) {
+        visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+      }
+      renderCalendar();
+      renderSelectedDay();
+    });
+    calendar.appendChild(button);
+  }
+  const count = state.sessions.filter((session) => {
+    const date = dateFromKey(session.date);
+    return date.getMonth() === month && date.getFullYear() === year;
+  }).length;
+  $("#calendar-count").textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
+}
+
+function renderSelectedDay() {
+  const sessions = getSessionsOn(selectedDate);
+  const isToday = selectedDate === localDate(new Date());
+  $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
+  $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
+  const content = $("#selected-day-content");
+  if (!sessions.length) {
+    content.innerHTML = `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No session logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
+    return;
+  }
+  content.innerHTML = sessions.map((session) => {
+    const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
+    return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseLoad(exercise))} × ${escapeHtml(exercise.reps)}</span></div>`).join("")}</article>`;
+  }).join("");
+}
+
+function renderRecent(sessions) {
+  const list = $("#recent-list");
+  if (!sessions.length) {
+    list.innerHTML = `<div class="no-sessions">Your first session is waiting to be logged.</div>`;
+    return;
+  }
+  list.innerHTML = sessions.map((session) => {
+    const names = [...new Set(session.exercises.map((exercise) => exercise.name))];
+    const title = names.slice(0, 2).join(" · ") + (names.length > 2 ? ` +${names.length - 2}` : "");
+    const sets = session.exercises.length;
+    return `<div class="recent-row"><div class="recent-main"><span class="recent-icon">↗</span><span><strong>${escapeHtml(title || "Training session")}</strong><small>${sets} ${sets === 1 ? "set" : "sets"} · ${session.exercises.reduce((total, exercise) => total + Number(exercise.reps || 0), 0)} total reps</small></span></div><span class="recent-date">${escapeHtml(formatDate(session.date, { month: "short", day: "numeric" }))}</span></div>`;
+  }).join("");
+}
+
+function renderProgress() {
+  const progress = getProgress();
+  const score = Math.round(progress.score);
+  const rank = progress.current;
+  document.documentElement.dataset.rank = rank.id;
+  $("#rank-panel").dataset.rank = rank.id;
+  $("#rank-panel").dataset.symbol = rank.symbol;
+  $("#progress-rank-symbol").textContent = rank.symbol;
+  $("#stat-rank-icon").textContent = rank.symbol;
+  $("#progress-rank-kicker").textContent = rank.kicker;
+  $("#progress-rank").textContent = progress.current.name;
+  $("#progress-summary").textContent = rank.motto;
+  $("#progress-score").textContent = `${score}%`;
+  $("#progress-fill").style.width = `${progress.progressToNext}%`;
+  $("#progress-current-label").textContent = progress.current.name;
+  $("#progress-next-label").textContent = progress.next
+    ? `${progress.next.name} at ${progress.next.threshold}%`
+    : "Highest level";
+  $("#rank-ladder").innerHTML = RANKS.map((rank, index) => {
+    const active = index <= progress.rankIndex;
+    const current = index === progress.rankIndex;
+    return `<div class="ladder-level${active ? " active" : ""}${current ? " current" : ""}" data-rank="${rank.id}"${current ? ' aria-current="true"' : ""}><strong><span class="ladder-sigil" aria-hidden="true">${rank.symbol}</span>${rank.name}</strong><span>${rank.threshold}% ${current ? "· YOU" : "gain"}</span></div>`;
+  }).join("");
+  $("#strength-markers").innerHTML = progress.markers.map((marker) => {
+    const gain = markerGain(marker);
+    const current = marker.current === null || marker.current === undefined
+      ? "—"
+      : marker.kind === "e1rm" ? `${marker.current.toFixed(1)}` : String(marker.current);
+    const base = marker.kind === "e1rm" ? `${marker.baseline.toFixed(1)} kg` : `${marker.baseline} reps`;
+    const note = marker.current === null || marker.current === undefined
+      ? `Baseline: ${marker.baseline} reps · log a session to track`
+      : marker.kind === "e1rm"
+        ? `${marker.baselineSource === "profile" ? "Starting" : "First logged"}: ${base} · ${Math.round(gain)}% gain`
+        : `Starting: ${base} · ${Math.round(gain)}% gain`;
+    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(marker.name)}</span><span>${gain === null ? "BASELINE" : `+${Math.round(gain)}%`}</span></div><div class="marker-values"><strong>${current}</strong><span>${escapeHtml(marker.unit)}</span></div><div class="marker-note">${note}</div></div>`;
+  }).join("");
+}
+
+function renderProfile() {
+  const profile = state.profile;
+  const name = profile.name || "Athlete";
+  const rank = getProgress();
+  document.documentElement.dataset.rank = rank.current.id;
+  $("#profile-avatar").textContent = getAvatar(profile.avatar).symbol;
+  $("#profile-avatar").setAttribute("aria-label", `${getAvatar(profile.avatar).name} avatar`);
+  $("#profile-name-display").textContent = name;
+  $("#profile-rank-symbol").textContent = rank.current.symbol;
+  $("#profile-rank-name").textContent = rank.current.name;
+  $("#member-since").textContent = formatDate(profile.createdAt || localDate(new Date()), { month: "short", year: "numeric" });
+  $("#profile-height").textContent = String(profile.height);
+  $("#profile-start-weight").textContent = Number(profile.weight).toFixed(Number(profile.weight) % 1 ? 1 : 0);
+  $("#profile-rank").textContent = rank.current.name;
+  $("#profile-progress").textContent = `${Math.round(rank.score)}% progress`;
+  $("#baseline-markers").innerHTML = [
+    ["Pull-ups", profile.pullups],
+    ["Push-ups", profile.pushups],
+    ["Dips", profile.dips]
+  ].map(([nameValue, value]) => `<div class="marker-card"><div class="marker-title"><span>${nameValue}</span><span>START</span></div><div class="marker-values"><strong>${escapeHtml(value)}</strong><span>reps</span></div><div class="marker-note">Your original benchmark</div></div>`).join("") + PROFILE_MAX_LIFTS.map((lift) => {
+    const value = Number(profile[lift.profileField]);
+    const hasBaseline = Number.isFinite(value) && value > 0;
+    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(lift.name)}</span><span>START</span></div><div class="marker-values"><strong>${hasBaseline ? value.toFixed(value % 1 ? 1 : 0) : "—"}</strong><span>kg e1RM</span></div><div class="marker-note">${hasBaseline ? "Your original benchmark" : "Add a starting max in Edit profile"}</div></div>`;
+  }).join("");
+  const history = [...state.weighIns].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+  $("#checkin-history").innerHTML = history.map((entry) => `<div class="checkin-row"><span>${escapeHtml(formatDate(entry.date, { month: "short", day: "numeric", year: "numeric" }))}</span><strong>${Number(entry.weight).toFixed(Number(entry.weight) % 1 ? 1 : 0)} kg</strong></div>`).join("");
+  $("#checkin-weight").value = "";
+}
+
+function renderLevelUp() {
+  const maxHistory = [...state.maxEntries]
+    .sort((a, b) => (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""))
+    .slice(0, 8);
+  $("#max-history").innerHTML = maxHistory.map((entry) => {
+    const date = entry.date || localDate(new Date());
+    const value = Number(entry.value);
+    const metric = maxEntryMetric(entry);
+    const formattedValue = metric === "reps" ? `${value} reps` : `${value.toFixed(value % 1 ? 1 : 0)} kg`;
+    return `<div class="checkin-row"><span>${escapeHtml(maxEntryExercise(entry) || "Strength max")} · ${escapeHtml(formatDate(date, { month: "short", day: "numeric" }))}</span><strong>${formattedValue}</strong></div>`;
+  }).join("");
+  $("#max-value").value = "";
+  updateMaxFields();
+}
+
+function renderExerciseOptions(select, search = "") {
+  const previousValue = select.value;
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  select.replaceChildren();
+  let firstValue = "";
+  let matchCount = 0;
+  EXERCISE_GROUPS.forEach((group) => {
+    const matches = group.exercises.filter((name) => name.toLocaleLowerCase().includes(normalizedSearch));
+    if (!matches.length) return;
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = group.label;
+    matches.forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      optgroup.append(option);
+      if (!firstValue) firstValue = name;
+      matchCount += 1;
+    });
+    select.append(optgroup);
+  });
+  if (!matchCount) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No exercises found";
+    option.disabled = true;
+    select.append(option);
+    return;
+  }
+  select.value = [ ...select.options ].some((option) => option.value === previousValue) ? previousValue : firstValue;
+}
+
+function formatExerciseLoad(exercise) {
+  const weight = Number(exercise.weight) || 0;
+  if (exercise.isBodyweight) return weight > 0 ? `Bodyweight + ${weight} kg` : "Bodyweight";
+  return `${weight} kg`;
+}
+
+function updateExerciseLoadControls(reset = false) {
+  const name = $("#exercise-name").value;
+  const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
+  const mode = $("#exercise-load-mode");
+  if (reset) {
+    mode.value = isBodyweight ? "bodyweight" : "weighted";
+    $("#exercise-weight").value = "0";
+  }
+  $("#exercise-load-mode-field").hidden = !isBodyweight;
+  const bodyweightOnly = isBodyweight && mode.value === "bodyweight";
+  $("#exercise-weight-field").hidden = bodyweightOnly;
+  $("#exercise-weight").required = !bodyweightOnly;
+  if (bodyweightOnly) $("#exercise-weight").value = "0";
+}
+
+function updateMaxFields() {
+  const isBodyweight = BODYWEIGHT_EXERCISES.includes($("#max-exercise").value);
+  $("#max-value-label").textContent = isBodyweight ? "NEW REP MAX" : "NEW ONE-REP MAX";
+  $("#max-unit").textContent = isBodyweight ? "REPS" : "KG";
+  $("#max-value").step = isBodyweight ? "1" : "0.1";
+  $("#max-value").placeholder = isBodyweight ? "e.g. 25" : "e.g. 80";
+}
+
+function copyTemplateExercises(template) {
+  return template.exercises.map((exercise) => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name: exercise.name,
+    isBodyweight: exercise.isBodyweight === true,
+    bodyweightOnly: exercise.bodyweightOnly === true,
+    sets: exercise.sets.map((set) => ({ weight: Number(set.weight) || 0, reps: Number(set.reps) || 0 }))
+  }));
+}
+
+function openSession(date = selectedDate, template = null, mode = "log") {
+  if (!state.profile) {
+    $("#profile-modal").showModal();
+    return;
+  }
+  sessionMode = mode;
+  editingTemplateId = mode === "edit-template" && template ? template.id : null;
+  draftExercises = [];
+  $("#session-form").reset();
+  $("#exercise-search").value = "";
+  renderExerciseOptions($("#exercise-name"));
+  updateExerciseLoadControls(true);
+  $("#session-date").value = date;
+  $("#session-date-field").hidden = mode !== "log";
+  $("#session-date").required = mode === "log";
+  $("#session-template-picker-field").hidden = mode !== "log";
+  $("#session-template-name-field").hidden = mode === "log";
+  $("#session-template-name").required = mode !== "log";
+  $("#session-template-name").value = template?.name || "";
+  $("#session-modal").querySelector("h2").textContent = mode === "log"
+    ? "Log a session."
+    : mode === "edit-template" ? "Edit saved session." : "Save a session.";
+  $("#session-submit").querySelector("span").textContent = mode === "log" ? "Log session" : "Save template";
+  renderSessionTemplateOptions();
+  $("#session-template-picker").value = "";
+  if (mode === "log" && template) {
+    $("#session-template-picker").value = template.id;
+    draftExercises = copyTemplateExercises(template);
+  } else if (mode === "edit-template") {
+    draftExercises = copyTemplateExercises(template);
+  }
+  $("#session-error").textContent = "";
+  renderDraftExercises();
+  $("#session-modal").showModal();
+}
+
+function renderSessionTemplateOptions() {
+  const picker = $("#session-template-picker");
+  picker.replaceChildren(new Option("Start with a blank session", ""));
+  state.savedSessions.forEach((template) => {
+    const option = new Option(template.name, template.id);
+    picker.append(option);
+  });
+}
+
+function renderDraftExercises() {
+  const container = $("#session-exercises");
+  const setCount = draftExercises.reduce((total, exercise) => total + exercise.sets.length, 0);
+  $("#exercise-count").textContent = String(setCount);
+  if (!draftExercises.length) {
+    container.innerHTML = `<p class="empty-exercises">Your exercises will show up here.</p>`;
+    return;
+  }
+  container.innerHTML = draftExercises.map((exercise, groupIndex) => `<div class="draft-exercise">
+    <div class="draft-exercise-heading">
+      <span class="recent-icon">${EXERCISE_ICONS[exercise.name] || "↗"}</span>
+      <strong>${escapeHtml(exercise.name)}</strong>
+      <button class="remove-exercise" type="button" data-remove-group="${groupIndex}" aria-label="Remove ${escapeHtml(exercise.name)}">×</button>
+    </div>
+    ${exercise.sets.map((set, setIndex) => `<div class="draft-set">
+      <span class="draft-set-number">SET ${setIndex + 1}</span>
+      ${exercise.bodyweightOnly ? `<span class="draft-bodyweight">Bodyweight</span>` : `<label>KG<input type="number" min="0" max="1000" step="0.5" required value="${escapeHtml(set.weight)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-weight /></label>`}
+      <label>REPS<input type="number" min="1" max="1000" step="1" required value="${escapeHtml(set.reps)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-reps /></label>
+      <button class="remove-exercise remove-draft-set" type="button" data-remove-group="${groupIndex}" data-remove-set="${setIndex}" aria-label="Remove set ${setIndex + 1} of ${escapeHtml(exercise.name)}">×</button>
+    </div>`).join("")}
+  </div>`).join("");
+}
+
+function renderSavedSessions() {
+  const container = $("#saved-sessions-list");
+  if (!state.savedSessions.length) {
+    container.innerHTML = `<div class="saved-sessions-empty"><strong>No saved sessions yet</strong><p>Create a reusable routine here, then pick it from the logger when you're ready to train.</p></div>`;
+    return;
+  }
+  container.innerHTML = state.savedSessions.map((template, index) => {
+    const sets = template.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
+    const names = template.exercises.map((exercise) => escapeHtml(exercise.name)).join(" · ");
+    return `<article class="saved-session-card">
+      <div class="saved-session-copy"><p class="eyebrow">SAVED SESSION ${String(index + 1).padStart(2, "0")}</p><h3>${escapeHtml(template.name)}</h3><p>${sets} ${sets === 1 ? "set" : "sets"} · ${names}</p></div>
+      <div class="saved-session-actions">
+        <button class="button button-secondary" type="button" data-template-action="edit" data-template-index="${index}">Edit</button>
+        <button class="button button-primary" type="button" data-template-action="log" data-template-index="${index}">Log</button>
+        <button class="remove-exercise" type="button" data-template-action="delete" data-template-index="${index}" aria-label="Delete ${escapeHtml(template.name)}">×</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function showView(viewName) {
+  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", profile: "My profile" };
+  $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
+  $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
+  $("#page-title").textContent = names[viewName] || "Overview";
+  if (viewName === "progress") renderProgress();
+  if (viewName === "level-up") renderLevelUp();
+  if (viewName === "saved-sessions") renderSavedSessions();
+  if (viewName === "profile") renderProfile();
+}
+
+$$(".nav-link, .user-chip").forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
+$("#open-session").addEventListener("click", () => openSession());
+$("#log-selected-day").addEventListener("click", () => openSession(selectedDate));
+$("#create-session-template").addEventListener("click", () => openSession(selectedDate, null, "new-template"));
+$("#saved-sessions-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-template-action]");
+  if (!button) return;
+  const template = state.savedSessions[Number(button.dataset.templateIndex)];
+  if (!template) return;
+  if (button.dataset.templateAction === "edit") {
+    openSession(selectedDate, template, "edit-template");
+    return;
+  }
+  if (button.dataset.templateAction === "log") {
+    openSession(selectedDate, template);
+    return;
+  }
+  if (button.dataset.templateAction === "delete" && window.confirm(`Delete the saved session "${template.name}"?`)) {
+    const previousTemplates = state.savedSessions;
+    state.savedSessions = state.savedSessions.filter((saved) => saved.id !== template.id);
+    try {
+      await saveState();
+      renderSavedSessions();
+    } catch (error) {
+      state.savedSessions = previousTemplates;
+      console.error("Could not delete the saved session.", error);
+      window.alert(error.message || "The saved session could not be deleted.");
+    }
+  }
+});
+$("#view-progress").addEventListener("click", () => showView("progress"));
+$("#prev-month").addEventListener("click", () => {
+  visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+  renderCalendar();
+});
+$("#next-month").addEventListener("click", () => {
+  visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+  renderCalendar();
+});
+$$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
+$("#open-login").addEventListener("click", () => {
+  $("#profile-error").textContent = "";
+  $("#profile-modal").close();
+  showAuthModal("login");
+});
+$("#auth-create-account").addEventListener("click", () => {
+  $("#auth-modal").close();
+  $("#auth-form").reset();
+  hydrateState(emptyState());
+  selectedAvatar = "dragon";
+  $("#profile-form").reset();
+  $("#profile-modal-title").textContent = "Start your story.";
+  $("#profile-submit-label").textContent = "Create my account";
+  $("#profile-error").textContent = "";
+  $(".account-switch-prompt").hidden = false;
+  $(".privacy-note").hidden = false;
+  renderAvatarPicker();
+  setPasswordSetupVisible(true);
+  $(".close-modal").hidden = true;
+  if (!$("#profile-modal").open) $("#profile-modal").showModal();
+});
+$("#auth-delete-account").addEventListener("click", () => {
+  const accountId = $("#auth-account-select").value;
+  const accountIndex = accounts.findIndex((account) => account.id === accountId);
+  if (accountIndex < 0) {
+    $("#auth-error").textContent = "Choose a saved account to delete.";
+    return;
+  }
+  const account = accounts[accountIndex];
+  const label = account.label || "this account";
+  if (!window.confirm(`Permanently delete "${label}" and its encrypted profile and workout data from this browser? This cannot be undone.`)) return;
+  accounts.splice(accountIndex, 1);
+  try {
+    persistAccounts();
+  } catch (error) {
+    accounts.splice(accountIndex, 0, account);
+    console.error("Could not delete the RISE account.", error);
+    $("#auth-error").textContent = error.message || "This account could not be deleted. Try again.";
+    return;
+  }
+  showAuthModal("login");
+});
+$("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
+$("#edit-profile").addEventListener("click", () => {
+  const form = $("#profile-form");
+  const profile = state.profile;
+  selectedAvatar = getAvatar(profile.avatar).id;
+  setPasswordSetupVisible(false);
+  form.elements.name.value = profile.name;
+  form.elements.height.value = profile.height;
+  form.elements.weight.value = profile.weight;
+  form.elements.pullups.value = profile.pullups;
+  form.elements.pushups.value = profile.pushups;
+  form.elements.dips.value = profile.dips;
+  form.elements.benchPressMax.value = profile.benchPressMax || "";
+  form.elements.bicepCurlMax.value = profile.bicepCurlMax || "";
+  form.elements.squatMax.value = profile.squatMax || "";
+  $("#profile-modal-title").textContent = "Update your profile.";
+  $("#profile-submit-label").textContent = "Save changes";
+  $("#profile-error").textContent = "";
+  renderAvatarPicker();
+  $(".close-modal").hidden = false;
+  $(".account-switch-prompt").hidden = true;
+  $(".privacy-note").hidden = true;
+  $("#profile-modal").showModal();
+});
+$("#change-avatar").addEventListener("click", () => $("#edit-profile").click());
+$("#profile-modal").addEventListener("close", () => {
+  if (state.profile) {
+    selectedAvatar = getAvatar(state.profile.avatar).id;
+    renderAvatarPicker();
+    $("#profile-modal-title").textContent = "Start your story.";
+    $("#profile-submit-label").textContent = "Create my account";
+    setPasswordSetupVisible(false);
+    $("#profile-form").reset();
+    $(".account-switch-prompt").hidden = false;
+    $(".privacy-note").hidden = false;
+  }
+});
+$("#profile-modal").addEventListener("cancel", (event) => {
+  if (!isAuthenticated) event.preventDefault();
+});
+$("#auth-modal").addEventListener("cancel", (event) => event.preventDefault());
+
+$("#auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = $("#auth-password").value;
+  const confirmation = $("#auth-password-confirm").value;
+  const migrating = authMode === "migrate";
+  if (migrating && password !== confirmation) {
+    $("#auth-error").textContent = "Your passwords do not match.";
+    return;
+  }
+  const submitButton = $("#auth-submit");
+  submitButton.disabled = true;
+  try {
+    if (migrating) {
+      if (!migrationData || !migrationData.profile) {
+        throw new Error("The existing profile could not be found.");
+      }
+      hydrateState(migrationData);
+      await createVault(password);
+      migrationData = null;
+      migrationKey = null;
+      persistAccounts();
+    } else {
+      const selectedAccount = accounts.find((account) => account.id === $("#auth-account-select").value);
+      if (!selectedAccount) throw new Error("Choose a saved RISE account.");
+      activeAccountId = selectedAccount.id;
+      vaultRecord = selectedAccount.vault;
+      const unlocked = await unlockVault(password, vaultRecord);
+      hydrateState(unlocked.account);
+      sessionKey = unlocked.key;
+      selectedAccount.label = state.profile.name;
+    }
+    isAuthenticated = true;
+    $("#auth-modal").close();
+    $("#auth-form").reset();
+    render();
+  } catch (error) {
+    console.warn("RISE account unlock or migration did not complete.", error);
+    $("#auth-error").textContent = migrating
+      ? error.message || "Your account could not be secured. Try again."
+      : "That password did not unlock this account. Try again.";
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+$("#profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const formData = new FormData(form);
+  const creatingAccount = !isAuthenticated;
+  const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax"];
+  const password = String(formData.get("password") || "");
+  const passwordConfirm = String(formData.get("passwordConfirm") || "");
+  const nextProfile = {
+    name: String(formData.get("name")).trim(),
+    height: Number(formData.get("height")),
+    weight: Number(formData.get("weight")),
+    pullups: Number(formData.get("pullups")),
+    pushups: Number(formData.get("pushups")),
+    dips: Number(formData.get("dips")),
+    benchPressMax: Number(formData.get("benchPressMax")),
+    bicepCurlMax: Number(formData.get("bicepCurlMax")),
+    squatMax: Number(formData.get("squatMax")),
+    avatar: selectedAvatar,
+    createdAt: state.profile?.createdAt || localDate(new Date())
+  };
+  if (!nextProfile.name || numericKeys.some((key) => !Number.isFinite(nextProfile[key]) || nextProfile[key] < 0)) {
+    $("#profile-error").textContent = "Enter a name and valid numbers for every field.";
+    return;
+  }
+  if (nextProfile.height < 80 || nextProfile.height > 250 || nextProfile.weight < 1 || nextProfile.weight > 500) {
+    $("#profile-error").textContent = "Check your height and weight values, then try again.";
+    return;
+  }
+  if (["benchPressMax", "bicepCurlMax", "squatMax"].some((key) => nextProfile[key] < 1 || nextProfile[key] > 1000)) {
+    $("#profile-error").textContent = "Enter a starting one-rep max between 1 and 1000 kg for each lift.";
+    return;
+  }
+  if (creatingAccount && password.length < 8) {
+    $("#profile-error").textContent = "Your password must be at least 8 characters.";
+    return;
+  }
+  if (creatingAccount && password !== passwordConfirm) {
+    $("#profile-error").textContent = "Your passwords do not match.";
+    return;
+  }
+  state.profile = nextProfile;
+  if (!state.weighIns.length) state.weighIns.push({ date: nextProfile.createdAt, weight: nextProfile.weight });
+  const submitButton = $("#profile-form button[type=\"submit\"]");
+  submitButton.disabled = true;
+  try {
+    if (creatingAccount) await createVault(password);
+    else await saveState();
+    isAuthenticated = true;
+    $(".close-modal").hidden = false;
+    $("#profile-modal").close();
+    render();
+  } catch (error) {
+    console.error("Could not save the RISE account.", error);
+    $("#profile-error").textContent = error.message || "Your account could not be saved. Try again.";
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+$("#add-exercise").addEventListener("click", () => {
+  const name = $("#exercise-name").value;
+  const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
+  const bodyweightOnly = isBodyweight && $("#exercise-load-mode").value === "bodyweight";
+  const weight = bodyweightOnly ? 0 : Number($("#exercise-weight").value);
+  const reps = Number($("#exercise-reps").value);
+  const setCount = Number($("#exercise-sets").value);
+  if (!EXERCISES.includes(name) || (!bodyweightOnly && $("#exercise-weight").value === "") || $("#exercise-reps").value === "" || !Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(reps) || reps < 1 || reps > 1000 || !Number.isInteger(setCount) || setCount < 1 || setCount > 30) {
+    $("#session-error").textContent = "Choose an exercise and enter valid weight, reps, and set count.";
+    return;
+  }
+  draftExercises.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    isBodyweight,
+    bodyweightOnly,
+    sets: Array.from({ length: setCount }, () => ({ weight, reps }))
+  });
+  $("#exercise-reps").value = "";
+  $("#session-error").textContent = "";
+  renderDraftExercises();
+});
+
+$("#session-exercises").addEventListener("input", (event) => {
+  const input = event.target;
+  const group = draftExercises[Number(input.dataset.groupIndex)];
+  const set = group?.sets[Number(input.dataset.setIndex)];
+  if (!set) return;
+  if (input.hasAttribute("data-draft-weight")) set.weight = input.value === "" ? "" : Number(input.value);
+  if (input.hasAttribute("data-draft-reps")) set.reps = input.value === "" ? "" : Number(input.value);
+});
+$("#session-exercises").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-group]");
+  if (!button) return;
+  const groupIndex = Number(button.dataset.removeGroup);
+  const setIndex = button.dataset.removeSet;
+  if (setIndex === undefined) {
+    draftExercises.splice(groupIndex, 1);
+  } else {
+    draftExercises[groupIndex].sets.splice(Number(setIndex), 1);
+    if (!draftExercises[groupIndex].sets.length) draftExercises.splice(groupIndex, 1);
+  }
+  renderDraftExercises();
+});
+
+$("#exercise-search").addEventListener("input", () => {
+  renderExerciseOptions($("#exercise-name"), $("#exercise-search").value);
+  updateExerciseLoadControls(true);
+});
+$("#exercise-name").addEventListener("change", () => updateExerciseLoadControls(true));
+$("#exercise-load-mode").addEventListener("change", () => updateExerciseLoadControls());
+$("#session-template-picker").addEventListener("change", () => {
+  const template = state.savedSessions.find((saved) => saved.id === $("#session-template-picker").value);
+  draftExercises = template ? copyTemplateExercises(template) : [];
+  $("#session-error").textContent = "";
+  renderDraftExercises();
+});
+$("#max-exercise").addEventListener("change", updateMaxFields);
+$("#max-exercise-search").addEventListener("input", () => {
+  renderExerciseOptions($("#max-exercise"), $("#max-exercise-search").value);
+  updateMaxFields();
+});
+
+$("#session-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!draftExercises.length) {
+    $("#session-error").textContent = "Add at least one exercise before saving your session.";
+    return;
+  }
+  const exercises = [];
+  for (const group of draftExercises) {
+    if (!EXERCISES.includes(group.name) || !group.sets.length) {
+      $("#session-error").textContent = "Add valid exercises and sets before saving.";
+      return;
+    }
+    for (const set of group.sets) {
+      const weight = group.bodyweightOnly ? 0 : Number(set.weight);
+      const reps = Number(set.reps);
+      if (!Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(reps) || reps < 1 || reps > 1000) {
+        $("#session-error").textContent = "Each set needs a valid weight and rep count.";
+        return;
+      }
+      exercises.push({ name: group.name, weight, reps, isBodyweight: group.isBodyweight });
+    }
+  }
+  if (sessionMode !== "log") {
+    const name = $("#session-template-name").value.trim();
+    if (!name) {
+      $("#session-error").textContent = "Give this saved session a name.";
+      return;
+    }
+    const previousTemplates = state.savedSessions;
+    const template = {
+      id: editingTemplateId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      exercises: draftExercises.map((group) => ({
+        name: group.name,
+        isBodyweight: group.isBodyweight,
+        bodyweightOnly: group.bodyweightOnly,
+        sets: group.sets.map((set) => ({
+          weight: group.bodyweightOnly ? 0 : Number(set.weight),
+          reps: Number(set.reps)
+        }))
+      }))
+    };
+    state.savedSessions = [...state.savedSessions.filter((saved) => saved.id !== template.id), template];
+    try {
+      await saveState();
+    } catch (error) {
+      state.savedSessions = previousTemplates;
+      console.error("Could not save the session template.", error);
+      $("#session-error").textContent = error.message || "The saved session could not be saved.";
+      return;
+    }
+    $("#session-modal").close();
+    showView("saved-sessions");
+    return;
+  }
+  const date = $("#session-date").value;
+  if (!date) {
+    $("#session-error").textContent = "Choose a date for your session.";
+    return;
+  }
+  const session = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    date,
+    createdAt: new Date().toISOString(),
+    exercises
+  };
+  state.sessions.push(session);
+  try {
+    await saveState();
+  } catch (error) {
+    state.sessions.pop();
+    console.error("Could not save the training session.", error);
+    $("#session-error").textContent = error.message || "The session could not be saved.";
+    return;
+  }
+  selectedDate = date;
+  const parsedDate = dateFromKey(date);
+  visibleMonth = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1);
+  $("#session-modal").close();
+  render();
+  showView("overview");
+});
+
+$("#checkin-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const weight = Number($("#checkin-weight").value);
+  if (!Number.isFinite(weight) || weight < 1 || weight > 500) {
+    window.alert("Enter a body weight between 1 and 500 kg.");
+    return;
+  }
+  const checkin = { date: localDate(new Date()), weight };
+  state.weighIns.push(checkin);
+  try {
+    await saveState();
+  } catch (error) {
+    state.weighIns.pop();
+    console.error("Could not save the weight check-in.", error);
+    window.alert(error.message || "The weight check-in could not be saved.");
+    return;
+  }
+  render();
+  showView("profile");
+});
+
+$("#max-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const exerciseName = $("#max-exercise").value;
+  const isBodyweight = BODYWEIGHT_EXERCISES.includes(exerciseName);
+  const lift = PROFILE_MAX_LIFTS.find((item) => item.exercise === exerciseName || (item.legacyExercises || []).includes(exerciseName));
+  const value = Number($("#max-value").value);
+  if (!EXERCISES.includes(exerciseName) || $("#max-value").value === "" || !Number.isFinite(value) || value < 1 || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
+    $("#max-error").textContent = isBodyweight
+      ? "Choose a bodyweight exercise and enter a whole-number rep max between 1 and 1000."
+      : "Choose a weighted exercise and enter a one-rep max between 1 and 1000 kg.";
+    return;
+  }
+  const entry = {
+    exerciseName,
+    metric: isBodyweight ? "reps" : "kg",
+    ...(lift ? { liftKey: lift.key } : {}),
+    value,
+    date: localDate(new Date()),
+    createdAt: new Date().toISOString()
+  };
+  const submitButton = $("#max-form button[type=\"submit\"]");
+  submitButton.disabled = true;
+  state.maxEntries.push(entry);
+  try {
+    await saveState();
+  } catch (error) {
+    state.maxEntries.pop();
+    console.error("Could not save the strength max.", error);
+    $("#max-error").textContent = error.message || "The new max could not be saved.";
+    return;
+  } finally {
+    submitButton.disabled = false;
+  }
+  $("#max-error").textContent = "";
+  $("#max-value").value = "";
+  render();
+  showView("level-up");
+});
+
+renderExerciseOptions($("#exercise-name"));
+renderExerciseOptions($("#max-exercise"));
+updateExerciseLoadControls(true);
+updateMaxFields();
+$("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
+render();
