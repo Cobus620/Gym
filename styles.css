@@ -108,7 +108,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nav-link { height: 43px; padding: 0 11px; display: flex; align-items: center; gap: 12px; color: #93978d; background: transparent; border: 0; border-radius: 7px; text-align: left; cursor: pointer; transition: .18s ease; }
 .nav-link:hover { color: var(--text); background: #1d201b; }
 .nav-link.active { color: var(--lime); background: var(--rank-surface, #22271d); box-shadow: inset 0 0 0 1px var(--rank-line, transparent); }
-.nav-icon { width: 22px; flex: 0 0 22px; text-align: center; font-size: 17px; line-height: 1; }
+.nav-icon { display: block; width: 22px; height: 22px; flex: 0 0 22px; object-fit: contain; border-radius: 4px; }
 .sidebar-bottom { margin-top: auto; }
 .sidebar-note { padding: 13px 10px 15px; margin-bottom: 12px; border-top: 1px solid #272b24; display: flex; align-items: flex-start; gap: 11px; color: #777c71; font-size: 11px; line-height: 1.65; }
 .sidebar-note p { margin: 0; }
@@ -430,7 +430,6 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   .brand > span:last-child, .sidebar-note, .user-chip-copy, .chip-arrow { display: none; }
   .side-nav { width: 100%; margin-top: 43px; }
   .nav-link { width: 40px; height: 40px; justify-content: center; padding: 0; margin: 0 auto; font-size: 0; }
-  .nav-icon { font-size: 17px; }
   .sidebar-bottom { width: 100%; }
   .user-chip { justify-content: center; padding: 7px 0; border: 0; background: transparent; }
   .avatar { width: 31px; height: 31px; }

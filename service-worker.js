@@ -1,14 +1,21 @@
-const CACHE_NAME = "rise-app-shell-v4";
+const CACHE_NAME = "rise-app-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
-  "./app.js?v=4",
+  "./app.js?v=5",
   "./firebase-client.js",
   "./Wolf.jpg",
-  "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./Wolf.ico?v=5",
+  "./manifest.webmanifest?v=5",
+  "./icon-192.png?v=5",
+  "./icon-512.png?v=5",
+  "./tab-overview.png",
+  "./tab-progress.png",
+  "./tab-level-up.png",
+  "./tab-saved-sessions.png",
+  "./tab-nutrition.png",
+  "./tab-my-profile.png"
 ];
 
 self.addEventListener("install", (event) => {
