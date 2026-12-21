@@ -857,11 +857,17 @@ function renderSelectedDay() {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
     return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span></div>`).join("")}</article>`;
   }).join("");
-  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${entry.type === "meal" ? "Meal" : "Snack"}</span><span>Logged</span></div>`).join("");
+  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span><span>Logged</span></div>`).join("");
   const nutritionSection = nutritionMarkup
     ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}</article>`
     : "";
   content.innerHTML = `${weightMarkup}${sessionMarkup}${nutritionSection}`;
+}
+
+function nutritionEntryLabel(entry) {
+  if (entry.type !== "meal") return "Snack";
+  const size = ["small", "medium", "large"].includes(entry.size) ? entry.size : null;
+  return size ? `${size[0].toUpperCase()}${size.slice(1)} meal` : "Meal";
 }
 
 function renderNutrition() {
@@ -872,7 +878,11 @@ function renderNutrition() {
   $("#nutrition-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   const entries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
   $("#nutrition-list").innerHTML = entries.length
-    ? entries.map((entry) => `<div class="nutrition-entry"><span class="nutrition-entry-icon">${entry.type === "meal" ? "M" : "S"}</span><strong>${entry.type === "meal" ? "Meal" : "Snack"}</strong><span>Logged</span><button class="nutrition-undo" type="button" data-undo-nutrition="${escapeHtml(entry.id)}" aria-label="Undo ${entry.type === "meal" ? "meal" : "snack"}">Undo</button></div>`).join("")
+    ? entries.map((entry) => {
+      const label = nutritionEntryLabel(entry);
+      const icon = entry.type === "meal" ? "🍽️" : "🍎";
+      return `<div class="nutrition-entry"><span class="nutrition-entry-icon">${icon}</span><strong>${escapeHtml(label)}</strong><span>Logged</span><button class="nutrition-undo" type="button" data-undo-nutrition="${escapeHtml(entry.id)}" aria-label="Undo ${escapeHtml(label.toLowerCase())}">Undo</button></div>`;
+    }).join("")
     : `<div class="nutrition-empty">No meals or snacks logged for this day yet.</div>`;
 }
 
@@ -1256,14 +1266,17 @@ $("#nutrition-view").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-nutrition-type]");
   if (!button) return;
   const type = button.dataset.nutritionType;
+  const size = button.dataset.mealSize;
   const date = $("#nutrition-date").value;
   if (!["meal", "snack"].includes(type) || !date) return;
+  if (type === "meal" && !["small", "medium", "large"].includes(size)) return;
   const entry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     date,
     type,
     createdAt: new Date().toISOString()
   };
+  if (type === "meal") entry.size = size;
   state.nutritionEntries.push(entry);
   $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = true; });
   try {

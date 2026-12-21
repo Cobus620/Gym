@@ -27,12 +27,12 @@
         </a>
         <div class="side-label">WORKSPACE</div>
         <nav class="side-nav" aria-label="Main navigation">
-          <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
-          <button class="nav-link" data-view="progress"><span class="nav-icon">⌁</span> Progress</button>
-          <button class="nav-link" data-view="level-up"><span class="nav-icon">↗</span> Level Up</button>
-          <button class="nav-link" data-view="saved-sessions"><span class="nav-icon">▤</span> Saved sessions</button>
-          <button class="nav-link" data-view="nutrition"><span class="nav-icon">◒</span> Nutrition</button>
-          <button class="nav-link" data-view="profile"><span class="nav-icon">◎</span> My profile</button>
+          <button class="nav-link active" data-view="overview"><span class="nav-icon">🏠</span> Overview</button>
+          <button class="nav-link" data-view="progress"><span class="nav-icon">📈</span> Progress</button>
+          <button class="nav-link" data-view="level-up"><span class="nav-icon">🏆</span> Level Up</button>
+          <button class="nav-link" data-view="saved-sessions"><span class="nav-icon">📋</span> Saved sessions</button>
+          <button class="nav-link" data-view="nutrition"><span class="nav-icon">🍗</span> Nutrition</button>
+          <button class="nav-link" data-view="profile"><span class="nav-icon">👤</span> My profile</button>
         </nav>
         <div class="sidebar-bottom">
           <div class="sidebar-note">
@@ -205,11 +205,17 @@
               <label class="field nutrition-date-field">DATE<input id="nutrition-date" type="date" required /></label>
             </div>
             <div class="nutrition-actions">
-              <button class="nutrition-action" type="button" data-nutrition-type="meal">
-                <span class="nutrition-action-icon">＋</span><span><strong>Add a meal</strong><small>Log one general meal</small></span>
+              <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="small">
+                <span class="nutrition-action-icon">🍽️</span><span><strong>Small meal</strong><small>Log a general meal</small></span>
+              </button>
+              <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="medium">
+                <span class="nutrition-action-icon">🍽️</span><span><strong>Medium meal</strong><small>Log a general meal</small></span>
+              </button>
+              <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="large">
+                <span class="nutrition-action-icon">🍽️</span><span><strong>Large meal</strong><small>Log a general meal</small></span>
               </button>
               <button class="nutrition-action" type="button" data-nutrition-type="snack">
-                <span class="nutrition-action-icon">＋</span><span><strong>Add a snack</strong><small>Log one general snack</small></span>
+                <span class="nutrition-action-icon">🍎</span><span><strong>Add a snack</strong><small>Log one general snack</small></span>
               </button>
             </div>
             <div class="nutrition-list" id="nutrition-list"></div>
