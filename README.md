@@ -1,6 +1,6 @@
 # RISE
 
-RISE is a lightweight gym-session tracker that runs in your browser without a build step. Its futuristic wordmark sits over an original red wolf silhouette. Rank-ups change the app's color palette, emblem, and rank-card effects. Choose a mythic avatar during setup or change yours from your profile. Search the exercise list while logging workouts, choose the number of sets and adjust each set's weight and reps, and choose bodyweight or added weight for bodyweight movements. Save reusable workout templates from the Saved sessions tab or load them while logging; loaded workouts can be edited before they are recorded. Record one-rep or rep maxes from the Level Up tab.
+RISE is a lightweight gym-session tracker that runs in your browser without a build step. Its futuristic wordmark sits over an original red wolf silhouette. Rank-ups change the app's color palette, emblem, and rank-card effects. Choose a mythic avatar during setup or change yours from your profile. Search the exercise list while logging workouts, choose the number of sets and adjust each set's weight and reps, and choose bodyweight or added weight for bodyweight movements. Save reusable workout templates from the Saved sessions tab or load them while logging; loaded workouts can be edited before they are recorded. Record one-rep or rep maxes from the Level Up tab. Use Nutrition to log general meals and snacks without entering food details, and select a calendar day to review its workouts, weight check-ins, and nutrition entries.
 
 ## Run it
 

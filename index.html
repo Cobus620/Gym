@@ -27,6 +27,7 @@
           <button class="nav-link" data-view="progress"><span class="nav-icon">⌁</span> Progress</button>
           <button class="nav-link" data-view="level-up"><span class="nav-icon">↗</span> Level Up</button>
           <button class="nav-link" data-view="saved-sessions"><span class="nav-icon">▤</span> Saved sessions</button>
+          <button class="nav-link" data-view="nutrition"><span class="nav-icon">◒</span> Nutrition</button>
           <button class="nav-link" data-view="profile"><span class="nav-icon">◎</span> My profile</button>
         </nav>
         <div class="sidebar-bottom">
@@ -93,7 +94,7 @@
                 <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
               </div>
               <div class="calendar-days" id="calendar-days"></div>
-              <div class="calendar-legend"><span><span class="calendar-workout-key" aria-hidden="true">✓</span> Workout day</span><span><b id="calendar-count">0 sessions</b> this month</span></div>
+              <div class="calendar-legend"><span><span class="calendar-workout-key" aria-hidden="true">✓</span> Logged activity</span><span><b id="calendar-count">0 sessions</b> this month</span></div>
             </section>
 
             <section class="panel selected-day-panel">
@@ -184,6 +185,29 @@
               <button class="button button-primary" id="create-session-template" type="button"><span>＋</span> New saved session</button>
             </div>
             <div class="saved-sessions-list" id="saved-sessions-list"></div>
+          </section>
+        </section>
+
+        <section class="view" id="nutrition-view">
+          <div class="view-intro">
+            <p class="eyebrow"><span class="status-dot"></span> SIMPLE DAILY TRACKING</p>
+            <h1>Nutrition</h1>
+            <p class="subheading">Keep track of meals and snacks without logging what you ate.</p>
+          </div>
+          <section class="panel nutrition-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">YOUR FOOD LOG</p><h2 id="nutrition-date-title">Today</h2></div>
+              <label class="field nutrition-date-field">DATE<input id="nutrition-date" type="date" required /></label>
+            </div>
+            <div class="nutrition-actions">
+              <button class="nutrition-action" type="button" data-nutrition-type="meal">
+                <span class="nutrition-action-icon">＋</span><span><strong>Add a meal</strong><small>Log one general meal</small></span>
+              </button>
+              <button class="nutrition-action" type="button" data-nutrition-type="snack">
+                <span class="nutrition-action-icon">＋</span><span><strong>Add a snack</strong><small>Log one general snack</small></span>
+              </button>
+            </div>
+            <div class="nutrition-list" id="nutrition-list"></div>
           </section>
         </section>
 

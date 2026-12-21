@@ -122,7 +122,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { profile: null, sessions: [], weighIns: [], maxEntries: [], savedSessions: [] };
+  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], savedSessions: [] };
 }
 
 function loadStoredData() {
@@ -264,6 +264,7 @@ function hydrateState(account) {
   state.profile = account.profile || null;
   state.sessions = Array.isArray(account.sessions) ? account.sessions : [];
   state.weighIns = Array.isArray(account.weighIns) ? account.weighIns : [];
+  state.nutritionEntries = Array.isArray(account.nutritionEntries) ? account.nutritionEntries : [];
   state.maxEntries = Array.isArray(account.maxEntries) ? account.maxEntries : [];
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
 }
@@ -487,6 +488,7 @@ function render() {
   renderProgress();
   renderProfile();
   renderLevelUp();
+  renderNutrition();
 }
 
 function setPasswordSetupVisible(visible) {
@@ -569,7 +571,11 @@ function renderCalendar() {
   const firstDay = new Date(year, month, 1);
   const offset = (firstDay.getDay() + 6) % 7;
   const start = new Date(year, month, 1 - offset);
-  const sessionDays = new Set(state.sessions.map((session) => session.date));
+  const activityDays = new Set([
+    ...state.sessions.map((session) => session.date),
+    ...state.weighIns.map((checkin) => checkin.date),
+    ...state.nutritionEntries.map((entry) => entry.date)
+  ]);
   const today = localDate(new Date());
   const calendar = $("#calendar-days");
   calendar.innerHTML = "";
@@ -583,9 +589,9 @@ function renderCalendar() {
     if (date.getMonth() !== month) button.classList.add("outside");
     if (key === today) button.classList.add("today");
     if (key === selectedDate) button.classList.add("selected");
-    if (sessionDays.has(key)) button.classList.add("has-session");
+    if (activityDays.has(key)) button.classList.add("has-session");
     button.textContent = String(date.getDate());
-    button.setAttribute("aria-label", `${formatDate(key)}${sessionDays.has(key) ? ", workout completed" : ""}`);
+    button.setAttribute("aria-label", `${formatDate(key)}${activityDays.has(key) ? ", activity logged" : ""}`);
     button.setAttribute("aria-pressed", String(key === selectedDate));
     button.addEventListener("click", () => {
       selectedDate = key;
@@ -606,18 +612,38 @@ function renderCalendar() {
 
 function renderSelectedDay() {
   const sessions = getSessionsOn(selectedDate);
+  const weighIns = state.weighIns.filter((checkin) => checkin.date === selectedDate);
+  const nutritionEntries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
   const isToday = selectedDate === localDate(new Date());
   $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
   const content = $("#selected-day-content");
-  if (!sessions.length) {
-    content.innerHTML = `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No session logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
+  if (!sessions.length && !weighIns.length && !nutritionEntries.length) {
+    content.innerHTML = `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No activity logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
     return;
   }
-  content.innerHTML = sessions.map((session) => {
+  const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(Number(checkin.weight) % 1 ? 1 : 0)} kg</span></div></article>`).join("");
+  const sessionMarkup = sessions.map((session) => {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
     return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseLoad(exercise))} × ${escapeHtml(exercise.reps)}</span></div>`).join("")}</article>`;
   }).join("");
+  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${entry.type === "meal" ? "Meal" : "Snack"}</span><span>Logged</span></div>`).join("");
+  const nutritionSection = nutritionMarkup
+    ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}</article>`
+    : "";
+  content.innerHTML = `${weightMarkup}${sessionMarkup}${nutritionSection}`;
+}
+
+function renderNutrition() {
+  const dateInput = $("#nutrition-date");
+  if (!dateInput) return;
+  dateInput.value = selectedDate;
+  const isToday = selectedDate === localDate(new Date());
+  $("#nutrition-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
+  const entries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
+  $("#nutrition-list").innerHTML = entries.length
+    ? entries.map((entry) => `<div class="nutrition-entry"><span class="nutrition-entry-icon">${entry.type === "meal" ? "M" : "S"}</span><strong>${entry.type === "meal" ? "Meal" : "Snack"}</strong><span>Logged</span></div>`).join("")
+    : `<div class="nutrition-empty">No meals or snacks logged for this day yet.</div>`;
 }
 
 function renderRecent(sessions) {
@@ -876,13 +902,14 @@ function renderSavedSessions() {
 }
 
 function showView(viewName) {
-  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", profile: "My profile" };
+  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
   $("#page-title").textContent = names[viewName] || "Overview";
   if (viewName === "progress") renderProgress();
   if (viewName === "level-up") renderLevelUp();
   if (viewName === "saved-sessions") renderSavedSessions();
+  if (viewName === "nutrition") renderNutrition();
   if (viewName === "profile") renderProfile();
 }
 
@@ -924,6 +951,43 @@ $("#prev-month").addEventListener("click", () => {
 $("#next-month").addEventListener("click", () => {
   visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
   renderCalendar();
+});
+$("#nutrition-date").addEventListener("change", () => {
+  if (!$("#nutrition-date").value) return;
+  selectedDate = $("#nutrition-date").value;
+  const parsedDate = dateFromKey(selectedDate);
+  visibleMonth = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1);
+  renderCalendar();
+  renderSelectedDay();
+  renderNutrition();
+});
+$("#nutrition-view").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-nutrition-type]");
+  if (!button) return;
+  const type = button.dataset.nutritionType;
+  const date = $("#nutrition-date").value;
+  if (!["meal", "snack"].includes(type) || !date) return;
+  const entry = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    date,
+    type,
+    createdAt: new Date().toISOString()
+  };
+  state.nutritionEntries.push(entry);
+  $$("#nutrition-view [data-nutrition-type]").forEach((action) => { action.disabled = true; });
+  try {
+    await saveState();
+  } catch (error) {
+    state.nutritionEntries = state.nutritionEntries.filter((savedEntry) => savedEntry.id !== entry.id);
+    console.error("Could not save the nutrition entry.", error);
+    window.alert(error.message || "The nutrition entry could not be saved.");
+    return;
+  } finally {
+    $$("#nutrition-view [data-nutrition-type]").forEach((action) => { action.disabled = false; });
+  }
+  renderNutrition();
+  renderCalendar();
+  renderSelectedDay();
 });
 $$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 $("#open-login").addEventListener("click", () => {

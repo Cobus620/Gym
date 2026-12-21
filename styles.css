@@ -389,6 +389,23 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .saved-session-actions .button { min-height: 32px; padding: 0 10px; font-size: 10px; }
 .saved-sessions-empty { padding: 34px 15px; border: 1px dashed #353a30; border-radius: 7px; color: #b7bcaf; text-align: center; }
 .saved-sessions-empty p { margin: 7px 0 0; color: #858a80; font-size: 11px; }
+.nutrition-panel { max-width: 760px; }
+.nutrition-date-field { width: 170px; margin: 0; }
+.nutrition-date-field input { margin-top: 6px; }
+.nutrition-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 23px; }
+.nutrition-action { min-height: 82px; padding: 14px; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid #30352c; border-radius: 7px; color: var(--text); background: #1c1f1a; cursor: pointer; }
+.nutrition-action:hover { border-color: var(--lime); background: var(--rank-surface, #22271d); }
+.nutrition-action:disabled { cursor: wait; opacity: .7; }
+.nutrition-action-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px; color: var(--lime); background: var(--rank-surface, #272d20); font-size: 19px; }
+.nutrition-action strong, .nutrition-action small { display: block; }
+.nutrition-action strong { font-size: 12px; font-weight: 600; }
+.nutrition-action small { margin-top: 4px; color: #858a80; font-size: 10px; }
+.nutrition-list { display: grid; gap: 7px; margin-top: 20px; }
+.nutrition-entry { min-height: 42px; padding: 7px 10px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #2b2f28; color: #d7dad1; font-size: 11px; }
+.nutrition-entry-icon { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--lime); background: var(--rank-surface, #272d20); font: 10px var(--mono); }
+.nutrition-entry > span:last-child { margin-left: auto; color: #858a80; font-size: 10px; }
+.nutrition-empty { padding: 16px 0; color: #777d72; font-size: 11px; }
+.nutrition-day-entry { padding-left: 0; }
 @media (min-width: 1500px) { .main-content { padding-right: 56px; padding-left: 56px; } }
 @media (max-width: 1000px) {
   .sidebar { width: 205px; }
@@ -425,6 +442,7 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   .rank-mini-track { width: 35px; }
   .dashboard-grid, .progress-layout { grid-template-columns: 1fr; }
   .max-form { grid-template-columns: 1fr 1fr; }
+  .nutrition-actions { grid-template-columns: 1fr; }
   .max-form .button { grid-column: 1 / -1; }
   .selected-day-panel { min-height: 240px; }
   .markers-grid { gap: 7px; }
