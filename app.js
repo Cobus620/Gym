@@ -1,6 +1,9 @@
 const STORAGE_KEY = "rise-data-v1";
 const LEGACY_STORAGE_KEY = "ironlog-data-v1";
 const ACCOUNTS_STORAGE_KEY = "rise-accounts-v1";
+const REMEMBERED_ACCOUNT_KEY = "rise-remembered-account-v1";
+const REMEMBERED_KEY_DATABASE = "rise-device-session-v1";
+const INSTALLED_APP_KEY = "rise-installed-app-v1";
 const VAULT_VERSION = 1;
 const PBKDF2_ITERATIONS = 310000;
 const WEIGHTED_EXERCISES = [
@@ -280,6 +283,14 @@ async function unlockVault(password, accountVault) {
     throw new Error("The encrypted account data is incomplete.");
   }
   const key = await deriveVaultKey(password, decodeBytes(accountVault.salt));
+  const account = await decryptVaultWithKey(key, accountVault);
+  return { account, key };
+}
+
+async function decryptVaultWithKey(key, accountVault) {
+  if (!accountVault || !accountVault.iv || !accountVault.ciphertext) {
+    throw new Error("The encrypted account data is incomplete.");
+  }
   const plaintext = await window.crypto.subtle.decrypt(
     { name: "AES-GCM", iv: decodeBytes(accountVault.iv) },
     key,
@@ -287,7 +298,194 @@ async function unlockVault(password, accountVault) {
   );
   const account = JSON.parse(new TextDecoder().decode(plaintext));
   if (!account.profile) throw new Error("The encrypted account has no profile.");
-  return { account, key };
+  return account;
+}
+
+function openRememberedKeyDatabase() {
+  if (!window.indexedDB) throw new Error("This browser does not support remembered logins.");
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const request = window.indexedDB.open(REMEMBERED_KEY_DATABASE, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("rememberedKeys")) {
+        request.result.createObjectStore("rememberedKeys", { keyPath: "accountId" });
+      }
+    };
+    request.onsuccess = (event) => {
+      const database = event.target.result;
+      database.onversionchange = () => database.close();
+      if (settled) {
+        database.close();
+        return;
+      }
+      settled = true;
+      resolve(database);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(request.error || new Error("Could not open remembered-login storage."));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("Remembered-login storage is blocked by another browser tab."));
+    };
+  });
+}
+
+async function withRememberedKeys(mode, action) {
+  const database = await openRememberedKeyDatabase();
+  return new Promise((resolve, reject) => {
+    let transaction;
+    try {
+      transaction = database.transaction("rememberedKeys", mode);
+      action(transaction.objectStore("rememberedKeys"));
+    } catch (error) {
+      database.close();
+      reject(error);
+      return;
+    }
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Could not access remembered-login storage."));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Remembered-login storage was interrupted."));
+    };
+  });
+}
+
+async function loadRememberedKey(accountId) {
+  let record = null;
+  await withRememberedKeys("readonly", (store) => {
+    const request = store.get(accountId);
+    request.onsuccess = () => { record = request.result || null; };
+  });
+  return record?.key || null;
+}
+
+async function rememberLogin(accountId, key) {
+  const previousAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+  localStorage.setItem(REMEMBERED_ACCOUNT_KEY, accountId);
+  try {
+    await withRememberedKeys("readwrite", (store) => {
+      if (previousAccountId && previousAccountId !== accountId) store.delete(previousAccountId);
+      store.put({ accountId, key });
+    });
+  } catch (error) {
+    try {
+      if (previousAccountId) localStorage.setItem(REMEMBERED_ACCOUNT_KEY, previousAccountId);
+      else localStorage.removeItem(REMEMBERED_ACCOUNT_KEY);
+    } catch (restoreError) {
+      console.error("Could not restore the previous remembered-login setting.", restoreError);
+    }
+    throw error;
+  }
+}
+
+async function forgetRememberedLogin(accountId) {
+  if (localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === accountId) {
+    localStorage.removeItem(REMEMBERED_ACCOUNT_KEY);
+  }
+  await withRememberedKeys("readwrite", (store) => store.delete(accountId));
+}
+
+async function restoreRememberedLogin() {
+  const accountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+  if (!accountId) {
+    render();
+    return;
+  }
+  try {
+    const account = accounts.find((item) => item.id === accountId);
+    if (!account) throw new Error("The remembered account is no longer available.");
+    const key = await loadRememberedKey(accountId);
+    if (!key) throw new Error("The remembered encryption key is unavailable.");
+    const decryptedAccount = await decryptVaultWithKey(key, account.vault);
+    activeAccountId = account.id;
+    vaultRecord = account.vault;
+    sessionKey = key;
+    hydrateState(decryptedAccount);
+    isAuthenticated = true;
+    render();
+  } catch (error) {
+    console.error("Could not restore the remembered RISE login.", error);
+    try {
+      await forgetRememberedLogin(accountId);
+    } catch (cleanupError) {
+      console.error("Could not remove the invalid remembered login.", cleanupError);
+    }
+    render();
+    $("#auth-error").textContent = "The saved login could not be restored. Log in with your password.";
+  }
+}
+
+function showInstallInstructions() {
+  const userAgent = navigator.userAgent;
+  const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  $("#install-instructions-copy").textContent = isAppleMobile
+    ? "In Safari, tap Share, then choose Add to Home Screen."
+    : /Android/i.test(userAgent)
+      ? "Open your browser menu and choose Install app or Add to Home screen."
+      : "Use the install icon in your browser's address bar, or open the browser menu and choose Install RISE.";
+  if (!$("#install-modal").open) $("#install-modal").showModal();
+}
+
+function configureInstallButton() {
+  const button = $("#install-app");
+  let installPrompt = null;
+  const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  let wasInstalled = false;
+  try {
+    wasInstalled = localStorage.getItem(INSTALLED_APP_KEY) === "true";
+  } catch (error) {
+    console.error("Could not read the RISE installation state.", error);
+  }
+  button.hidden = isStandalone || wasInstalled;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    localStorage.removeItem(INSTALLED_APP_KEY);
+    button.hidden = false;
+  });
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    localStorage.setItem(INSTALLED_APP_KEY, "true");
+    button.hidden = true;
+  });
+  button.addEventListener("click", async () => {
+    if (!installPrompt) {
+      showInstallInstructions();
+      return;
+    }
+    const prompt = installPrompt;
+    installPrompt = null;
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice.outcome === "accepted") {
+        localStorage.setItem(INSTALLED_APP_KEY, "true");
+        button.hidden = true;
+      }
+    } catch (error) {
+      console.error("Could not start the RISE installation prompt.", error);
+      showInstallInstructions();
+    }
+  });
+}
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+    console.error("Could not register the RISE offline app shell.", error);
+  });
 }
 
 function hydrateState(account) {
@@ -341,9 +539,10 @@ function showAuthModal(mode) {
   $("#auth-create-account").hidden = migrating;
   $("#auth-migrate-account").hidden = migrating || !migrationData;
   $("#auth-delete-account").hidden = migrating || loginWithoutAccount;
+  $("#remember-login-field").hidden = migrating || loginWithoutAccount;
   $("#auth-note").textContent = loginWithoutAccount
     ? "Accounts are stored on this device only."
-    : "Account names are visible on this device; training data is encrypted. Forgotten passwords cannot be recovered.";
+    : "Remember me stores an unlock key, not your password. Anyone using this browser profile can open this account until you sign out.";
   $("#auth-password").autocomplete = migrating ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
   if (!$("#auth-modal").open) $("#auth-modal").showModal();
@@ -525,7 +724,7 @@ function render() {
 function setPasswordSetupVisible(visible) {
   const fields = $("#password-setup-fields");
   fields.hidden = !visible;
-  fields.querySelectorAll("input").forEach((input) => {
+  fields.querySelectorAll('input[type="password"]').forEach((input) => {
     input.required = visible;
     if (!visible) input.value = "";
   });
@@ -1103,7 +1302,7 @@ $("#auth-create-account").addEventListener("click", () => {
   $(".close-modal").hidden = true;
   if (!$("#profile-modal").open) $("#profile-modal").showModal();
 });
-$("#auth-delete-account").addEventListener("click", () => {
+$("#auth-delete-account").addEventListener("click", async () => {
   const accountId = $("#auth-account-select").value;
   const accountIndex = accounts.findIndex((account) => account.id === accountId);
   if (accountIndex < 0) {
@@ -1113,18 +1312,39 @@ $("#auth-delete-account").addEventListener("click", () => {
   const account = accounts[accountIndex];
   const label = account.label || "this account";
   if (!window.confirm(`Permanently delete "${label}" and its encrypted profile and workout data from this browser? This cannot be undone.`)) return;
-  accounts.splice(accountIndex, 1);
+  const deleteButton = $("#auth-delete-account");
+  deleteButton.disabled = true;
   try {
+    await forgetRememberedLogin(accountId);
+    accounts.splice(accountIndex, 1);
     persistAccounts();
   } catch (error) {
-    accounts.splice(accountIndex, 0, account);
+    if (!accounts.some((savedAccount) => savedAccount.id === accountId)) accounts.splice(accountIndex, 0, account);
     console.error("Could not delete the RISE account.", error);
     $("#auth-error").textContent = error.message || "This account could not be deleted. Try again.";
     return;
+  } finally {
+    deleteButton.disabled = false;
   }
   showAuthModal("login");
 });
 $("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
+$("#lock-account").addEventListener("click", async () => {
+  const accountId = activeAccountId;
+  if (!accountId) return;
+  try {
+    await forgetRememberedLogin(accountId);
+  } catch (error) {
+    console.error("Could not remove the remembered RISE login.", error);
+    window.alert(error.message || "The remembered login could not be removed.");
+  }
+  isAuthenticated = false;
+  activeAccountId = null;
+  vaultRecord = null;
+  sessionKey = null;
+  hydrateState(emptyState());
+  render();
+});
 $("#edit-profile").addEventListener("click", () => {
   const form = $("#profile-form");
   const profile = state.profile;
@@ -1171,11 +1391,13 @@ $("#auth-form").addEventListener("submit", async (event) => {
   const password = $("#auth-password").value;
   const confirmation = $("#auth-password-confirm").value;
   const migrating = authMode === "migrate";
+  const rememberDevice = $("#remember-login").checked;
   if (migrating && password !== confirmation) {
     $("#auth-error").textContent = "Your passwords do not match.";
     return;
   }
   const submitButton = $("#auth-submit");
+  let rememberError = null;
   submitButton.disabled = true;
   try {
     if (migrating) {
@@ -1197,10 +1419,21 @@ $("#auth-form").addEventListener("submit", async (event) => {
       sessionKey = unlocked.key;
       selectedAccount.label = state.profile.name;
     }
+    if (!migrating) {
+      try {
+        const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+        if (rememberDevice) await rememberLogin(activeAccountId, sessionKey);
+        else if (savedAccountId) await forgetRememberedLogin(savedAccountId);
+      } catch (error) {
+        rememberError = error;
+        console.error("Could not save the remembered RISE login preference.", error);
+      }
+    }
     isAuthenticated = true;
     $("#auth-modal").close();
     $("#auth-form").reset();
     render();
+    if (rememberError) window.alert(`You are logged in, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
     console.warn("RISE account unlock or migration did not complete.", error);
     $("#auth-error").textContent = migrating
@@ -1219,6 +1452,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax"];
   const password = String(formData.get("password") || "");
   const passwordConfirm = String(formData.get("passwordConfirm") || "");
+  const rememberDevice = formData.get("rememberNewDevice") === "on";
   const nextProfile = {
     name: String(formData.get("name")).trim(),
     height: Number(formData.get("height")),
@@ -1255,14 +1489,25 @@ $("#profile-form").addEventListener("submit", async (event) => {
   state.profile = nextProfile;
   if (!state.weighIns.length) state.weighIns.push({ date: nextProfile.createdAt, weight: nextProfile.weight });
   const submitButton = $("#profile-form button[type=\"submit\"]");
+  let rememberError = null;
   submitButton.disabled = true;
   try {
-    if (creatingAccount) await createVault(password);
-    else await saveState();
+    if (creatingAccount) {
+      await createVault(password);
+      if (rememberDevice) {
+        try {
+          await rememberLogin(activeAccountId, sessionKey);
+        } catch (error) {
+          rememberError = error;
+          console.error("Could not save the remembered RISE login preference.", error);
+        }
+      }
+    } else await saveState();
     isAuthenticated = true;
     $(".close-modal").hidden = false;
     $("#profile-modal").close();
     render();
+    if (rememberError) window.alert(`Your account was created, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
     console.error("Could not save the RISE account.", error);
     $("#profile-error").textContent = error.message || "Your account could not be saved. Try again.";
@@ -1500,4 +1745,6 @@ renderExerciseOptions($("#max-exercise"));
 updateExerciseLoadControls(true);
 updateMaxFields();
 $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
-render();
+configureInstallButton();
+registerServiceWorker();
+restoreRememberedLogin();

@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#100d12" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>RISE — Train beyond limits</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -48,6 +52,7 @@
           <div class="breadcrumb"><span>RISE</span><span class="crumb-slash">/</span><strong id="page-title">Overview</strong></div>
           <div class="topbar-right">
             <span class="today-label" id="today-label"></span>
+            <button class="button button-secondary install-app-button" id="install-app" type="button" hidden>Install app</button>
             <button class="button button-primary top-log-button" id="open-session"><span>＋</span> Log session</button>
           </div>
         </header>
@@ -232,6 +237,7 @@
                 <div><span>CURRENT RANK</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
               </div>
               <button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
+              <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
             </section>
             <section class="panel checkin-card">
               <div class="panel-heading"><div><p class="eyebrow">KEEP YOUR NUMBERS CURRENT</p><h2>Weight check-in</h2></div><span class="stat-icon">↗</span></div>
@@ -285,11 +291,12 @@
             <label class="field">PASSWORD<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
             <label class="field">CONFIRM PASSWORD<input name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
           </div>
+          <label class="remember-device"><input id="remember-new-device" name="rememberNewDevice" type="checkbox" /><span>Keep me logged in on this device</span></label>
         </div>
         <div class="modal-error" id="profile-error" role="alert"></div>
         <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p class="privacy-note">Your password encrypts training data. Your account name stays visible on this device for login.</p>
+        <p class="privacy-note">Your password encrypts training data. Remembered login stores an unlock key on this device; anyone using this browser profile can access your account until you sign out.</p>
       </form>
     </dialog>
 
@@ -304,6 +311,7 @@
         </label>
         <button class="auth-delete-account" id="auth-delete-account" type="button" hidden>Delete selected account</button>
         <label class="field" for="auth-password">ACCOUNT PASSWORD<input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required /></label>
+        <label class="remember-device" id="remember-login-field"><input id="remember-login" name="rememberLogin" type="checkbox" /><span>Keep me logged in on this device</span></label>
         <label class="field auth-confirm-field" id="auth-confirm-field" for="auth-password-confirm" hidden>CONFIRM NEW PASSWORD<input id="auth-password-confirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" /></label>
         <div class="modal-error" id="auth-error" role="alert"></div>
         <button class="button button-primary modal-submit" id="auth-submit" type="submit"><span id="auth-submit-label">Log in</span><span>→</span></button>
@@ -354,6 +362,18 @@
         <div class="modal-error" id="session-error" role="alert"></div>
         <button class="button button-primary modal-submit" id="session-submit" type="submit"><span>Log session</span><span>→</span></button>
       </form>
+    </dialog>
+
+    <dialog class="modal install-modal" id="install-modal">
+      <div class="modal-form">
+        <div class="modal-top">
+          <div class="modal-logo">R</div>
+          <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <p class="eyebrow"><span class="status-dot"></span> TAKE RISE WITH YOU</p>
+        <h2>Install RISE.</h2>
+        <p class="modal-intro" id="install-instructions-copy">Use your browser’s Install app or Add to Home Screen option.</p>
+      </div>
     </dialog>
 
     <script src="app.js"></script>
