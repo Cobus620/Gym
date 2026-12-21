@@ -15,6 +15,11 @@ const WEIGHTED_EXERCISES = [
   "Rows",
   "Shrugs",
   "Forearm curls",
+  "Barbell curls",
+  "Reverse curls",
+  "Dumbbell flyes",
+  "Hitler Salutes",
+  "Cable crossovers",
   "Skull crushers",
   "Barbell squats",
   "Deadlift"
@@ -23,9 +28,18 @@ const BODYWEIGHT_EXERCISES = [
   "Push-ups",
   "Incline push-ups",
   "Decline push-ups",
+  "Archer push-ups",
+  "Diamond push-ups",
+  "One-arm push-ups",
   "Pull-ups",
+  "Archer pull-ups",
+  "Chin-ups",
   "Sit-ups",
-  "Leg raises",
+  "Hanging leg raises",
+  "Lying leg raises",
+  "Flutter kicks",
+  "Plank",
+  "Dead hangs",
   "Dips",
   "Squats",
   "Bulgarian split squats",
@@ -36,6 +50,8 @@ const EXERCISE_GROUPS = [
   { label: "BODYWEIGHT", exercises: BODYWEIGHT_EXERCISES }
 ];
 const EXERCISES = [...WEIGHTED_EXERCISES, ...BODYWEIGHT_EXERCISES];
+const TIMED_EXERCISES = ["Flutter kicks", "Plank", "Dead hangs"];
+const LEGACY_EXERCISE_NAMES = { "Leg raises": "Lying leg raises" };
 const PROFILE_MAX_LIFTS = [
   { key: "benchPress", profileField: "benchPressMax", name: "Bench Press", exercise: "Bench press", legacyExercises: [] },
   { key: "bicepCurl", profileField: "bicepCurlMax", name: "Bicep Curl", exercise: "Bicep curls", legacyExercises: ["Dumbbell curls"] },
@@ -84,15 +100,29 @@ const EXERCISE_ICONS = {
   "Rows": "↙",
   "Shrugs": "↗",
   "Forearm curls": "◉",
+  "Barbell curls": "◉",
+  "Reverse curls": "◉",
+  "Dumbbell flyes": "↔",
+  "Hitler Salutes": "↑",
+  "Cable crossovers": "↔",
   "Skull crushers": "↓",
   "Barbell squats": "⌄",
   "Deadlift": "↗",
   "Incline push-ups": "↑",
   "Decline push-ups": "↑",
+  "Archer push-ups": "↑",
+  "Diamond push-ups": "↑",
+  "One-arm push-ups": "↑",
   "Push-ups": "↑",
   "Pull-ups": "⌃",
+  "Archer pull-ups": "⌃",
+  "Chin-ups": "⌃",
   "Sit-ups": "⌁",
-  "Leg raises": "⌁",
+  "Hanging leg raises": "⌁",
+  "Lying leg raises": "⌁",
+  "Flutter kicks": "⌁",
+  "Plank": "—",
+  "Dead hangs": "⌃",
   "Dips": "↓",
   "Squats": "⌄",
   "Bulgarian split squats": "⌄",
@@ -420,13 +450,14 @@ function strengthMarkers() {
     });
   }
   const profileRepExercises = new Set(["Pull-ups", "Push-ups", "Dips"]);
-  for (const name of BODYWEIGHT_EXERCISES.filter((exercise) => !profileRepExercises.has(exercise))) {
+  for (const name of BODYWEIGHT_EXERCISES.filter((exercise) => !profileRepExercises.has(exercise) && !isTimedExercise(exercise))) {
+    const names = [name, ...Object.keys(LEGACY_EXERCISE_NAMES).filter((legacyName) => LEGACY_EXERCISE_NAMES[legacyName] === name)];
     const observations = [
       ...allSets
-        .filter((set) => set.name === name && (set.isBodyweight === true || name !== "Squats"))
+        .filter((set) => names.includes(set.name) && (set.isBodyweight === true || name !== "Squats"))
         .map((set) => ({ value: Number(set.reps) || 0, at: set.createdAt })),
       ...state.maxEntries
-        .filter((entry) => maxEntryExercise(entry) === name && maxEntryMetric(entry) === "reps" && Number(entry.value) > 0)
+        .filter((entry) => names.includes(maxEntryExercise(entry)) && maxEntryMetric(entry) === "reps" && Number(entry.value) > 0)
         .map((entry) => ({ value: Number(entry.value), at: entry.createdAt || entry.date || "" }))
     ].sort((a, b) => a.at.localeCompare(b.at));
     if (!observations.length) continue;
@@ -625,7 +656,7 @@ function renderSelectedDay() {
   const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(Number(checkin.weight) % 1 ? 1 : 0)} kg</span></div></article>`).join("");
   const sessionMarkup = sessions.map((session) => {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
-    return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseLoad(exercise))} × ${escapeHtml(exercise.reps)}</span></div>`).join("")}</article>`;
+    return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span></div>`).join("")}</article>`;
   }).join("");
   const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${entry.type === "meal" ? "Meal" : "Snack"}</span><span>Logged</span></div>`).join("");
   const nutritionSection = nutritionMarkup
@@ -642,7 +673,7 @@ function renderNutrition() {
   $("#nutrition-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   const entries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
   $("#nutrition-list").innerHTML = entries.length
-    ? entries.map((entry) => `<div class="nutrition-entry"><span class="nutrition-entry-icon">${entry.type === "meal" ? "M" : "S"}</span><strong>${entry.type === "meal" ? "Meal" : "Snack"}</strong><span>Logged</span></div>`).join("")
+    ? entries.map((entry) => `<div class="nutrition-entry"><span class="nutrition-entry-icon">${entry.type === "meal" ? "M" : "S"}</span><strong>${entry.type === "meal" ? "Meal" : "Snack"}</strong><span>Logged</span><button class="nutrition-undo" type="button" data-undo-nutrition="${escapeHtml(entry.id)}" aria-label="Undo ${entry.type === "meal" ? "meal" : "snack"}">Undo</button></div>`).join("")
     : `<div class="nutrition-empty">No meals or snacks logged for this day yet.</div>`;
 }
 
@@ -656,7 +687,14 @@ function renderRecent(sessions) {
     const names = [...new Set(session.exercises.map((exercise) => exercise.name))];
     const title = names.slice(0, 2).join(" · ") + (names.length > 2 ? ` +${names.length - 2}` : "");
     const sets = session.exercises.length;
-    return `<div class="recent-row"><div class="recent-main"><span class="recent-icon">↗</span><span><strong>${escapeHtml(title || "Training session")}</strong><small>${sets} ${sets === 1 ? "set" : "sets"} · ${session.exercises.reduce((total, exercise) => total + Number(exercise.reps || 0), 0)} total reps</small></span></div><span class="recent-date">${escapeHtml(formatDate(session.date, { month: "short", day: "numeric" }))}</span></div>`;
+    const reps = session.exercises.reduce((total, exercise) => total + (isTimedExercise(exercise.name) ? 0 : Number(exercise.reps || 0)), 0);
+    const duration = session.exercises.reduce((total, exercise) => total + (isTimedExercise(exercise.name) ? Number(exercise.duration) || 0 : 0), 0);
+    const summary = [
+      `${sets} ${sets === 1 ? "set" : "sets"}`,
+      reps ? `${reps} total reps` : "",
+      duration ? `${formatDuration(duration)} timed` : ""
+    ].filter(Boolean).join(" · ");
+    return `<div class="recent-row"><div class="recent-main"><span class="recent-icon">↗</span><span><strong>${escapeHtml(title || "Training session")}</strong><small>${escapeHtml(summary)}</small></span></div><span class="recent-date">${escapeHtml(formatDate(session.date, { month: "short", day: "numeric" }))}</span></div>`;
   }).join("");
 }
 
@@ -749,7 +787,8 @@ function renderExerciseOptions(select, search = "") {
   let firstValue = "";
   let matchCount = 0;
   EXERCISE_GROUPS.forEach((group) => {
-    const matches = group.exercises.filter((name) => name.toLocaleLowerCase().includes(normalizedSearch));
+    const matches = group.exercises.filter((name) => (select.id !== "max-exercise" || !isTimedExercise(name))
+      && name.toLocaleLowerCase().includes(normalizedSearch));
     if (!matches.length) return;
     const optgroup = document.createElement("optgroup");
     optgroup.label = group.label;
@@ -780,16 +819,38 @@ function formatExerciseLoad(exercise) {
   return `${weight} kg`;
 }
 
+function isTimedExercise(name) {
+  return TIMED_EXERCISES.includes(name);
+}
+
+function formatDuration(seconds) {
+  const duration = Number(seconds) || 0;
+  const minutes = Math.floor(duration / 60);
+  const remainingSeconds = duration % 60;
+  if (!minutes) return `${duration} sec`;
+  return remainingSeconds ? `${minutes} min ${remainingSeconds} sec` : `${minutes} min`;
+}
+
+function formatExerciseResult(exercise) {
+  if (isTimedExercise(exercise.name)) return formatDuration(exercise.duration);
+  return `${formatExerciseLoad(exercise)} × ${exercise.reps}`;
+}
+
 function updateExerciseLoadControls(reset = false) {
   const name = $("#exercise-name").value;
   const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
+  const isTimed = isTimedExercise(name);
+  $("#exercise-inputs").classList.toggle("timed", isTimed);
   const mode = $("#exercise-load-mode");
   if (reset) {
     mode.value = isBodyweight ? "bodyweight" : "weighted";
     $("#exercise-weight").value = "0";
+    $("#exercise-duration").value = "";
   }
-  $("#exercise-load-mode-field").hidden = !isBodyweight;
-  const bodyweightOnly = isBodyweight && mode.value === "bodyweight";
+  $("#exercise-load-mode-field").hidden = !isBodyweight || isTimed;
+  $("#exercise-duration-field").hidden = !isTimed;
+  $("#exercise-reps-field").hidden = isTimed;
+  const bodyweightOnly = isTimed || (isBodyweight && mode.value === "bodyweight");
   $("#exercise-weight-field").hidden = bodyweightOnly;
   $("#exercise-weight").required = !bodyweightOnly;
   if (bodyweightOnly) $("#exercise-weight").value = "0";
@@ -806,10 +867,14 @@ function updateMaxFields() {
 function copyTemplateExercises(template) {
   return template.exercises.map((exercise) => ({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: exercise.name,
+    name: LEGACY_EXERCISE_NAMES[exercise.name] || exercise.name,
     isBodyweight: exercise.isBodyweight === true,
     bodyweightOnly: exercise.bodyweightOnly === true,
-    sets: exercise.sets.map((set) => ({ weight: Number(set.weight) || 0, reps: Number(set.reps) || 0 }))
+    sets: exercise.sets.map((set) => ({
+      weight: Number(set.weight) || 0,
+      reps: Number(set.reps) || 0,
+      duration: Number(set.duration) || 0
+    }))
   }));
 }
 
@@ -866,19 +931,24 @@ function renderDraftExercises() {
     container.innerHTML = `<p class="empty-exercises">Your exercises will show up here.</p>`;
     return;
   }
-  container.innerHTML = draftExercises.map((exercise, groupIndex) => `<div class="draft-exercise">
+  container.innerHTML = draftExercises.map((exercise, groupIndex) => {
+    const isTimed = isTimedExercise(exercise.name);
+    return `<div class="draft-exercise">
     <div class="draft-exercise-heading">
       <span class="recent-icon">${EXERCISE_ICONS[exercise.name] || "↗"}</span>
       <strong>${escapeHtml(exercise.name)}</strong>
       <button class="remove-exercise" type="button" data-remove-group="${groupIndex}" aria-label="Remove ${escapeHtml(exercise.name)}">×</button>
     </div>
-    ${exercise.sets.map((set, setIndex) => `<div class="draft-set">
+    ${exercise.sets.map((set, setIndex) => `<div class="draft-set${isTimed ? " timed-draft-set" : ""}">
       <span class="draft-set-number">SET ${setIndex + 1}</span>
-      ${exercise.bodyweightOnly ? `<span class="draft-bodyweight">Bodyweight</span>` : `<label>KG<input type="number" min="0" max="1000" step="0.5" required value="${escapeHtml(set.weight)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-weight /></label>`}
-      <label>REPS<input type="number" min="1" max="1000" step="1" required value="${escapeHtml(set.reps)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-reps /></label>
+      ${isTimed
+        ? `<label>SEC<input type="number" min="1" max="36000" step="1" required value="${escapeHtml(set.duration)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-duration /></label>`
+        : `${exercise.bodyweightOnly ? `<span class="draft-bodyweight">Bodyweight</span>` : `<label>KG<input type="number" min="0" max="1000" step="0.5" required value="${escapeHtml(set.weight)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-weight /></label>`}
+      <label>REPS<input type="number" min="1" max="1000" step="1" required value="${escapeHtml(set.reps)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-reps /></label>`}
       <button class="remove-exercise remove-draft-set" type="button" data-remove-group="${groupIndex}" data-remove-set="${setIndex}" aria-label="Remove set ${setIndex + 1} of ${escapeHtml(exercise.name)}">×</button>
     </div>`).join("")}
-  </div>`).join("");
+  </div>`;
+  }).join("");
 }
 
 function renderSavedSessions() {
@@ -962,6 +1032,28 @@ $("#nutrition-date").addEventListener("change", () => {
   renderNutrition();
 });
 $("#nutrition-view").addEventListener("click", async (event) => {
+  const undoButton = event.target.closest("[data-undo-nutrition]");
+  if (undoButton) {
+    const entryId = undoButton.dataset.undoNutrition;
+    const previousEntries = state.nutritionEntries;
+    state.nutritionEntries = state.nutritionEntries.filter((entry) => entry.id !== entryId);
+    if (state.nutritionEntries.length === previousEntries.length) return;
+    $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = true; });
+    try {
+      await saveState();
+    } catch (error) {
+      state.nutritionEntries = previousEntries;
+      console.error("Could not undo the nutrition entry.", error);
+      window.alert(error.message || "The nutrition entry could not be undone.");
+      return;
+    } finally {
+      $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = false; });
+    }
+    renderNutrition();
+    renderCalendar();
+    renderSelectedDay();
+    return;
+  }
   const button = event.target.closest("[data-nutrition-type]");
   if (!button) return;
   const type = button.dataset.nutritionType;
@@ -974,7 +1066,7 @@ $("#nutrition-view").addEventListener("click", async (event) => {
     createdAt: new Date().toISOString()
   };
   state.nutritionEntries.push(entry);
-  $$("#nutrition-view [data-nutrition-type]").forEach((action) => { action.disabled = true; });
+  $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = true; });
   try {
     await saveState();
   } catch (error) {
@@ -983,7 +1075,7 @@ $("#nutrition-view").addEventListener("click", async (event) => {
     window.alert(error.message || "The nutrition entry could not be saved.");
     return;
   } finally {
-    $$("#nutrition-view [data-nutrition-type]").forEach((action) => { action.disabled = false; });
+    $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = false; });
   }
   renderNutrition();
   renderCalendar();
@@ -1182,12 +1274,19 @@ $("#profile-form").addEventListener("submit", async (event) => {
 $("#add-exercise").addEventListener("click", () => {
   const name = $("#exercise-name").value;
   const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
-  const bodyweightOnly = isBodyweight && $("#exercise-load-mode").value === "bodyweight";
+  const isTimed = isTimedExercise(name);
+  const bodyweightOnly = isTimed || (isBodyweight && $("#exercise-load-mode").value === "bodyweight");
   const weight = bodyweightOnly ? 0 : Number($("#exercise-weight").value);
   const reps = Number($("#exercise-reps").value);
+  const duration = Number($("#exercise-duration").value);
   const setCount = Number($("#exercise-sets").value);
-  if (!EXERCISES.includes(name) || (!bodyweightOnly && $("#exercise-weight").value === "") || $("#exercise-reps").value === "" || !Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(reps) || reps < 1 || reps > 1000 || !Number.isInteger(setCount) || setCount < 1 || setCount > 30) {
-    $("#session-error").textContent = "Choose an exercise and enter valid weight, reps, and set count.";
+  if (!EXERCISES.includes(name) || (!isTimed && !bodyweightOnly && $("#exercise-weight").value === "")
+    || (isTimed && ($("#exercise-duration").value === "" || !Number.isInteger(duration) || duration < 1 || duration > 36000))
+    || (!isTimed && ($("#exercise-reps").value === "" || !Number.isInteger(reps) || reps < 1 || reps > 1000))
+    || !Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(setCount) || setCount < 1 || setCount > 30) {
+    $("#session-error").textContent = isTimed
+      ? "Enter a duration between 1 and 36000 seconds and a set count between 1 and 30."
+      : "Choose an exercise and enter valid weight, reps, and set count.";
     return;
   }
   draftExercises.push({
@@ -1195,9 +1294,10 @@ $("#add-exercise").addEventListener("click", () => {
     name,
     isBodyweight,
     bodyweightOnly,
-    sets: Array.from({ length: setCount }, () => ({ weight, reps }))
+    sets: Array.from({ length: setCount }, () => isTimed ? { weight: 0, duration } : { weight, reps })
   });
   $("#exercise-reps").value = "";
+  $("#exercise-duration").value = "";
   $("#session-error").textContent = "";
   renderDraftExercises();
 });
@@ -1209,6 +1309,7 @@ $("#session-exercises").addEventListener("input", (event) => {
   if (!set) return;
   if (input.hasAttribute("data-draft-weight")) set.weight = input.value === "" ? "" : Number(input.value);
   if (input.hasAttribute("data-draft-reps")) set.reps = input.value === "" ? "" : Number(input.value);
+  if (input.hasAttribute("data-draft-duration")) set.duration = input.value === "" ? "" : Number(input.value);
 });
 $("#session-exercises").addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-group]");
@@ -1255,6 +1356,15 @@ $("#session-form").addEventListener("submit", async (event) => {
       return;
     }
     for (const set of group.sets) {
+      if (isTimedExercise(group.name)) {
+        const duration = Number(set.duration);
+        if (!Number.isInteger(duration) || duration < 1 || duration > 36000) {
+          $("#session-error").textContent = "Each timed set needs a duration between 1 and 36000 seconds.";
+          return;
+        }
+        exercises.push({ name: group.name, weight: 0, duration, isBodyweight: true });
+        continue;
+      }
       const weight = group.bodyweightOnly ? 0 : Number(set.weight);
       const reps = Number(set.reps);
       if (!Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(reps) || reps < 1 || reps > 1000) {
@@ -1280,7 +1390,7 @@ $("#session-form").addEventListener("submit", async (event) => {
         bodyweightOnly: group.bodyweightOnly,
         sets: group.sets.map((set) => ({
           weight: group.bodyweightOnly ? 0 : Number(set.weight),
-          reps: Number(set.reps)
+          ...(isTimedExercise(group.name) ? { duration: Number(set.duration) } : { reps: Number(set.reps) })
         }))
       }))
     };
