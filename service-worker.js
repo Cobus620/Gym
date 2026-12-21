@@ -1,4 +1,4 @@
-const CACHE_NAME = "rise-app-shell-v1";
+const CACHE_NAME = "rise-app-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -31,5 +31,23 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+  event.respondWith((async () => {
+    let response;
+    try {
+      response = await fetch(request);
+    } catch (networkError) {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      throw networkError;
+    }
+    if (response.ok) {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, response.clone());
+      } catch (cacheError) {
+        console.error("Could not update the RISE offline app shell.", cacheError);
+      }
+    }
+    return response;
+  })());
 });
