@@ -261,7 +261,7 @@
           </section>
         </section>
 
-        <footer class="app-footer"><span>RISE <i>•</i> BUILT ONE REP AT A TIME</span><span>YOUR DATA IS SAVED ON THIS DEVICE</span></footer>
+        <footer class="app-footer"><span>RISE <i>•</i> BUILT ONE REP AT A TIME</span><span>YOUR ENCRYPTED DATA SYNCS WITH YOUR ACCOUNT</span></footer>
       </main>
     </div>
 
@@ -294,6 +294,7 @@
         <div class="password-setup-fields" id="password-setup-fields">
           <div class="avatar-picker-heading"><strong>SECURE YOUR ACCOUNT</strong><span>At least 8 characters.</span></div>
           <div class="form-grid">
+            <label class="field field-wide">EMAIL ADDRESS<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
             <label class="field">PASSWORD<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
             <label class="field">CONFIRM PASSWORD<input name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
           </div>
@@ -302,7 +303,7 @@
         <div class="modal-error" id="profile-error" role="alert"></div>
         <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p class="privacy-note">Your password encrypts training data. Remembered login stores an unlock key on this device; anyone using this browser profile can access your account until you sign out.</p>
+        <p class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Forgotten passwords cannot decrypt existing data.</p>
       </form>
     </dialog>
 
@@ -311,11 +312,8 @@
         <div class="modal-top"><div class="modal-logo">R</div></div>
         <p class="eyebrow"><span class="status-dot"></span> RISE ACCOUNT ACCESS</p>
         <h2 id="auth-title">Welcome back.</h2>
-        <p class="modal-intro" id="auth-description">Enter your password to unlock your training data.</p>
-        <label class="field" id="auth-account-field" for="auth-account-select">ACCOUNT
-          <select id="auth-account-select" name="account" required></select>
-        </label>
-        <button class="auth-delete-account" id="auth-delete-account" type="button" hidden>Delete selected account</button>
+        <p class="modal-intro" id="auth-description">Use the same email and password on your computer and phone.</p>
+        <label class="field" for="auth-email">EMAIL ADDRESS<input id="auth-email" name="email" type="email" maxlength="254" autocomplete="username" required /></label>
         <label class="field" for="auth-password">ACCOUNT PASSWORD<input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required /></label>
         <label class="remember-device" id="remember-login-field"><input id="remember-login" name="rememberLogin" type="checkbox" /><span>Keep me logged in on this device</span></label>
         <label class="field auth-confirm-field" id="auth-confirm-field" for="auth-password-confirm" hidden>CONFIRM NEW PASSWORD<input id="auth-password-confirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" /></label>
@@ -323,7 +321,7 @@
         <button class="button button-primary modal-submit" id="auth-submit" type="submit"><span id="auth-submit-label">Log in</span><span>→</span></button>
         <button class="button button-secondary modal-submit auth-create-account" id="auth-create-account" type="button">Create a new account</button>
         <button class="button button-secondary modal-submit auth-create-account" id="auth-migrate-account" type="button" hidden>Secure existing data</button>
-        <p class="privacy-note" id="auth-note">Accounts are stored on this device. Forgotten passwords cannot be recovered.</p>
+        <p class="privacy-note" id="auth-note">RISE encrypts your training data before syncing. If you forget your password, the encrypted data cannot be recovered.</p>
       </form>
     </dialog>
 

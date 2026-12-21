@@ -141,6 +141,8 @@ let migrationKey = initialStorage.migrationKey;
 let sessionKey = null;
 let isAuthenticated = false;
 let authMode = "";
+let cloudRevision = 0;
+const cloudClientPromise = import("./firebase-client.js");
 let selectedDate = localDate(new Date());
 let visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let draftExercises = [];
@@ -228,6 +230,8 @@ async function saveState() {
   if (!sessionKey || !vaultRecord || !vaultRecord.salt || !activeAccountId) {
     throw new Error("Unlock your RISE account before saving changes.");
   }
+  const account = accounts.find((item) => item.id === activeAccountId);
+  if (!account) throw new Error("The active RISE account could not be found.");
   const iv = window.crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await window.crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
@@ -240,12 +244,70 @@ async function saveState() {
     iv: encodeBytes(iv),
     ciphertext: encodeBytes(new Uint8Array(ciphertext))
   };
+  cloudRevision = await saveCloudVault(activeAccountId, nextVault, cloudRevision);
   vaultRecord = nextVault;
-  const account = accounts.find((item) => item.id === activeAccountId);
-  if (!account) throw new Error("The active RISE account could not be found.");
   account.vault = nextVault;
   account.label = state.profile.name;
   persistAccounts();
+}
+
+async function saveCloudVault(userId, vault, expectedRevision) {
+  const cloud = await cloudClientPromise;
+  const reference = cloud.doc(cloud.db, "users", userId);
+  let nextRevision = expectedRevision;
+  await cloud.runTransaction(cloud.db, async (transaction) => {
+    const snapshot = await transaction.get(reference);
+    const currentRevision = snapshot.exists() ? Number(snapshot.data().revision) : 0;
+    if (currentRevision !== expectedRevision) {
+      throw new Error("This account changed on another device. Sign out and log in again before saving; this change was not synced.");
+    }
+    nextRevision = currentRevision + 1;
+    transaction.set(reference, {
+      vault,
+      revision: nextRevision,
+      updatedAt: cloud.serverTimestamp()
+    });
+  });
+  return nextRevision;
+}
+
+async function loadCloudVault(userId) {
+  const cloud = await cloudClientPromise;
+  const snapshot = await cloud.getDoc(cloud.doc(cloud.db, "users", userId));
+  if (!snapshot.exists()) throw new Error("No RISE data was found for this account.");
+  const data = snapshot.data();
+  if (!data.vault || !Number.isInteger(Number(data.revision))) {
+    throw new Error("The saved RISE account data is incomplete.");
+  }
+  return { vault: data.vault, revision: Number(data.revision) };
+}
+
+async function getCurrentFirebaseUser(cloud) {
+  return new Promise((resolve, reject) => {
+    let unsubscribe = () => {};
+    unsubscribe = cloud.onAuthStateChanged(cloud.auth, (user) => {
+      unsubscribe();
+      resolve(user);
+    }, (error) => {
+      unsubscribe();
+      reject(error);
+    });
+  });
+}
+
+function firebaseErrorMessage(error) {
+  const messages = {
+    "auth/email-already-in-use": "That email already has a RISE account. Log in instead.",
+    "auth/invalid-credential": "The email or password is incorrect.",
+    "auth/invalid-email": "Enter a valid email address.",
+    "auth/network-request-failed": "Could not connect to Firebase. Check your internet connection and try again.",
+    "auth/too-many-requests": "Too many attempts. Wait a little while, then try again.",
+    "auth/unauthorized-domain": "This website is not authorized in Firebase Authentication. Add cobus620.github.io to the authorized domains.",
+    "auth/weak-password": "Choose a stronger password with at least 8 characters.",
+    "permission-denied": "Firebase denied access to the account data. Check the Firestore security rules and authorized domain.",
+    "unavailable": "The cloud database is temporarily unavailable. Check your connection and try again."
+  };
+  return messages[error?.code] || error?.message || "The cloud account request failed. Try again.";
 }
 
 function persistAccounts() {
@@ -259,21 +321,23 @@ function persistAccounts() {
   }
 }
 
-async function createVault(password) {
+async function createVault(password, userId) {
   requireSecureCrypto();
   const salt = window.crypto.getRandomValues(new Uint8Array(16));
   sessionKey = await deriveVaultKey(password, salt);
   const encodedSalt = encodeBytes(salt);
   vaultRecord = { vaultVersion: VAULT_VERSION, salt: encodedSalt };
-  activeAccountId = encodedSalt;
+  activeAccountId = userId;
+  cloudRevision = 0;
   accounts.push({ id: activeAccountId, label: state.profile.name, vault: vaultRecord });
   try {
     await saveState();
   } catch (error) {
-    accounts.pop();
+    accounts = accounts.filter((account) => account.id !== userId);
     activeAccountId = null;
     vaultRecord = null;
     sessionKey = null;
+    cloudRevision = 0;
     throw error;
   }
 }
@@ -398,19 +462,31 @@ async function forgetRememberedLogin(accountId) {
 
 async function restoreRememberedLogin() {
   const accountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+  const cloud = await cloudClientPromise;
+  const user = await getCurrentFirebaseUser(cloud);
   if (!accountId) {
+    if (user) await cloud.signOut(cloud.auth);
     render();
     return;
   }
   try {
-    const account = accounts.find((item) => item.id === accountId);
-    if (!account) throw new Error("The remembered account is no longer available.");
+    if (!user || user.uid !== accountId) throw new Error("The remembered cloud account is no longer signed in.");
     const key = await loadRememberedKey(accountId);
     if (!key) throw new Error("The remembered encryption key is unavailable.");
-    const decryptedAccount = await decryptVaultWithKey(key, account.vault);
-    activeAccountId = account.id;
-    vaultRecord = account.vault;
+    const saved = await loadCloudVault(accountId);
+    const decryptedAccount = await decryptVaultWithKey(key, saved.vault);
+    cloudRevision = saved.revision;
+    activeAccountId = user.uid;
+    vaultRecord = saved.vault;
     sessionKey = key;
+    const cachedAccount = accounts.find((item) => item.id === accountId);
+    if (cachedAccount) {
+      cachedAccount.vault = saved.vault;
+      cachedAccount.label = decryptedAccount.profile.name;
+    } else {
+      accounts.push({ id: accountId, label: decryptedAccount.profile.name, vault: saved.vault });
+    }
+    persistAccounts();
     hydrateState(decryptedAccount);
     isAuthenticated = true;
     render();
@@ -421,8 +497,13 @@ async function restoreRememberedLogin() {
     } catch (cleanupError) {
       console.error("Could not remove the invalid remembered login.", cleanupError);
     }
+    try {
+      if (user) await cloud.signOut(cloud.auth);
+    } catch (signOutError) {
+      console.error("Could not sign out the invalid remembered Firebase user.", signOutError);
+    }
     render();
-    $("#auth-error").textContent = "The saved login could not be restored. Log in with your password.";
+    $("#auth-error").textContent = "The saved login could not be restored. Log in with your email and password.";
   }
 }
 
@@ -500,49 +581,22 @@ function hydrateState(account) {
 function showAuthModal(mode) {
   authMode = mode;
   const migrating = mode === "migrate";
-  const loginWithoutAccount = mode === "login" && accounts.length === 0;
-  const accountSelect = $("#auth-account-select");
   $("#auth-form").reset();
-  accountSelect.replaceChildren();
-  const labelCounts = new Map();
-  accounts.forEach((account, index) => {
-    const label = account.label || `Account ${index + 1}`;
-    labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
-  });
-  const displayedLabels = new Map();
-  accounts.forEach((account, index) => {
-    const option = document.createElement("option");
-    option.value = account.id;
-    const label = account.label || `Account ${index + 1}`;
-    const labelIndex = (displayedLabels.get(label) || 0) + 1;
-    displayedLabels.set(label, labelIndex);
-    option.textContent = labelCounts.get(label) > 1 ? `${label} (${labelIndex})` : label;
-    accountSelect.append(option);
-  });
-  $("#auth-account-field").hidden = migrating || loginWithoutAccount;
-  accountSelect.disabled = migrating || loginWithoutAccount;
-  accountSelect.required = !migrating && !loginWithoutAccount;
-  $("#auth-title").textContent = migrating
-    ? "Secure your account."
-    : loginWithoutAccount ? "Ready to rise?" : "Welcome back.";
+  $("#auth-email").required = true;
+  $("#auth-title").textContent = migrating ? "Secure your account." : "Welcome back.";
   $("#auth-description").textContent = migrating
-    ? "Choose a password to encrypt your existing RISE profile and workouts."
-    : loginWithoutAccount
-      ? "No RISE accounts are saved in this browser yet. Create one to get started."
-      : "Choose an account and enter its password to unlock your training data.";
+    ? "Add an email and password to encrypt and sync your existing RISE data."
+    : "Use the same email and password on your computer and phone.";
   $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
   $("#auth-confirm-field").hidden = !migrating;
   $("#auth-password-confirm").required = migrating;
-  $("#auth-password").disabled = loginWithoutAccount;
-  $("#auth-password").required = !loginWithoutAccount;
-  $("#auth-submit").disabled = loginWithoutAccount;
+  $("#auth-password").disabled = false;
+  $("#auth-password").required = true;
+  $("#auth-submit").disabled = false;
   $("#auth-create-account").hidden = migrating;
   $("#auth-migrate-account").hidden = migrating || !migrationData;
-  $("#auth-delete-account").hidden = migrating || loginWithoutAccount;
-  $("#remember-login-field").hidden = migrating || loginWithoutAccount;
-  $("#auth-note").textContent = loginWithoutAccount
-    ? "Accounts are stored on this device only."
-    : "Remember me stores an unlock key, not your password. Anyone using this browser profile can open this account until you sign out.";
+  $("#remember-login-field").hidden = false;
+  $("#auth-note").textContent = "RISE encrypts your training data before syncing. If you forget your password, the encrypted data cannot be recovered.";
   $("#auth-password").autocomplete = migrating ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
   if (!$("#auth-modal").open) $("#auth-modal").showModal();
@@ -724,7 +778,7 @@ function render() {
 function setPasswordSetupVisible(visible) {
   const fields = $("#password-setup-fields");
   fields.hidden = !visible;
-  fields.querySelectorAll('input[type="password"]').forEach((input) => {
+  fields.querySelectorAll("input").forEach((input) => {
     input.required = visible;
     if (!visible) input.value = "";
   });
@@ -1315,48 +1369,32 @@ $("#auth-create-account").addEventListener("click", () => {
   $(".close-modal").hidden = true;
   if (!$("#profile-modal").open) $("#profile-modal").showModal();
 });
-$("#auth-delete-account").addEventListener("click", async () => {
-  const accountId = $("#auth-account-select").value;
-  const accountIndex = accounts.findIndex((account) => account.id === accountId);
-  if (accountIndex < 0) {
-    $("#auth-error").textContent = "Choose a saved account to delete.";
-    return;
-  }
-  const account = accounts[accountIndex];
-  const label = account.label || "this account";
-  if (!window.confirm(`Permanently delete "${label}" and its encrypted profile and workout data from this browser? This cannot be undone.`)) return;
-  const deleteButton = $("#auth-delete-account");
-  deleteButton.disabled = true;
-  try {
-    await forgetRememberedLogin(accountId);
-    accounts.splice(accountIndex, 1);
-    persistAccounts();
-  } catch (error) {
-    if (!accounts.some((savedAccount) => savedAccount.id === accountId)) accounts.splice(accountIndex, 0, account);
-    console.error("Could not delete the RISE account.", error);
-    $("#auth-error").textContent = error.message || "This account could not be deleted. Try again.";
-    return;
-  } finally {
-    deleteButton.disabled = false;
-  }
-  showAuthModal("login");
-});
 $("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
 $("#lock-account").addEventListener("click", async () => {
   const accountId = activeAccountId;
   if (!accountId) return;
+  let lockError = null;
   try {
     await forgetRememberedLogin(accountId);
   } catch (error) {
     console.error("Could not remove the remembered RISE login.", error);
-    window.alert(error.message || "The remembered login could not be removed.");
+    lockError = error;
+  }
+  try {
+    const cloud = await cloudClientPromise;
+    await cloud.signOut(cloud.auth);
+  } catch (error) {
+    console.error("Could not sign out of Firebase.", error);
+    lockError = lockError || error;
   }
   isAuthenticated = false;
   activeAccountId = null;
   vaultRecord = null;
   sessionKey = null;
+  cloudRevision = 0;
   hydrateState(emptyState());
   render();
+  if (lockError) window.alert(lockError.message || "RISE could not fully clear the remembered login.");
 });
 $("#edit-profile").addEventListener("click", () => {
   const form = $("#profile-form");
@@ -1401,6 +1439,7 @@ $("#auth-modal").addEventListener("cancel", (event) => event.preventDefault());
 
 $("#auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const email = $("#auth-email").value.trim();
   const password = $("#auth-password").value;
   const confirmation = $("#auth-password-confirm").value;
   const migrating = authMode === "migrate";
@@ -1411,36 +1450,58 @@ $("#auth-form").addEventListener("submit", async (event) => {
   }
   const submitButton = $("#auth-submit");
   let rememberError = null;
+  let signedInUser = null;
+  let loginCompleted = false;
   submitButton.disabled = true;
   try {
+    const cloud = await cloudClientPromise;
+    await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
     if (migrating) {
       if (!migrationData || !migrationData.profile) {
         throw new Error("The existing profile could not be found.");
       }
       hydrateState(migrationData);
-      await createVault(password);
+      signedInUser = cloud.auth.currentUser;
+      if (!signedInUser || signedInUser.email?.toLowerCase() !== email.toLowerCase()) {
+        const credential = await cloud.createUserWithEmailAndPassword(cloud.auth, email, password);
+        signedInUser = credential.user;
+      }
+      await createVault(password, signedInUser.uid);
       migrationData = null;
       migrationKey = null;
       persistAccounts();
     } else {
-      const selectedAccount = accounts.find((account) => account.id === $("#auth-account-select").value);
-      if (!selectedAccount) throw new Error("Choose a saved RISE account.");
-      activeAccountId = selectedAccount.id;
-      vaultRecord = selectedAccount.vault;
-      const unlocked = await unlockVault(password, vaultRecord);
+      const credential = await cloud.signInWithEmailAndPassword(cloud.auth, email, password);
+      signedInUser = credential.user;
+      const saved = await loadCloudVault(signedInUser.uid);
+      let unlocked;
+      try {
+        unlocked = await unlockVault(password, saved.vault);
+      } catch (error) {
+        throw new Error("Your Firebase sign-in worked, but this password cannot decrypt the RISE data. If you reset your Firebase password, the original password is still needed for the encrypted training data.");
+      }
+      activeAccountId = signedInUser.uid;
+      vaultRecord = saved.vault;
+      cloudRevision = saved.revision;
       hydrateState(unlocked.account);
       sessionKey = unlocked.key;
-      selectedAccount.label = state.profile.name;
-    }
-    if (!migrating) {
-      try {
-        const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
-        if (rememberDevice) await rememberLogin(activeAccountId, sessionKey);
-        else if (savedAccountId) await forgetRememberedLogin(savedAccountId);
-      } catch (error) {
-        rememberError = error;
-        console.error("Could not save the remembered RISE login preference.", error);
+      const cachedAccount = accounts.find((account) => account.id === signedInUser.uid);
+      if (cachedAccount) {
+        cachedAccount.vault = saved.vault;
+        cachedAccount.label = state.profile.name;
+      } else {
+        accounts.push({ id: signedInUser.uid, label: state.profile.name, vault: saved.vault });
       }
+      persistAccounts();
+      loginCompleted = true;
+    }
+    try {
+      const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+      if (rememberDevice) await rememberLogin(activeAccountId, sessionKey);
+      else if (savedAccountId) await forgetRememberedLogin(savedAccountId);
+    } catch (error) {
+      rememberError = error;
+      console.error("Could not save the remembered RISE login preference.", error);
     }
     isAuthenticated = true;
     $("#auth-modal").close();
@@ -1449,9 +1510,15 @@ $("#auth-form").addEventListener("submit", async (event) => {
     if (rememberError) window.alert(`You are logged in, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
     console.warn("RISE account unlock or migration did not complete.", error);
-    $("#auth-error").textContent = migrating
-      ? error.message || "Your account could not be secured. Try again."
-      : "That password did not unlock this account. Try again.";
+    if (signedInUser && !migrating && !loginCompleted) {
+      try {
+        const cloud = await cloudClientPromise;
+        await cloud.signOut(cloud.auth);
+      } catch (signOutError) {
+        console.error("Could not clear the incomplete Firebase login.", signOutError);
+      }
+    }
+    $("#auth-error").textContent = firebaseErrorMessage(error);
   } finally {
     submitButton.disabled = false;
   }
@@ -1463,6 +1530,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const formData = new FormData(form);
   const creatingAccount = !isAuthenticated;
   const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax"];
+  const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
   const passwordConfirm = String(formData.get("passwordConfirm") || "");
   const rememberDevice = formData.get("rememberNewDevice") === "on";
@@ -1495,6 +1563,10 @@ $("#profile-form").addEventListener("submit", async (event) => {
     $("#profile-error").textContent = "Your password must be at least 8 characters.";
     return;
   }
+  if (creatingAccount && !email) {
+    $("#profile-error").textContent = "Enter an email address to use on your other devices.";
+    return;
+  }
   if (creatingAccount && password !== passwordConfirm) {
     $("#profile-error").textContent = "Your passwords do not match.";
     return;
@@ -1506,13 +1578,28 @@ $("#profile-form").addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   try {
     if (creatingAccount) {
-      await createVault(password);
+      const cloud = await cloudClientPromise;
+      await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
+      let user = cloud.auth.currentUser;
+      if (!user || user.email?.toLowerCase() !== email.toLowerCase()) {
+        const credential = await cloud.createUserWithEmailAndPassword(cloud.auth, email, password);
+        user = credential.user;
+      }
+      await createVault(password, user.uid);
+      const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
       if (rememberDevice) {
         try {
           await rememberLogin(activeAccountId, sessionKey);
         } catch (error) {
           rememberError = error;
           console.error("Could not save the remembered RISE login preference.", error);
+        }
+      } else if (savedAccountId) {
+        try {
+          await forgetRememberedLogin(savedAccountId);
+        } catch (error) {
+          rememberError = error;
+          console.error("Could not clear the previous remembered RISE login.", error);
         }
       }
     } else await saveState();
@@ -1523,7 +1610,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     if (rememberError) window.alert(`Your account was created, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
     console.error("Could not save the RISE account.", error);
-    $("#profile-error").textContent = error.message || "Your account could not be saved. Try again.";
+    $("#profile-error").textContent = firebaseErrorMessage(error);
   } finally {
     submitButton.disabled = false;
   }
@@ -1760,4 +1847,9 @@ updateMaxFields();
 $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 configureInstallButton();
 registerServiceWorker();
-restoreRememberedLogin();
+showAuthModal("login");
+restoreRememberedLogin().catch((error) => {
+  console.error("Could not initialize the RISE cloud account.", error);
+  render();
+  $("#auth-error").textContent = firebaseErrorMessage(error);
+});

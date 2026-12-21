@@ -354,9 +354,6 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .account-switch-prompt { margin: 12px 0 0; color: #858a80; font-size: 10px; text-align: center; }
 .account-switch-prompt .text-button { margin-left: 3px; color: var(--lime); }
 .auth-create-account[hidden] { display: none; }
-.auth-delete-account { display: block; margin: 6px 0 12px auto; padding: 3px 0; border: 0; color: #e58a80; background: transparent; font-size: 10px; cursor: pointer; }
-.auth-delete-account:hover { color: #ffaaa0; text-decoration: underline; }
-.auth-delete-account[hidden] { display: none; }
 .session-modal { width: min(94vw, 520px); }
 .session-modal .modal-form { padding-bottom: 22px; }
 .date-field { margin-bottom: 12px; }
