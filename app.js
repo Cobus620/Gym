@@ -4,6 +4,7 @@ const ACCOUNTS_STORAGE_KEY = "rise-accounts-v1";
 const REMEMBERED_ACCOUNT_KEY = "rise-remembered-account-v1";
 const REMEMBERED_KEY_DATABASE = "rise-device-session-v1";
 const INSTALLED_APP_KEY = "rise-installed-app-v1";
+const PENDING_SYNC_KEY = "rise-pending-sync-v1";
 const VAULT_VERSION = 1;
 const PBKDF2_ITERATIONS = 310000;
 const WEIGHTED_EXERCISES = [
@@ -142,7 +143,16 @@ let sessionKey = null;
 let isAuthenticated = false;
 let authMode = "";
 let cloudRevision = 0;
-const cloudClientPromise = import("./firebase-client.js");
+const appScriptUrl = document.currentScript?.src;
+const firebaseClientUrl = appScriptUrl
+  ? new URL("./firebase-client.js", appScriptUrl).href
+  : new URL("./firebase-client.js", document.baseURI).href;
+const cloudClientPromise = import(firebaseClientUrl).catch((error) => {
+  if (location.protocol === "file:") {
+    throw new Error("RISE must be opened over HTTPS or localhost. Your browser blocks Firebase modules when the app is opened directly from a file.");
+  }
+  throw error;
+});
 let selectedDate = localDate(new Date());
 let visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let draftExercises = [];
@@ -157,7 +167,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], savedSessions: [] };
+  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], savedSessions: [], restDays: [], goals: [] };
 }
 
 function loadStoredData() {
@@ -244,11 +254,48 @@ async function saveState() {
     iv: encodeBytes(iv),
     ciphertext: encodeBytes(new Uint8Array(ciphertext))
   };
-  cloudRevision = await saveCloudVault(activeAccountId, nextVault, cloudRevision);
   vaultRecord = nextVault;
   account.vault = nextVault;
-  account.label = state.profile.name;
+  account.label = state.profile?.name || "Athlete";
   persistAccounts();
+  try {
+    if (!navigator.onLine) throw new Error("Offline");
+    cloudRevision = await saveCloudVault(activeAccountId, nextVault, cloudRevision);
+    localStorage.removeItem(PENDING_SYNC_KEY);
+  } catch (error) {
+    if (!navigator.onLine || error?.message === "Offline" || ["unavailable", "network-request-failed"].includes(error?.code)) {
+      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify({ accountId: activeAccountId, vault: nextVault }));
+      updateSyncStatus();
+      return false;
+    }
+    throw error;
+  }
+  updateSyncStatus();
+  return true;
+}
+
+async function syncPendingVault() {
+  if (!activeAccountId || !isAuthenticated) return;
+  let pending;
+  try {
+    pending = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "null");
+  } catch (error) {
+    localStorage.removeItem(PENDING_SYNC_KEY);
+    return;
+  }
+  if (!pending?.vault || pending.accountId !== activeAccountId) return;
+  try {
+    const latest = await loadCloudVault(activeAccountId);
+    cloudRevision = await saveCloudVault(activeAccountId, pending.vault, latest.revision);
+    vaultRecord = pending.vault;
+    const account = accounts.find((item) => item.id === activeAccountId);
+    if (account) account.vault = pending.vault;
+    persistAccounts();
+    localStorage.removeItem(PENDING_SYNC_KEY);
+  } catch (error) {
+    console.error("Could not sync the pending RISE changes.", error);
+  }
+  updateSyncStatus();
 }
 
 async function saveCloudVault(userId, vault, expectedRevision) {
@@ -576,6 +623,17 @@ function hydrateState(account) {
   state.nutritionEntries = Array.isArray(account.nutritionEntries) ? account.nutritionEntries : [];
   state.maxEntries = Array.isArray(account.maxEntries) ? account.maxEntries : [];
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
+  state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
+  state.goals = Array.isArray(account.goals) ? account.goals : [];
+}
+
+function updateSyncStatus() {
+  const status = $("#sync-status");
+  if (!status) return;
+  const pending = Boolean(localStorage.getItem(PENDING_SYNC_KEY));
+  status.hidden = navigator.onLine && !pending;
+  status.className = `sync-status ${pending ? "sync-pending" : "sync-online"}`;
+  status.textContent = pending ? "Offline changes waiting to sync" : navigator.onLine ? "Synced" : "Offline";
 }
 
 function showAuthModal(mode) {
@@ -773,6 +831,7 @@ function render() {
   renderProfile();
   renderLevelUp();
   renderNutrition();
+  renderGoals();
 }
 
 function setPasswordSetupVisible(visible) {
@@ -831,6 +890,7 @@ function renderOverview() {
   $("#weight-change").textContent = `${weightDelta > 0 ? "+" : ""}${weightDelta.toFixed(1)} kg from start`;
   $("#weight-change").classList.toggle("accent-text", weightDelta >= 0);
   $("#streak-value").textContent = String(calculateStreak());
+  renderGoalBanner();
   renderCalendar();
   renderSelectedDay();
   renderRecent(sessions.slice(0, 3));
@@ -848,6 +908,46 @@ function calculateStreak() {
   return streak;
 }
 
+function goalCountdown(goal) {
+  const today = dateFromKey(localDate(new Date()));
+  const target = dateFromKey(goal.date);
+  const milliseconds = target.getTime() - today.getTime();
+  return Math.ceil(milliseconds / 86400000);
+}
+
+function renderGoalBanner() {
+  const banner = $("#goal-banner");
+  if (!banner) return;
+  const goals = [...(state.goals || [])]
+    .filter((goal) => goalCountdown(goal) >= 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const goal = goals[0];
+  if (!goal) {
+    banner.hidden = true;
+    return;
+  }
+  const days = goalCountdown(goal);
+  banner.hidden = false;
+  $("#goal-banner-description").textContent = `${goal.description} · ${formatDate(goal.date, { day: "numeric", month: "long", year: "numeric" })}`;
+  $("#goal-banner-days").textContent = String(days);
+  $("#goal-banner-unit").textContent = days === 1 ? "DAY LEFT" : "DAYS LEFT";
+}
+
+function renderGoals() {
+  const list = $("#goals-list");
+  if (!list) return;
+  const goals = [...(state.goals || [])].sort((a, b) => a.date.localeCompare(b.date));
+  if (!goals.length) {
+    list.innerHTML = `<div class="nutrition-empty">No goals set yet.</div>`;
+    return;
+  }
+  list.innerHTML = goals.map((goal) => {
+    const days = goalCountdown(goal);
+    const countdown = days < 0 ? "Goal date passed" : days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"} left`;
+    return `<article class="goal-card"><div><strong>${escapeHtml(goal.description)}</strong><span>${formatDate(goal.date, { day: "numeric", month: "long", year: "numeric" })}</span></div><b>${escapeHtml(countdown)}</b><button class="goal-remove" type="button" data-remove-goal="${escapeHtml(goal.id)}" aria-label="Remove goal">×</button></article>`;
+  }).join("");
+}
+
 function renderCalendar() {
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
@@ -855,11 +955,18 @@ function renderCalendar() {
   const firstDay = new Date(year, month, 1);
   const offset = (firstDay.getDay() + 6) % 7;
   const start = new Date(year, month, 1 - offset);
-  const activityDays = new Set([
-    ...state.sessions.map((session) => session.date),
-    ...state.weighIns.map((checkin) => checkin.date),
-    ...state.nutritionEntries.map((entry) => entry.date)
-  ]);
+  const workoutDays = new Set(state.sessions.map((session) => session.date));
+  const restDays = new Set(state.restDays || []);
+  const mediumMealDays = new Set();
+  const mediumMealCounts = new Map();
+  (state.nutritionEntries || []).forEach((entry) => {
+    if (entry.type === "meal" && entry.size === "medium") {
+      mediumMealCounts.set(entry.date, (mediumMealCounts.get(entry.date) || 0) + 1);
+    }
+  });
+  mediumMealCounts.forEach((count, date) => {
+    if (count >= 3) mediumMealDays.add(date);
+  });
   const today = localDate(new Date());
   const calendar = $("#calendar-days");
   calendar.innerHTML = "";
@@ -873,9 +980,16 @@ function renderCalendar() {
     if (date.getMonth() !== month) button.classList.add("outside");
     if (key === today) button.classList.add("today");
     if (key === selectedDate) button.classList.add("selected");
-    if (activityDays.has(key)) button.classList.add("has-session");
+    if (workoutDays.has(key)) button.classList.add("has-session");
+    if (mediumMealDays.has(key)) button.classList.add("has-nutrition");
+    if (restDays.has(key)) button.classList.add("has-rest");
     button.textContent = String(date.getDate());
-    button.setAttribute("aria-label", `${formatDate(key)}${activityDays.has(key) ? ", activity logged" : ""}`);
+    const labels = [
+      workoutDays.has(key) ? "training logged" : "",
+      mediumMealDays.has(key) ? "three medium meals logged" : "",
+      restDays.has(key) ? "rest day" : ""
+    ].filter(Boolean);
+    button.setAttribute("aria-label", `${formatDate(key)}${labels.length ? `, ${labels.join(", ")}` : ""}`);
     button.setAttribute("aria-pressed", String(key === selectedDate));
     button.addEventListener("click", () => {
       selectedDate = key;
@@ -898,15 +1012,31 @@ function renderSelectedDay() {
   const sessions = getSessionsOn(selectedDate);
   const weighIns = state.weighIns.filter((checkin) => checkin.date === selectedDate);
   const nutritionEntries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
+  const isRestDay = (state.restDays || []).includes(selectedDate);
   const isToday = selectedDate === localDate(new Date());
   $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
+  const restButton = $("#toggle-rest-day");
+  if (restButton) {
+    const today = dateFromKey(localDate(new Date()));
+    const selected = dateFromKey(selectedDate);
+    const maxRestDate = new Date(today);
+    maxRestDate.setDate(maxRestDate.getDate() + 3);
+    const canPlan = selected > today && selected <= maxRestDate;
+    restButton.disabled = !canPlan;
+    restButton.classList.toggle("is-rest", isRestDay);
+    $("#toggle-rest-label").textContent = isRestDay ? "Remove rest day" : "Plan rest day";
+    restButton.title = canPlan ? "" : "Rest days can only be planned from tomorrow up to 3 days ahead";
+  }
   const content = $("#selected-day-content");
-  if (!sessions.length && !weighIns.length && !nutritionEntries.length) {
+  if (!sessions.length && !weighIns.length && !nutritionEntries.length && !isRestDay) {
     content.innerHTML = `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No activity logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
     return;
   }
   const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(Number(checkin.weight) % 1 ? 1 : 0)} kg</span></div></article>`).join("");
+  const restMarkup = isRestDay
+    ? `<article class="day-session rest-day-detail"><div class="day-session-head"><strong>Rest day planned</strong><span>Recovery</span></div></article>`
+    : "";
   const sessionMarkup = sessions.map((session) => {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
     return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span></div>`).join("")}</article>`;
@@ -915,7 +1045,7 @@ function renderSelectedDay() {
   const nutritionSection = nutritionMarkup
     ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}</article>`
     : "";
-  content.innerHTML = `${weightMarkup}${sessionMarkup}${nutritionSection}`;
+  content.innerHTML = `${restMarkup}${weightMarkup}${sessionMarkup}${nutritionSection}`;
 }
 
 function nutritionEntryLabel(entry) {
@@ -1235,7 +1365,7 @@ function renderSavedSessions() {
 }
 
 function showView(viewName) {
-  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", profile: "My profile" };
+  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
   $("#page-title").textContent = names[viewName] || "Overview";
@@ -1243,6 +1373,7 @@ function showView(viewName) {
   if (viewName === "level-up") renderLevelUp();
   if (viewName === "saved-sessions") renderSavedSessions();
   if (viewName === "nutrition") renderNutrition();
+  if (viewName === "goals") renderGoals();
   if (viewName === "profile") renderProfile();
 }
 
@@ -1347,6 +1478,74 @@ $("#nutrition-view").addEventListener("click", async (event) => {
   renderCalendar();
   renderSelectedDay();
 });
+$("#toggle-rest-day").addEventListener("click", async () => {
+  const today = dateFromKey(localDate(new Date()));
+  const selected = dateFromKey(selectedDate);
+  const latest = new Date(today);
+  latest.setDate(latest.getDate() + 3);
+  if (selected <= today || selected > latest) {
+    window.alert("Rest days can only be planned from tomorrow up to 3 days ahead.");
+    return;
+  }
+  const previousRestDays = [...(state.restDays || [])];
+  state.restDays = [...previousRestDays];
+  const isRest = state.restDays.includes(selectedDate);
+  state.restDays = isRest
+    ? state.restDays.filter((date) => date !== selectedDate)
+    : [...state.restDays, selectedDate];
+  $("#toggle-rest-day").disabled = true;
+  try {
+    await saveState();
+  } catch (error) {
+    state.restDays = previousRestDays;
+    window.alert(error.message || "The rest day could not be saved.");
+  } finally {
+    $("#toggle-rest-day").disabled = false;
+  }
+  renderCalendar();
+  renderSelectedDay();
+});
+$("#goal-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const description = $("#goal-description").value.trim();
+  const date = $("#goal-date").value;
+  if (!description || !date) return;
+  if (dateFromKey(date) < dateFromKey(localDate(new Date()))) {
+    $("#goal-error").textContent = "Choose today or a future goal date.";
+    return;
+  }
+  const goal = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, description, date, createdAt: new Date().toISOString() };
+  const previousGoals = [...(state.goals || [])];
+  state.goals = [...previousGoals, goal];
+  $("#goal-form button[type=\"submit\"]").disabled = true;
+  try {
+    await saveState();
+  } catch (error) {
+    state.goals = previousGoals;
+    $("#goal-error").textContent = error.message || "The goal could not be saved.";
+    return;
+  } finally {
+    $("#goal-form button[type=\"submit\"]").disabled = false;
+  }
+  $("#goal-error").textContent = "";
+  $("#goal-form").reset();
+  renderGoalBanner();
+  renderGoals();
+});
+$("#goals-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-remove-goal]");
+  if (!button) return;
+  const previousGoals = [...(state.goals || [])];
+  state.goals = previousGoals.filter((goal) => goal.id !== button.dataset.removeGoal);
+  try {
+    await saveState();
+  } catch (error) {
+    state.goals = previousGoals;
+    window.alert(error.message || "The goal could not be removed.");
+  }
+  renderGoalBanner();
+  renderGoals();
+});
 $$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 $("#open-login").addEventListener("click", () => {
   $("#profile-error").textContent = "";
@@ -1395,6 +1594,31 @@ $("#lock-account").addEventListener("click", async () => {
   hydrateState(emptyState());
   render();
   if (lockError) window.alert(lockError.message || "RISE could not fully clear the remembered login.");
+});
+$("#reset-account").addEventListener("click", async () => {
+  if (!window.confirm("Reset your account? This permanently removes all sessions, nutrition entries, weight check-ins, strength records, rest days, goals, and saved sessions.")) return;
+  const resetState = emptyState();
+  const previousState = { ...state };
+  Object.assign(state, resetState);
+  try {
+    await saveState();
+  } catch (error) {
+    Object.assign(state, previousState);
+    window.alert(error.message || "The account could not be reset.");
+    return;
+  }
+  render();
+  $("#profile-form").reset();
+  selectedAvatar = "dragon";
+  setPasswordSetupVisible(false);
+  $("#profile-modal-title").textContent = "Reset your starting profile.";
+  $("#profile-submit-label").textContent = "Save reset profile";
+  $("#profile-error").textContent = "";
+  renderAvatarPicker();
+  $(".close-modal").hidden = false;
+  $(".account-switch-prompt").hidden = true;
+  $(".privacy-note").hidden = true;
+  $("#profile-modal").showModal();
 });
 $("#edit-profile").addEventListener("click", () => {
   const form = $("#profile-form");
@@ -1844,6 +2068,12 @@ renderExerciseOptions($("#exercise-name"));
 renderExerciseOptions($("#max-exercise"));
 updateExerciseLoadControls(true);
 updateMaxFields();
+window.addEventListener("online", () => {
+  updateSyncStatus();
+  syncPendingVault();
+});
+window.addEventListener("offline", updateSyncStatus);
+updateSyncStatus();
 $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 configureInstallButton();
 registerServiceWorker();
