@@ -49,12 +49,25 @@ const BODYWEIGHT_EXERCISES = [
   "Bulgarian split squats",
   "Inverted rows"
 ];
+const CARDIO_DISTANCE_EXERCISES = ["Running", "Sprinting"];
+const CARDIO_DURATION_EXERCISES = [
+  "Heavy bag work",
+  "Heavy bag sprints",
+  "Sparring",
+  "General kickboxing",
+  "General boxing"
+];
+const CARDIO_EXERCISES = [...CARDIO_DISTANCE_EXERCISES, ...CARDIO_DURATION_EXERCISES];
 const EXERCISE_GROUPS = [
   { label: "WEIGHTED", exercises: WEIGHTED_EXERCISES },
-  { label: "BODYWEIGHT", exercises: BODYWEIGHT_EXERCISES }
+  { label: "BODYWEIGHT", exercises: BODYWEIGHT_EXERCISES },
+  { label: "CARDIO", exercises: CARDIO_EXERCISES }
 ];
-const EXERCISES = [...WEIGHTED_EXERCISES, ...BODYWEIGHT_EXERCISES];
+const MAX_EXERCISE_GROUPS = EXERCISE_GROUPS.slice(0, 2);
+const EXERCISES = EXERCISE_GROUPS.flatMap((group) => group.exercises);
+const MAX_EXERCISES = MAX_EXERCISE_GROUPS.flatMap((group) => group.exercises);
 const TIMED_EXERCISES = ["Flutter kicks", "Plank", "Dead hangs"];
+const RECENT_EXERCISE_DAYS = 30;
 const LEGACY_EXERCISE_NAMES = { "Leg raises": "Lying leg raises" };
 const PROFILE_MAX_LIFTS = [
   { key: "benchPress", profileField: "benchPressMax", name: "Bench Press", exercise: "Bench press", legacyExercises: [] },
@@ -1080,12 +1093,14 @@ function renderRecent(sessions) {
     const names = [...new Set(session.exercises.map((exercise) => exercise.name))];
     const title = names.slice(0, 2).join(" · ") + (names.length > 2 ? ` +${names.length - 2}` : "");
     const sets = session.exercises.length;
-    const reps = session.exercises.reduce((total, exercise) => total + (isTimedExercise(exercise.name) ? 0 : Number(exercise.reps || 0)), 0);
-    const duration = session.exercises.reduce((total, exercise) => total + (isTimedExercise(exercise.name) ? Number(exercise.duration) || 0 : 0), 0);
+    const reps = session.exercises.reduce((total, exercise) => total + (isTimedExercise(exercise.name) || isCardioExercise(exercise.name) ? 0 : Number(exercise.reps || 0)), 0);
+    const duration = session.exercises.reduce((total, exercise) => total + (isTimedExercise(exercise.name) || isCardioExercise(exercise.name) ? Number(exercise.duration) || 0 : 0), 0);
+    const distance = session.exercises.reduce((total, exercise) => total + (Number(exercise.distance) || 0), 0);
     const summary = [
       `${sets} ${sets === 1 ? "set" : "sets"}`,
       reps ? `${reps} total reps` : "",
-      duration ? `${formatDuration(duration)} timed` : ""
+      duration ? `${formatDuration(duration)} timed` : "",
+      distance ? `${distance.toFixed(distance % 1 ? 1 : 0)} km` : ""
     ].filter(Boolean).join(" · ");
     return `<div class="recent-row"><div class="recent-main"><span class="recent-icon">↗</span><span><strong>${escapeHtml(title || "Training session")}</strong><small>${escapeHtml(summary)}</small></span></div><span class="recent-date">${escapeHtml(formatDate(session.date, { month: "short", day: "numeric" }))}</span></div>`;
   }).join("");
@@ -1176,10 +1191,12 @@ function renderLevelUp() {
 function renderExerciseOptions(select, search = "") {
   const previousValue = select.value;
   const normalizedSearch = search.trim().toLocaleLowerCase();
+  const groups = select.id === "max-exercise" ? MAX_EXERCISE_GROUPS : EXERCISE_GROUPS;
+  const recentExercises = select.id === "exercise-name" ? getRecentExerciseNames() : new Set();
   select.replaceChildren();
   let firstValue = "";
   let matchCount = 0;
-  EXERCISE_GROUPS.forEach((group) => {
+  groups.forEach((group) => {
     const matches = group.exercises.filter((name) => (select.id !== "max-exercise" || !isTimedExercise(name))
       && name.toLocaleLowerCase().includes(normalizedSearch));
     if (!matches.length) return;
@@ -1188,7 +1205,7 @@ function renderExerciseOptions(select, search = "") {
     matches.forEach((name) => {
       const option = document.createElement("option");
       option.value = name;
-      option.textContent = name;
+      option.textContent = `${recentExercises.has(name) ? "★ " : ""}${name}`;
       optgroup.append(option);
       if (!firstValue) firstValue = name;
       matchCount += 1;
@@ -1206,6 +1223,16 @@ function renderExerciseOptions(select, search = "") {
   select.value = [ ...select.options ].some((option) => option.value === previousValue) ? previousValue : firstValue;
 }
 
+function getRecentExerciseNames() {
+  const today = localDate(new Date());
+  const cutoff = dateFromKey(today);
+  cutoff.setDate(cutoff.getDate() - RECENT_EXERCISE_DAYS);
+  const cutoffKey = localDate(cutoff);
+  return new Set(state.sessions
+    .filter((session) => session.date >= cutoffKey && session.date <= today)
+    .flatMap((session) => session.exercises.map((exercise) => exercise.name)));
+}
+
 function formatExerciseLoad(exercise) {
   const weight = Number(exercise.weight) || 0;
   if (exercise.isBodyweight) return weight > 0 ? `Bodyweight + ${weight} kg` : "Bodyweight";
@@ -1214,6 +1241,24 @@ function formatExerciseLoad(exercise) {
 
 function isTimedExercise(name) {
   return TIMED_EXERCISES.includes(name);
+}
+
+function isCardioExercise(name) {
+  return CARDIO_EXERCISES.includes(name);
+}
+
+function isCardioDistanceExercise(name) {
+  return CARDIO_DISTANCE_EXERCISES.includes(name);
+}
+
+function isValidCardioEntry(name, duration, distance) {
+  const seconds = duration === "" || duration === null || duration === undefined ? 0 : Number(duration);
+  const kilometers = distance === "" || distance === null || distance === undefined ? 0 : Number(distance);
+  if (!Number.isFinite(seconds) || !Number.isFinite(kilometers)) return false;
+  if (seconds !== 0 && (!Number.isInteger(seconds) || seconds < 1 || seconds > 36000)) return false;
+  if (kilometers !== 0 && (kilometers < 0.01 || kilometers > 1000)) return false;
+  if (isCardioDistanceExercise(name)) return seconds > 0 || kilometers > 0;
+  return seconds > 0;
 }
 
 function formatDuration(seconds) {
@@ -1225,6 +1270,11 @@ function formatDuration(seconds) {
 }
 
 function formatExerciseResult(exercise) {
+  if (isCardioExercise(exercise.name)) {
+    const distance = Number(exercise.distance) > 0 ? `${Number(exercise.distance)} km` : "";
+    const duration = Number(exercise.duration) > 0 ? formatDuration(exercise.duration) : "";
+    return [distance, duration].filter(Boolean).join(" · ");
+  }
   if (isTimedExercise(exercise.name)) return formatDuration(exercise.duration);
   return `${formatExerciseLoad(exercise)} × ${exercise.reps}`;
 }
@@ -1233,20 +1283,33 @@ function updateExerciseLoadControls(reset = false) {
   const name = $("#exercise-name").value;
   const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
   const isTimed = isTimedExercise(name);
-  $("#exercise-inputs").classList.toggle("timed", isTimed);
+  const isCardio = isCardioExercise(name);
+  const hasDistance = isCardioDistanceExercise(name);
+  const inputs = $("#exercise-inputs");
+  inputs.classList.toggle("timed", isTimed);
+  inputs.classList.toggle("cardio", isCardio);
+  inputs.classList.toggle("cardio-duration-only", isCardio && !hasDistance);
   const mode = $("#exercise-load-mode");
   if (reset) {
     mode.value = isBodyweight ? "bodyweight" : "weighted";
     $("#exercise-weight").value = "0";
     $("#exercise-duration").value = "";
+    $("#exercise-distance").value = "";
   }
-  $("#exercise-load-mode-field").hidden = !isBodyweight || isTimed;
-  $("#exercise-duration-field").hidden = !isTimed;
-  $("#exercise-reps-field").hidden = isTimed;
+  $("#exercise-load-mode-field").hidden = !isBodyweight || isTimed || isCardio;
+  $("#exercise-duration-field").hidden = !isTimed && !isCardio;
+  $("#exercise-duration-unit").textContent = isCardio ? "MINUTES" : "SECONDS";
+  $("#exercise-duration").min = isCardio ? "0.1" : "1";
+  $("#exercise-duration").max = isCardio ? "600" : "36000";
+  $("#exercise-duration").step = isCardio ? "0.1" : "1";
+  $("#exercise-duration").placeholder = isCardio ? "e.g. 30" : "e.g. 60";
+  $("#exercise-distance-field").hidden = !hasDistance;
+  $("#exercise-reps-field").hidden = isTimed || isCardio;
+  $("#exercise-sets-field").hidden = isCardio;
   const bodyweightOnly = isTimed || (isBodyweight && mode.value === "bodyweight");
-  $("#exercise-weight-field").hidden = bodyweightOnly;
-  $("#exercise-weight").required = !bodyweightOnly;
-  if (bodyweightOnly) $("#exercise-weight").value = "0";
+  $("#exercise-weight-field").hidden = bodyweightOnly || isCardio;
+  $("#exercise-weight").required = !bodyweightOnly && !isCardio;
+  if (bodyweightOnly || isCardio) $("#exercise-weight").value = "0";
 }
 
 function updateMaxFields() {
@@ -1258,17 +1321,21 @@ function updateMaxFields() {
 }
 
 function copyTemplateExercises(template) {
-  return template.exercises.map((exercise) => ({
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: LEGACY_EXERCISE_NAMES[exercise.name] || exercise.name,
-    isBodyweight: exercise.isBodyweight === true,
-    bodyweightOnly: exercise.bodyweightOnly === true,
-    sets: exercise.sets.map((set) => ({
-      weight: Number(set.weight) || 0,
-      reps: Number(set.reps) || 0,
-      duration: Number(set.duration) || 0
-    }))
-  }));
+  return template.exercises.map((exercise) => {
+    const name = LEGACY_EXERCISE_NAMES[exercise.name] || exercise.name;
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      isBodyweight: exercise.isBodyweight === true,
+      bodyweightOnly: exercise.bodyweightOnly === true,
+      sets: exercise.sets.map((set) => ({
+        weight: Number(set.weight) || 0,
+        reps: Number(set.reps) || 0,
+        duration: Number(set.duration) || 0,
+        distance: Number(set.distance) || 0
+      }))
+    };
+  });
 }
 
 function openSession(date = selectedDate, template = null, mode = "log") {
@@ -1326,15 +1393,20 @@ function renderDraftExercises() {
   }
   container.innerHTML = draftExercises.map((exercise, groupIndex) => {
     const isTimed = isTimedExercise(exercise.name);
+    const isCardio = isCardioExercise(exercise.name);
+    const hasDistance = isCardioDistanceExercise(exercise.name);
     return `<div class="draft-exercise">
     <div class="draft-exercise-heading">
       <span class="recent-icon">${EXERCISE_ICONS[exercise.name] || "↗"}</span>
       <strong>${escapeHtml(exercise.name)}</strong>
       <button class="remove-exercise" type="button" data-remove-group="${groupIndex}" aria-label="Remove ${escapeHtml(exercise.name)}">×</button>
     </div>
-    ${exercise.sets.map((set, setIndex) => `<div class="draft-set${isTimed ? " timed-draft-set" : ""}">
-      <span class="draft-set-number">SET ${setIndex + 1}</span>
-      ${isTimed
+    ${exercise.sets.map((set, setIndex) => `<div class="draft-set${isTimed || isCardio ? " timed-draft-set" : ""}${isCardio ? ` cardio-draft-set${hasDistance ? "" : " cardio-duration-only-draft"}` : ""}">
+      <span class="draft-set-number">${isCardio ? "ACTIVITY" : `SET ${setIndex + 1}`}</span>
+      ${isCardio
+        ? `${hasDistance ? `<label>KM<input type="number" min="0.01" max="1000" step="0.01" value="${set.distance ? escapeHtml(set.distance) : ""}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-distance /></label>` : ""}
+      <label>MIN<input type="number" min="0.1" max="600" step="0.1" value="${set.duration ? escapeHtml(set.duration / 60) : ""}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-cardio-duration /></label>`
+        : isTimed
         ? `<label>SEC<input type="number" min="1" max="36000" step="1" required value="${escapeHtml(set.duration)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-duration /></label>`
         : `${exercise.bodyweightOnly ? `<span class="draft-bodyweight">Bodyweight</span>` : `<label>KG<input type="number" min="0" max="1000" step="0.5" required value="${escapeHtml(set.weight)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-weight /></label>`}
       <label>REPS<input type="number" min="1" max="1000" step="1" required value="${escapeHtml(set.reps)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-reps /></label>`}
@@ -1844,18 +1916,34 @@ $("#add-exercise").addEventListener("click", () => {
   const name = $("#exercise-name").value;
   const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
   const isTimed = isTimedExercise(name);
-  const bodyweightOnly = isTimed || (isBodyweight && $("#exercise-load-mode").value === "bodyweight");
+  const isCardio = isCardioExercise(name);
+  const bodyweightOnly = !isCardio && (isTimed || (isBodyweight && $("#exercise-load-mode").value === "bodyweight"));
   const weight = bodyweightOnly ? 0 : Number($("#exercise-weight").value);
   const reps = Number($("#exercise-reps").value);
-  const duration = Number($("#exercise-duration").value);
-  const setCount = Number($("#exercise-sets").value);
-  if (!EXERCISES.includes(name) || (!isTimed && !bodyweightOnly && $("#exercise-weight").value === "")
+  const durationValue = $("#exercise-duration").value;
+  const distanceValue = $("#exercise-distance").value;
+  const durationMinutes = durationValue === "" ? 0 : Number(durationValue);
+  const duration = isCardio
+    ? (durationValue === "" ? 0 : Math.round(durationMinutes * 60))
+    : Number(durationValue);
+  const distance = distanceValue === "" ? 0 : Number(distanceValue);
+  const setCount = isCardio ? 1 : Number($("#exercise-sets").value);
+  const cardioInputsValid = !isCardio || (
+    (durationValue === "" || (Number.isFinite(durationMinutes) && durationMinutes >= 0.1 && durationMinutes <= 600))
+    && (distanceValue === "" || (Number.isFinite(distance) && distance >= 0.01 && distance <= 1000))
+    && isValidCardioEntry(name, duration, distance)
+  );
+  if (!EXERCISES.includes(name) || !cardioInputsValid || (!isCardio && !isTimed && !bodyweightOnly && $("#exercise-weight").value === "")
     || (isTimed && ($("#exercise-duration").value === "" || !Number.isInteger(duration) || duration < 1 || duration > 36000))
-    || (!isTimed && ($("#exercise-reps").value === "" || !Number.isInteger(reps) || reps < 1 || reps > 1000))
-    || !Number.isFinite(weight) || weight < 0 || weight > 1000 || !Number.isInteger(setCount) || setCount < 1 || setCount > 30) {
-    $("#session-error").textContent = isTimed
-      ? "Enter a duration between 1 and 36000 seconds and a set count between 1 and 30."
-      : "Choose an exercise and enter valid weight, reps, and set count.";
+    || (!isTimed && !isCardio && ($("#exercise-reps").value === "" || !Number.isInteger(reps) || reps < 1 || reps > 1000))
+    || !Number.isFinite(weight) || weight < 0 || weight > 1000 || (!isCardio && (!Number.isInteger(setCount) || setCount < 1 || setCount > 30))) {
+    $("#session-error").textContent = isCardio
+      ? isCardioDistanceExercise(name)
+        ? "Enter a distance, a duration between 0.1 and 600 minutes, or both."
+        : "Enter a duration between 0.1 and 600 minutes."
+      : isTimed
+        ? "Enter a duration between 1 and 36000 seconds and a set count between 1 and 30."
+        : "Choose an exercise and enter valid weight, reps, and set count.";
     return;
   }
   draftExercises.push({
@@ -1863,10 +1951,13 @@ $("#add-exercise").addEventListener("click", () => {
     name,
     isBodyweight,
     bodyweightOnly,
-    sets: Array.from({ length: setCount }, () => isTimed ? { weight: 0, duration } : { weight, reps })
+    sets: isCardio
+      ? [{ weight: 0, duration, distance }]
+      : Array.from({ length: setCount }, () => isTimed ? { weight: 0, duration } : { weight, reps })
   });
   $("#exercise-reps").value = "";
   $("#exercise-duration").value = "";
+  $("#exercise-distance").value = "";
   $("#session-error").textContent = "";
   renderDraftExercises();
 });
@@ -1879,6 +1970,8 @@ $("#session-exercises").addEventListener("input", (event) => {
   if (input.hasAttribute("data-draft-weight")) set.weight = input.value === "" ? "" : Number(input.value);
   if (input.hasAttribute("data-draft-reps")) set.reps = input.value === "" ? "" : Number(input.value);
   if (input.hasAttribute("data-draft-duration")) set.duration = input.value === "" ? "" : Number(input.value);
+  if (input.hasAttribute("data-draft-cardio-duration")) set.duration = input.value === "" ? 0 : Math.round(Number(input.value) * 60);
+  if (input.hasAttribute("data-draft-distance")) set.distance = input.value === "" ? 0 : Number(input.value);
 });
 $("#session-exercises").addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-group]");
@@ -1925,6 +2018,20 @@ $("#session-form").addEventListener("submit", async (event) => {
       return;
     }
     for (const set of group.sets) {
+      if (isCardioExercise(group.name)) {
+        if (!isValidCardioEntry(group.name, set.duration, set.distance)) {
+          $("#session-error").textContent = isCardioDistanceExercise(group.name)
+            ? "Enter a distance, a duration, or both for running and sprinting."
+            : "Each cardio activity needs a duration.";
+          return;
+        }
+        exercises.push({
+          name: group.name,
+          ...(Number(set.duration) > 0 ? { duration: Number(set.duration) } : {}),
+          ...(Number(set.distance) > 0 ? { distance: Number(set.distance) } : {})
+        });
+        continue;
+      }
       if (isTimedExercise(group.name)) {
         const duration = Number(set.duration);
         if (!Number.isInteger(duration) || duration < 1 || duration > 36000) {
@@ -1953,15 +2060,26 @@ $("#session-form").addEventListener("submit", async (event) => {
     const template = {
       id: editingTemplateId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
-      exercises: draftExercises.map((group) => ({
-        name: group.name,
-        isBodyweight: group.isBodyweight,
-        bodyweightOnly: group.bodyweightOnly,
-        sets: group.sets.map((set) => ({
-          weight: group.bodyweightOnly ? 0 : Number(set.weight),
-          ...(isTimedExercise(group.name) ? { duration: Number(set.duration) } : { reps: Number(set.reps) })
-        }))
-      }))
+      exercises: draftExercises.map((group) => {
+        const isCardio = isCardioExercise(group.name);
+        return {
+          name: group.name,
+          isBodyweight: group.isBodyweight,
+          bodyweightOnly: group.bodyweightOnly,
+          sets: group.sets.map((set) => {
+            if (isCardio) {
+              return {
+                ...(Number(set.duration) > 0 ? { duration: Number(set.duration) } : {}),
+                ...(Number(set.distance) > 0 ? { distance: Number(set.distance) } : {})
+              };
+            }
+            return {
+              weight: group.bodyweightOnly ? 0 : Number(set.weight),
+              ...(isTimedExercise(group.name) ? { duration: Number(set.duration) } : { reps: Number(set.reps) })
+            };
+          })
+        };
+      })
     };
     state.savedSessions = [...state.savedSessions.filter((saved) => saved.id !== template.id), template];
     try {
@@ -2031,7 +2149,7 @@ $("#max-form").addEventListener("submit", async (event) => {
   const isBodyweight = BODYWEIGHT_EXERCISES.includes(exerciseName);
   const lift = PROFILE_MAX_LIFTS.find((item) => item.exercise === exerciseName || (item.legacyExercises || []).includes(exerciseName));
   const value = Number($("#max-value").value);
-  if (!EXERCISES.includes(exerciseName) || $("#max-value").value === "" || !Number.isFinite(value) || value < 1 || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
+  if (!MAX_EXERCISES.includes(exerciseName) || $("#max-value").value === "" || !Number.isFinite(value) || value < 1 || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
     $("#max-error").textContent = isBodyweight
       ? "Choose a bodyweight exercise and enter a whole-number rep max between 1 and 1000."
       : "Choose a weighted exercise and enter a one-rep max between 1 and 1000 kg.";
