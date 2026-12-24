@@ -330,59 +330,6 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .progression-tooltip { position: fixed; pointer-events: none; visibility: hidden; padding: 8px 10px; border-radius: 7px; background: #141612; border: 1px solid #353a31; box-shadow: 0 10px 30px rgba(0,0,0,.45); color: #e2e5dc; font-size: 9px; line-height: 1.45; z-index: 60; max-width: 240px; }
 .progression-tooltip strong { display: block; color: var(--lime); font-size: 10px; margin-bottom: 2px; }
 .profile-layout { display: grid; grid-template-columns: 1fr 1.1fr; gap: 14px; }
-/* Nutrition */
-.nutrition-wheel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin: 14px 0 10px; }
-.wheel-segment { padding: 14px; border: 1px solid #30352c; border-radius: 10px; background: linear-gradient(135deg, #1b1e19, #1c1f1a); position: relative; overflow: hidden; }
-.wheel-segment::after { content: ""; position: absolute; inset: -1px -1px -1px -1px; border-radius: 11px; background: linear-gradient(90deg, var(--segment-color, var(--lime)) 30%, transparent 70%); opacity: 0; transition: opacity .15s ease; pointer-events: none; }
-.wheel-segment:hover::after { opacity: .25; }
-.wheel-ring { width: 56px; height: 56px; border-radius: 50%; border: 8px solid #2d322a; margin: 0 auto 10px; position: relative; }
-.wheel-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border-top: 8px solid var(--segment-color, var(--lime)); clip: rect(auto, auto, auto, auto); clip-path: inset(0 calc((100% - var(--pct, 0%)) / 2) 0 0); transform: rotate(-90deg); transition: clip-path .3s ease; }
-.wheel-center { position: absolute; inset: 8px; border-radius: 50%; background: #141612; border: 1px solid #2d322a; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; font-family: var(--mono); color: #e2e5dc; }
-.wheel-center strong { font-family: var(--display); font-size: 16px; font-weight: 700; line-height: 1; }
-.wheel-center span { font-size: 8px; color: #82877c; margin-top: 2px; }
-.wheel-copy { text-align: center; }
-.wheel-copy strong { display: block; color: #c8ccc1; font: 11px var(--mono); margin-bottom: 2px; }
-.wheel-copy span { display: block; color: #d7dad1; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
-.wheel-copy small { color: #777d73; font-size: 8px; margin-top: 2px; line-height: 1.3; }
-#nutrient-detail { margin-top: 8px; padding: 10px 12px; border: 1px solid #30352c; border-radius: 7px; background: #1b1e19; color: #b7bcaf; font-size: 10px; }
-#nutrient-detail strong { color: var(--lime); }
-#nutrient-detail em { color: #8d9187; font-style: normal; }
-.nutrition-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 14px; }
-.nutrition-summary-stat { padding: 12px; border: 1px solid #30352c; border-radius: 7px; background: #1c1f1a; text-align: center; }
-.nutrition-summary-stat span { color: #777d73; font: 8px var(--mono); letter-spacing: .06em; text-transform: uppercase; display: block; margin-bottom: 3px; }
-.nutrition-summary-stat strong { color: #e2e5dc; font: 600 14px var(--display); margin-bottom: 3px; display: block; }
-.nutrition-summary-stat small { color: #82877c; font-size: 8px; }
-.food-log-panel { margin-top: 14px; }
-.meals-panel { margin-top: 14px; }
-.meal-section { margin-bottom: 10px; border: 1px solid #2d322a; border-radius: 7px; background: #1b1e19; overflow: hidden; }
-.meal-section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #2d322a; background: #1c1f1a; }
-.meal-section-head span { color: #c8ccc1; font: 700 9px var(--mono); letter-spacing: .05em; }
-.meal-section-head strong { color: var(--lime); font: 10px var(--mono); }
-.meal-entry { padding: 8px 12px; border-top: 1px solid #2b2f28; font-size: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.meal-entry:first-child { border-top: 0; }
-.meal-entry span { color: #d7dad1; }
-.meal-entry small { color: #82877c; font-size: 8px; font-family: var(--mono); }
-.meal-entry strong { color: var(--lime); font-family: var(--mono); font-size: 10px; }
-.meal-section-empty { padding: 20px; color: #777d72; font-size: 10px; text-align: center; }
-.food-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; margin-top: 10px; align-items: end; }
-.portion-chip { display: inline-block; padding: 6px 10px; border: 1px solid #30352d; border-radius: 30px; background: #1c1f1a; color: #8b9085; font: 600 9px var(--mono); cursor: pointer; white-space: nowrap; margin: 2px 2px 2px 0; }
-.portion-chip:hover { border-color: var(--rank-line, #586b3d); color: var(--text); background: #23271f; }
-.portion-chip.active { border-color: var(--lime); color: var(--lime); background: color-mix(in srgb, var(--lime) 12%, #1c1f1a); }
-#food-amount-preview { margin-top: 8px; padding: 8px 10px; border: 1px solid #30352c; border-radius: 6px; background: #1b1e19; font-size: 9px; color: #b7bcaf; }
-#food-amount-preview strong { color: var(--lime); font-family: var(--mono); }
-#food-amount-preview span { color: #82877c; font-size: 8px; margin-top: 3px; display: block; }
-#food-amount-preview small { color: #666b61; font-size: 8px; margin-top: 3px; display: block; }
-.saved-meals-panel { margin-top: 14px; }
-.saved-meal-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid #30352c; border-radius: 7px; background: #1c1f1a; }
-.saved-meal-copy { min-width: 0; }
-.saved-meal-copy strong { display: block; color: #e0e3d9; font-size: 11px; }
-.saved-meal-copy small { color: #858a80; font-size: 9px; }
-.saved-meal-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
-/* Calendar completion marks */
-.calendar-day.nutrition-complete { border-color: var(--lime); background: color-mix(in srgb, var(--lime) 12%, #1b1e19); box-shadow: inset 0 0 0 1px var(--lime); }
-.calendar-day.nutrition-partial { border-color: color-mix(in srgb, var(--lime) 40%, transparent); background: color-mix(in srgb, var(--lime) 4%, #1b1e19); }
-.custom-portion { margin-top: 6px; }
-/* Make custom portion visible when needed */
 .profile-card, .checkin-card { padding: 20px; }
 .profile-card-top { display: flex; align-items: center; gap: 13px; }
 .profile-avatar-button { position: relative; width: 58px; height: 58px; flex: 0 0 58px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
