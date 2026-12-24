@@ -299,6 +299,36 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .info-symbol { width: 19px; height: 19px; flex: 0 0 19px; display: grid; place-items: center; border: 1px solid var(--rank-line, #515e3d); border-radius: 50%; color: var(--lime); font: 10px var(--mono); }
 .ranking-info strong { display: block; margin: 1px 0 5px; color: #c8ccc2; font-size: 10px; font-weight: 500; }
 .ranking-info p { margin: 0; max-width: 900px; color: #82877c; font-size: 10px; line-height: 1.65; }
+.progression-panel { margin-top: 14px; padding: 18px 20px; }
+.progression-exercises { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 8px; scrollbar-width: none; }
+.progression-exercises::-webkit-scrollbar { display: none; }
+.progression-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid #30352d; border-radius: 30px; background: #1c1f1a; color: #8b9085; font: 600 9px var(--mono); cursor: pointer; white-space: nowrap; }
+.progression-pill:hover { border-color: var(--rank-line, #586b3d); color: var(--text); background: #23271f; }
+.progression-pill.active { border-color: var(--lime); color: var(--lime); background: color-mix(in srgb, var(--lime) 12%, #1c1f1a); box-shadow: inset 0 0 0 1px var(--rank-line, transparent); }
+.progression-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.progression-summary-row { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid #2d322a; border-radius: 7px; background: #1b1e19; }
+.progression-summary-row span { color: #777d73; font: 8px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.progression-summary-row strong { color: #e2e5dc; font: 600 14px var(--display); }
+.progression-summary-row.progression-summary-gain strong { color: var(--lime); }
+.progression-summary-row span { display: block; }
+.progression-chart-wrap { position: relative; width: 100%; min-height: 300px; border: 1px solid #2d322a; border-radius: 7px; background: #1b1e19; margin-bottom: 10px; overflow: hidden; }
+.progression-list { margin-top: 8px; border-top: 1px solid #2b2f28; }
+.progression-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #2b2f28; font-size: 9px; }
+.progression-row:first-child { border-top: 0; }
+.progression-row span:first-child { color: #82877c; font-family: var(--mono); font-size: 9px; white-space: nowrap; }
+.progression-row > div { display: flex; align-items: baseline; gap: 6px; flex: 1; }
+.progression-row strong { color: #c8ccc1; font: 10px var(--mono); }
+.progression-row > div > span { color: #777d73; font-size: 8px; font-family: var(--mono); }
+.progression-type { font: 700 8px var(--mono); letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.progression-type.baseline { color: #92978d; border: 1px solid #30352d; background: #1c1f1a; }
+.progression-type.pr { color: var(--lime); border: 1px solid color-mix(in srgb, var(--lime) 35%, transparent); background: color-mix(in srgb, var(--lime) 10%, #1c1f1a); }
+.progression-detail { color: #777d73; font-size: 8px; font-family: var(--mono); white-space: nowrap; }
+.progression-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 16px; color: #777d72; font-size: 10px; text-align: center; border: 1px dashed #353a30; border-radius: 7px; background: #1b1e19; }
+.progression-empty span { font-size: 26px; margin-bottom: 8px; }
+.progression-empty strong { color: #d7dad1; font-size: 12px; margin-bottom: 6px; }
+.progression-empty p { margin: 0; color: #8d9187; font-size: 9px; line-height: 1.5; max-width: 260px; }
+.progression-tooltip { position: fixed; pointer-events: none; visibility: hidden; padding: 8px 10px; border-radius: 7px; background: #141612; border: 1px solid #353a31; box-shadow: 0 10px 30px rgba(0,0,0,.45); color: #e2e5dc; font-size: 9px; line-height: 1.45; z-index: 60; max-width: 240px; }
+.progression-tooltip strong { display: block; color: var(--lime); font-size: 10px; margin-bottom: 2px; }
 .profile-layout { display: grid; grid-template-columns: 1fr 1.1fr; gap: 14px; }
 .profile-card, .checkin-card { padding: 20px; }
 .profile-card-top { display: flex; align-items: center; gap: 13px; }

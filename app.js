@@ -74,6 +74,24 @@ const PROFILE_MAX_LIFTS = [
   { key: "bicepCurl", profileField: "bicepCurlMax", name: "Bicep Curl", exercise: "Bicep curls", legacyExercises: ["Dumbbell curls"] },
   { key: "squat", profileField: "squatMax", name: "Squat", exercise: "Barbell squats", legacyExercises: ["Squats"] }
 ];
+const RANK_PRESETS = [
+  { key: "pullups", name: "Pull-ups", exercise: "Pull-ups", metric: "reps", profileField: "pullups", unit: "reps", kind: "reps" },
+  { key: "pushups", name: "Push-ups", exercise: "Push-ups", metric: "reps", profileField: "pushups", unit: "reps", kind: "reps" },
+  { key: "dips", name: "Dips", exercise: "Dips", metric: "reps", profileField: "dips", unit: "reps", kind: "reps" },
+  { key: "benchPress", name: "Bench Press", exercise: "Bench press", metric: "kg", profileField: "benchPressMax", unit: "kg", kind: "e1rm" },
+  { key: "bicepCurl", name: "Bicep Curl", exercise: "Bicep curls", legacyExercises: ["Dumbbell curls"], metric: "kg", profileField: "bicepCurlMax", unit: "kg", kind: "e1rm" },
+  { key: "squat", name: "Squat", exercise: "Barbell squats", legacyExercises: ["Squats"], metric: "kg", profileField: "squatMax", unit: "kg", kind: "e1rm" }
+];
+const RANK_EXERCISES = RANK_PRESETS.map((preset) => preset.exercise);
+const RANK_EXERCISE_GROUPS = [
+  { label: "BODYWEIGHT", exercises: RANK_PRESETS.filter((preset) => preset.metric === "reps").map((preset) => preset.exercise) },
+  { label: "WEIGHTED", exercises: RANK_PRESETS.filter((preset) => preset.metric === "kg").map((preset) => preset.exercise) }
+];
+const RANK_RELEVANT_NAMES = new Set();
+RANK_PRESETS.forEach((preset) => {
+  rankRelevantNames.add(preset.exercise);
+  (preset.legacyExercises || []).forEach((name) => rankRelevantNames.add(name));
+});
 const RANKS = [
   { id: "sleeper", name: "Novice", threshold: 0, symbol: "◌", kicker: "RANK 01 · THE BEGINNING", motto: "Every journey begins with a first step." },
   { id: "awakened", name: "Contender", threshold: 10, symbol: "✦", kicker: "RANK 02 · FIRST SPARK", motto: "You have entered the climb." },
@@ -172,6 +190,8 @@ let draftExercises = [];
 let sessionMode = "log";
 let editingTemplateId = null;
 let selectedAvatar = getAvatar(state.profile?.avatar).id;
+let selectedProgressionExercise = null;
+let progressionObserver = null;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
@@ -180,7 +200,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], savedSessions: [], restDays: [], goals: [] };
+  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
 }
 
 function loadStoredData() {
@@ -635,6 +655,7 @@ function hydrateState(account) {
   state.weighIns = Array.isArray(account.weighIns) ? account.weighIns : [];
   state.nutritionEntries = Array.isArray(account.nutritionEntries) ? account.nutritionEntries : [];
   state.maxEntries = Array.isArray(account.maxEntries) ? account.maxEntries : [];
+  state.prHistory = Array.isArray(account.prHistory) ? account.prHistory : [];
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
   state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
   state.goals = Array.isArray(account.goals) ? account.goals : [];
@@ -724,73 +745,177 @@ function maxEntryMetric(entry) {
   return entry.metric || "kg";
 }
 
+function prTimestamp(entry) {
+  if (entry.createdAt) return new Date(entry.createdAt).getTime();
+  if (entry.date) return dateFromKey(entry.date).getTime();
+  return 0;
+}
+
+function rankPresetForName(name) {
+  if (!name) return null;
+  for (const preset of RANK_PRESETS) {
+    if (preset.exercise === name) return preset;
+    if ((preset.legacyExercises || []).includes(name)) return preset;
+  }
+  return null;
+}
+
+function rankPresetForEntry(entry) {
+  const preset = rankPresetForName(entry.exerciseName || "");
+  if (preset) return preset;
+  const lift = PROFILE_MAX_LIFTS.find((item) => item.key === entry.liftKey);
+  if (lift) return rankPresetForName(lift.exercise) || null;
+  return null;
+}
+
+function prMetricForSet(set, preset) {
+  if (preset.metric === "reps") {
+    const reps = Number(set.reps) || 0;
+    return reps > 0 ? reps : null;
+  }
+  const weight = Number(set.weight) || 0;
+  const reps = Number(set.reps) || 0;
+  if (weight <= 0 || reps <= 0) return null;
+  return oneRepMax(weight, reps);
+}
+
+function prMetricForMaxEntry(entry, preset) {
+  const exerciseName = entry.exerciseName || "";
+  if (exerciseName !== preset.exercise && !(preset.legacyExercises || []).includes(exerciseName)) return null;
+  const metric = maxEntryMetric(entry);
+  const value = Number(entry.value);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  if (preset.metric === "reps") return metric === "reps" ? value : null;
+  return metric === "kg" ? value : null;
+}
+
+function collectPrCandidates() {
+  const out = [];
+  for (const session of state.sessions) {
+    const byExercise = new Map();
+    for (const exercise of session.exercises) {
+      const preset = rankPresetForName(exercise.name);
+      if (!preset) continue;
+      const metric = prMetricForSet(exercise, preset);
+      if (metric === null) continue;
+      const existing = byExercise.get(preset.key);
+      if (!existing || metric > existing.metric) byExercise.set(preset.key, { exercise, metric, date: session.date, createdAt: session.createdAt });
+    }
+    for (const [key, candidate] of byExercise) {
+      const preset = RANK_PRESETS.find((item) => item.key === key);
+      out.push({
+        exercise: key,
+        exerciseName: preset ? preset.name : key,
+        metric: candidate.metric,
+        value: candidate.metric,
+        weight: preset.metric === "kg" ? candidate.metric : 0,
+        reps: preset.metric === "reps" ? candidate.metric : 0,
+        date: candidate.date,
+        createdAt: candidate.createdAt,
+        source: "workout"
+      });
+    }
+  }
+  for (const entry of state.maxEntries) {
+    const preset = rankPresetForEntry(entry);
+    if (!preset) continue;
+    const metric = prMetricForMaxEntry(entry, preset);
+    if (metric === null) continue;
+    out.push({
+      exercise: preset.key,
+      exerciseName: preset.name,
+      metric,
+      value: metric,
+      weight: preset.metric === "kg" ? metric : 0,
+      reps: preset.metric === "reps" ? metric : 0,
+      date: entry.date || localDate(new Date()),
+      createdAt: entry.createdAt || entry.date || "",
+      source: "max"
+    });
+  }
+  return out;
+}
+
+function buildPrHistory() {
+  if (!state.profile) return [];
+  const byKey = new Map();
+  const created = state.profile.createdAt || localDate(new Date());
+  for (const preset of RANK_PRESETS) {
+    const baseline = Number(state.profile[preset.profileField]);
+    if (!Number.isFinite(baseline) || baseline <= 0) continue;
+    byKey.set(preset.key, [{
+      id: `baseline-${preset.key}`,
+      exercise: preset.key,
+      exerciseName: preset.name,
+      metric: preset.metric,
+      value: baseline,
+      weight: preset.metric === "kg" ? baseline : 0,
+      reps: preset.metric === "reps" ? baseline : 0,
+      date: created,
+      createdAt: `${created}T12:00:00.000`,
+      source: "profile",
+      baseline: true
+    }]);
+  }
+  const candidates = collectPrCandidates().sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.date || "").localeCompare(b.date || "") || (a.source || "").localeCompare(b.source || ""));
+  for (const candidate of candidates) {
+    const list = byKey.get(candidate.exercise);
+    if (!list) continue;
+    const baselineTime = new Date(list[0].createdAt || list[0].date).getTime();
+    if (prTimestamp(candidate) < baselineTime) continue;
+    const currentBest = Math.max(...list.map((entry) => entry.value));
+    if (candidate.metric > currentBest) {
+      list.push({
+        id: `pr-${candidate.exercise}-${candidate.date}-${candidate.metric.toFixed(4)}`,
+        exercise: candidate.exercise,
+        exerciseName: candidate.exerciseName,
+        metric: candidate.metric,
+        value: candidate.metric,
+        weight: candidate.weight,
+        reps: candidate.reps,
+        date: candidate.date,
+        createdAt: candidate.createdAt,
+        source: candidate.source,
+        baseline: false
+      });
+    }
+  }
+  return [...byKey.values()].flat().sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.baseline ? -1 : 0) - (b.baseline ? -1 : 0) || (a.date || "").localeCompare(b.date || ""));
+}
+
+function syncPrHistory() {
+  const next = buildPrHistory();
+  if (JSON.stringify(state.prHistory) !== JSON.stringify(next)) state.prHistory = next;
+  return state.prHistory;
+}
+
+function getPrBest(exerciseKey) {
+  const history = syncPrHistory();
+  const entries = history.filter((entry) => entry.exercise === exerciseKey);
+  if (!entries.length) return null;
+  return Math.max(...entries.map((entry) => entry.value));
+}
+
 function strengthMarkers() {
   if (!state.profile) return [];
-  const profile = state.profile;
-  const allSets = getAllSets();
-  const markers = [
-    { name: "Pull-ups", baseline: Number(profile.pullups), current: bestRepsFor("Pull-ups"), unit: "reps", kind: "reps" },
-    { name: "Push-ups", baseline: Number(profile.pushups), current: bestRepsFor("Push-ups"), unit: "reps", kind: "reps" },
-    { name: "Dips", baseline: Number(profile.dips), current: bestRepsFor("Dips"), unit: "reps", kind: "reps" }
-  ];
-  const profileExercises = new Set(PROFILE_MAX_LIFTS.map((lift) => lift.exercise));
-  PROFILE_MAX_LIFTS.forEach((lift) => (lift.legacyExercises || []).forEach((name) => profileExercises.add(name)));
-  for (const lift of PROFILE_MAX_LIFTS) {
-    const baseline = Number(profile[lift.profileField]);
-    if (!Number.isFinite(baseline) || baseline <= 0) continue;
-    const liftExercises = [lift.exercise, ...(lift.legacyExercises || [])];
-    const sessionMaxes = allSets
-      .filter((set) => liftExercises.includes(set.name) && set.isBodyweight !== true && Number(set.reps) === 1 && Number(set.weight) > 0)
-      .map((set) => Number(set.weight));
-    const manualMaxes = state.maxEntries
-      .filter((entry) => (entry.liftKey === lift.key || liftExercises.includes(maxEntryExercise(entry)))
-        && maxEntryMetric(entry) === "kg" && Number(entry.value) > 0)
-      .map((entry) => Number(entry.value));
+  const history = syncPrHistory();
+  const markers = [];
+  for (const preset of RANK_PRESETS) {
+    const entries = history.filter((entry) => entry.exercise === preset.key);
+    const baselineEntry = entries.find((entry) => entry.baseline);
+    if (!baselineEntry) continue;
+    const prs = entries.filter((entry) => !entry.baseline).sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.date || "").localeCompare(b.date || ""));
+    const current = prs.length ? Math.max(...prs.map((entry) => entry.value)) : baselineEntry.value;
     markers.push({
-      name: lift.name,
-      baseline,
-      current: Math.max(baseline, ...sessionMaxes, ...manualMaxes),
-      unit: "kg e1RM",
-      kind: "e1rm",
-      baselineSource: "profile"
-    });
-  }
-  for (const name of WEIGHTED_EXERCISES.filter((exercise) => !profileExercises.has(exercise))) {
-    const observations = [
-      ...allSets
-        .filter((set) => set.name === name && set.isBodyweight !== true && Number(set.weight) > 0)
-        .map((set) => ({ value: oneRepMax(set.weight, set.reps), at: set.createdAt })),
-      ...state.maxEntries
-        .filter((entry) => maxEntryExercise(entry) === name && maxEntryMetric(entry) === "kg" && Number(entry.value) > 0)
-        .map((entry) => ({ value: Number(entry.value), at: entry.createdAt || entry.date || "" }))
-    ].sort((a, b) => a.at.localeCompare(b.at));
-    if (!observations.length) continue;
-    markers.push({
-      name,
-      baseline: observations[0].value,
-      current: Math.max(...observations.map((observation) => observation.value)),
-      unit: "kg e1RM",
-      kind: "e1rm"
-    });
-  }
-  const profileRepExercises = new Set(["Pull-ups", "Push-ups", "Dips"]);
-  for (const name of BODYWEIGHT_EXERCISES.filter((exercise) => !profileRepExercises.has(exercise) && !isTimedExercise(exercise))) {
-    const names = [name, ...Object.keys(LEGACY_EXERCISE_NAMES).filter((legacyName) => LEGACY_EXERCISE_NAMES[legacyName] === name)];
-    const observations = [
-      ...allSets
-        .filter((set) => names.includes(set.name) && (set.isBodyweight === true || name !== "Squats"))
-        .map((set) => ({ value: Number(set.reps) || 0, at: set.createdAt })),
-      ...state.maxEntries
-        .filter((entry) => names.includes(maxEntryExercise(entry)) && maxEntryMetric(entry) === "reps" && Number(entry.value) > 0)
-        .map((entry) => ({ value: Number(entry.value), at: entry.createdAt || entry.date || "" }))
-    ].sort((a, b) => a.at.localeCompare(b.at));
-    if (!observations.length) continue;
-    markers.push({
-      name,
-      baseline: observations[0].value,
-      current: Math.max(...observations.map((observation) => observation.value)),
-      unit: "reps",
-      kind: "reps"
+      name: preset.name,
+      exercise: preset.key,
+      baseline: baselineEntry.value,
+      current,
+      unit: preset.unit,
+      kind: preset.kind,
+      baselineSource: "profile",
+      prs,
+      latestPR: prs[prs.length - 1] || null
     });
   }
   return markers;
@@ -1135,13 +1260,215 @@ function renderProgress() {
       ? "—"
       : marker.kind === "e1rm" ? `${marker.current.toFixed(1)}` : String(marker.current);
     const base = marker.kind === "e1rm" ? `${marker.baseline.toFixed(1)} kg` : `${marker.baseline} reps`;
-    const note = marker.current === null || marker.current === undefined
-      ? `Baseline: ${marker.baseline} reps · log a session to track`
-      : marker.kind === "e1rm"
-        ? `${marker.baselineSource === "profile" ? "Starting" : "First logged"}: ${base} · ${Math.round(gain)}% gain`
-        : `Starting: ${base} · ${Math.round(gain)}% gain`;
-    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(marker.name)}</span><span>${gain === null ? "BASELINE" : `+${Math.round(gain)}%`}</span></div><div class="marker-values"><strong>${current}</strong><span>${escapeHtml(marker.unit)}</span></div><div class="marker-note">${note}</div></div>`;
+    const prs = marker.prs || [];
+    const latest = prs[prs.length - 1] || null;
+    const note = prs.length
+      ? `Baseline: ${base} · ${prs.length} new PR${prs.length > 1 ? "s" : ""} · latest ${latest ? formatDate(latest.date) : ""}`
+      : `Baseline: ${base} · no new PRs`;
+    const badge = prs.length ? `+${Math.round(gain)}% · ${prs.length} PR${prs.length > 1 ? "s" : ""}` : "BASELINE";
+    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(marker.name)}</span><span>${badge}</span></div><div class="marker-values"><strong>${current}</strong><span>${escapeHtml(marker.unit)}</span></div><div class="marker-note">${note}</div></div>`;
   }).join("");
+  renderStrengthProgression();
+}
+
+function renderStrengthProgression() {
+  const container = $("#progression-list");
+  const summary = $("#progression-summary");
+  const exercises = $("#progression-exercises");
+  if (!container || !summary || !exercises) return;
+  syncPrHistory();
+  const graph = $("#progression-graph");
+  if (graph) graph.innerHTML = "";
+  const presets = RANK_PRESETS.filter((preset) => state.prHistory.some((entry) => entry.exercise === preset.key && entry.baseline));
+  if (!presets.length) {
+    exercises.innerHTML = "";
+    summary.innerHTML = "";
+    container.innerHTML = `<div class="progression-empty"><span>▱</span><strong>No strength progression yet</strong><p>Set your starting maxes in your profile or record a Level Up PR to begin charting progress.</p></div>`;
+    return;
+  }
+  if (!selectedProgressionExercise || !presets.some((preset) => preset.key === selectedProgressionExercise)) selectedProgressionExercise = presets[0].key;
+  exercises.innerHTML = presets.map((preset) => `<button type="button" class="progression-pill${preset.key === selectedProgressionExercise ? " active" : ""}" data-progression-exercise="${preset.key}">${escapeHtml(preset.name)}</button>`).join("");
+  exercises.querySelectorAll("[data-progression-exercise]").forEach((button) => button.addEventListener("click", () => {
+    selectedProgressionExercise = button.dataset.progressionExercise;
+    renderStrengthProgression();
+  }));
+  const preset = RANK_PRESETS.find((p) => p.key === selectedProgressionExercise);
+  const entries = state.prHistory.filter((entry) => entry.exercise === preset.key).sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.baseline ? -1 : 0) - (b.baseline ? -1 : 0) || (a.date || "").localeCompare(b.date || ""));
+  const baseline = entries.find((entry) => entry.baseline);
+  const prs = entries.filter((entry) => !entry.baseline);
+  const current = prs.length ? Math.max(...prs.map((entry) => entry.value)) : baseline.value;
+  const delta = current - baseline.value;
+  const pct = baseline.value > 0 ? (delta / baseline.value) * 100 : 0;
+  summary.innerHTML = `<div class="progression-summary-row"><span>BASELINE</span><strong>${baseline.value.toFixed(preset.metric === "kg" ? 1 : 0)}</span><span>${preset.unit}</span></div><div class="progression-summary-row"><span>CURRENT BEST</span><strong>${current.toFixed(preset.metric === "kg" ? 1 : 0)}</span><span>${preset.unit}</span></div><div class="progression-summary-row progression-summary-gain"><span>IMPROVEMENT</span><strong>${delta >= 0 ? "+" : ""}${delta.toFixed(preset.metric === "kg" ? 1 : 0)}</span><span>${preset.unit}${baseline.value > 0 ? ` · ${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%` : ""}</span></div>`;
+  container.innerHTML = entries.map((entry) => {
+    const detail = preset.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
+    return `<div class="progression-row"><span>${formatDate(entry.date)}</span><div><strong>${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><span class="progression-type ${entry.baseline ? "baseline" : "pr"}">${entry.baseline ? "Baseline" : "New PR"}</span><span class="progression-detail">${entry.baseline ? "" : detail}</span></div>`;
+  }).join("");
+  drawProgressionChart(graph, preset, entries);
+}
+
+function drawProgressionChart(container, preset, entries) {
+  if (!container || !preset) return;
+  container.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "progression-chart-wrap";
+  container.appendChild(wrap);
+  const width = Math.max(wrap.clientWidth || 700, 300);
+  const height = 300;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  wrap.appendChild(svg);
+  const baseline = entries.find((entry) => entry.baseline);
+  if (!baseline) return;
+  const values = entries.map((entry) => entry.value);
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) {
+    const pad = min === 0 ? 1 : Math.abs(min) * 0.2;
+    min -= pad;
+    max += pad;
+  }
+  const range = max - min;
+  min -= range * 0.08;
+  max += range * 0.08;
+  const fullRange = max - min;
+  const left = 56;
+  const right = 20;
+  const top = 30;
+  const bottom = 56;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+  const n = entries.length;
+  const points = entries.map((entry, i) => ({
+    x: n === 1 ? left + plotW / 2 : left + (i / (n - 1)) * plotW,
+    y: bottom - ((entry.value - min) / fullRange) * plotH,
+    entry
+  }));
+  const baselineY = bottom - ((baseline.value - min) / fullRange) * plotH;
+  const baselineLine = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  baselineLine.setAttribute("d", `M ${left} ${baselineY} L ${left + plotW} ${baselineY}`);
+  baselineLine.setAttribute("stroke", "#777d73");
+  baselineLine.setAttribute("stroke-width", "1");
+  baselineLine.setAttribute("stroke-dasharray", "4,3");
+  svg.appendChild(baselineLine);
+  const baselineLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  baselineLabel.setAttribute("x", left + 6);
+  baselineLabel.setAttribute("y", baselineY - 6);
+  baselineLabel.setAttribute("fill", "#92978d");
+  baselineLabel.setAttribute("font-size", "8");
+  baselineLabel.setAttribute("font-family", "var(--mono)");
+  baselineLabel.textContent = "Baseline";
+  svg.appendChild(baselineLabel);
+  if (n >= 2) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    let d = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = i === 0 ? points[0] : points[i - 1];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = i + 2 < n ? points[i + 2] : points[i + 1];
+      const cp1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+      const cp2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+      d += ` C ${cp1.x} ${cp1.y} ${cp2.x} ${cp2.y} ${p2.x} ${p2.y}`;
+    }
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "var(--lime)");
+    path.setAttribute("stroke-width", "2.5");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+  }
+  const xLabels = n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1].filter((value, index, array) => array.indexOf(value) === index);
+  xLabels.forEach((i) => {
+    const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    text.setAttribute("x", points[i].x);
+    text.setAttribute("y", height - 12);
+    text.setAttribute("fill", "#777d73");
+    text.setAttribute("font-size", "8");
+    text.setAttribute("font-family", "var(--mono)");
+    text.setAttribute("text-anchor", anchor);
+    text.textContent = formatDate(entries[i].date);
+    svg.appendChild(text);
+  })
+  points.forEach((point) => {
+    const entry = point.entry;
+    const isBaseline = entry.baseline;
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", point.x);
+    circle.setAttribute("cy", point.y);
+    circle.setAttribute("r", isBaseline ? 4 : 5);
+    circle.setAttribute("fill", isBaseline ? "transparent" : "var(--lime)");
+    circle.setAttribute("stroke", "var(--lime-dark)");
+    circle.setAttribute("stroke-width", isBaseline ? 2 : 1);
+    circle.setAttribute("tabindex", "0");
+    circle.setAttribute("role", "button");
+    circle.setAttribute("aria-label", `${escapeHtml(preset.name)} · ${isBaseline ? "Original baseline" : "New PR"} · ${formatDate(entry.date)} · ${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}`);
+    circle.classList.add("progression-point");
+    circle.addEventListener("pointerenter", () => showProgressionTooltip(circle, point.x, point.y, svg, preset, entry));
+    circle.addEventListener("pointerleave", hideProgressionTooltip);
+    circle.addEventListener("focus", () => showProgressionTooltip(circle, point.x, point.y, svg, preset, entry));
+    circle.addEventListener("blur", hideProgressionTooltip);
+    svg.appendChild(circle);
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", point.x);
+    label.setAttribute("y", point.y - (isBaseline ? 14 : 10));
+    label.setAttribute("text-anchor", "middle");
+    label.setAttribute("fill", isBaseline ? "#92978d" : "var(--lime)");
+    label.setAttribute("font-size", "8");
+    label.setAttribute("font-family", "var(--mono)");
+    label.textContent = isBaseline ? "BASELINE" : `${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}`;
+    svg.appendChild(label);
+  });
+  if (progressionObserver) progressionObserver.disconnect();
+  progressionObserver = new ResizeObserver(() => {
+    const currentPreset = RANK_PRESETS.find((p) => p.key === selectedProgressionExercise);
+    if (!currentPreset) return;
+    const currentEntries = state.prHistory.filter((entry) => entry.exercise === currentPreset.key).sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.baseline ? -1 : 0) - (b.baseline ? -1 : 0) || (a.date || "").localeCompare(b.date || ""));
+    drawProgressionChart(container, currentPreset, currentEntries);
+  });
+  progressionObserver.observe(container);
+}
+
+function ensureProgressionTooltip() {
+  let tooltip = $("#progression-tooltip");
+  if (!tooltip) {
+    tooltip = document.createElement("div");
+    tooltip.id = "progression-tooltip";
+    tooltip.className = "progression-tooltip";
+    tooltip.style.visibility = "hidden";
+    document.body.appendChild(tooltip);
+  }
+  return tooltip;
+}
+
+function showProgressionTooltip(circle, x, y, svg, preset, entry) {
+  const tooltip = ensureProgressionTooltip();
+  const detail = entry.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
+  tooltip.innerHTML = `<strong>${escapeHtml(preset.name)}</strong><div style="margin-top:2px">${entry.baseline ? "Original baseline" : "New PR"} · <span style="color:var(--lime)">${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}</span></div><div style="margin-top:2px;font-size:8px;color:#92978d">${formatDate(entry.date)} · ${entry.baseline ? "" : detail}</div>`;
+  const ctm = svg.getScreenCTM();
+  const pt = svg.createSVGPoint();
+  pt.x = x;
+  pt.y = y;
+  const screen = pt.matrixTransform(ctm);
+  tooltip.style.visibility = "visible";
+  let left = screen.x + window.scrollX - tooltip.offsetWidth / 2;
+  let top = screen.y + window.scrollY - tooltip.offsetHeight - 14;
+  const rect = tooltip.getBoundingClientRect();
+  if (left < 10) left = 10;
+  if (left + rect.width > window.innerWidth - 10) left = window.innerWidth - rect.width - 10;
+  if (top < 10) top = screen.y + window.scrollY + 14;
+  tooltip.style.left = `${Math.max(0, left)}px`;
+  tooltip.style.top = `${Math.max(0, top)}px`;
+}
+
+function hideProgressionTooltip() {
+  const tooltip = $("#progression-tooltip");
+  if (tooltip) tooltip.style.visibility = "hidden";
 }
 
 function renderProfile() {
@@ -1175,14 +1502,16 @@ function renderProfile() {
 
 function renderLevelUp() {
   const maxHistory = [...state.maxEntries]
+    .filter((entry) => rankRelevantNames.has(maxEntryExercise(entry)))
     .sort((a, b) => (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""))
     .slice(0, 8);
   $("#max-history").innerHTML = maxHistory.map((entry) => {
+    const preset = rankPresetForEntry(entry);
     const date = entry.date || localDate(new Date());
     const value = Number(entry.value);
     const metric = maxEntryMetric(entry);
     const formattedValue = metric === "reps" ? `${value} reps` : `${value.toFixed(value % 1 ? 1 : 0)} kg`;
-    return `<div class="checkin-row"><span>${escapeHtml(maxEntryExercise(entry) || "Strength max")} · ${escapeHtml(formatDate(date, { month: "short", day: "numeric" }))}</span><strong>${formattedValue}</strong></div>`;
+    return `<div class="checkin-row"><span>${escapeHtml(preset ? preset.name : maxEntryExercise(entry) || "Strength max")} · ${escapeHtml(formatDate(date, { month: "short", day: "numeric" }))}</span><strong>${formattedValue}</strong></div>`;
   }).join("");
   $("#max-value").value = "";
   updateMaxFields();
@@ -1191,14 +1520,13 @@ function renderLevelUp() {
 function renderExerciseOptions(select, search = "") {
   const previousValue = select.value;
   const normalizedSearch = search.trim().toLocaleLowerCase();
-  const groups = select.id === "max-exercise" ? MAX_EXERCISE_GROUPS : EXERCISE_GROUPS;
+  const groups = select.id === "max-exercise" ? RANK_EXERCISE_GROUPS : EXERCISE_GROUPS;
   const recentExercises = select.id === "exercise-name" ? getRecentExerciseNames() : new Set();
   select.replaceChildren();
   let firstValue = "";
   let matchCount = 0;
   groups.forEach((group) => {
-    const matches = group.exercises.filter((name) => (select.id !== "max-exercise" || !isTimedExercise(name))
-      && name.toLocaleLowerCase().includes(normalizedSearch));
+    const matches = group.exercises.filter((name) => name.toLocaleLowerCase().includes(normalizedSearch));
     if (!matches.length) return;
     const optgroup = document.createElement("optgroup");
     optgroup.label = group.label;
@@ -2146,18 +2474,33 @@ $("#checkin-form").addEventListener("submit", async (event) => {
 $("#max-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const exerciseName = $("#max-exercise").value;
-  const isBodyweight = BODYWEIGHT_EXERCISES.includes(exerciseName);
+  const preset = rankPresetForName(exerciseName);
+  if (!preset) {
+    $("#max-error").textContent = "Choose a rank-relevant exercise.";
+    return;
+  }
+  const isBodyweight = preset.metric === "reps";
   const lift = PROFILE_MAX_LIFTS.find((item) => item.exercise === exerciseName || (item.legacyExercises || []).includes(exerciseName));
   const value = Number($("#max-value").value);
-  if (!MAX_EXERCISES.includes(exerciseName) || $("#max-value").value === "" || !Number.isFinite(value) || value < 1 || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
+  if ($("#max-value").value === "" || !Number.isFinite(value) || value < 1 || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
     $("#max-error").textContent = isBodyweight
       ? "Choose a bodyweight exercise and enter a whole-number rep max between 1 and 1000."
       : "Choose a weighted exercise and enter a one-rep max between 1 and 1000 kg.";
     return;
   }
+  const baselineValue = Number(state.profile[preset.profileField]);
+  if (!Number.isFinite(baselineValue) || baselineValue <= 0) {
+    $("#max-error").textContent = `Set a starting baseline for ${preset.name} in your profile first.`;
+    return;
+  }
+  const currentBest = getPrBest(preset.key);
+  if (value <= currentBest) {
+    $("#max-error").textContent = `Not a new personal record. Your current best is ${currentBest.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}.`;
+    return;
+  }
   const entry = {
-    exerciseName,
-    metric: isBodyweight ? "reps" : "kg",
+    exerciseName: preset.name,
+    metric: preset.metric,
     ...(lift ? { liftKey: lift.key } : {}),
     value,
     date: localDate(new Date()),
