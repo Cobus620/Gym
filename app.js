@@ -191,7 +191,6 @@ let sessionMode = "log";
 let editingTemplateId = null;
 let selectedAvatar = getAvatar(state.profile?.avatar).id;
 let selectedProgressionExercise = null;
-let progressionObserver = null;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
@@ -1424,14 +1423,6 @@ function drawProgressionChart(container, preset, entries) {
     label.textContent = isBaseline ? "BASELINE" : `${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}`;
     svg.appendChild(label);
   });
-  if (progressionObserver) progressionObserver.disconnect();
-  progressionObserver = new ResizeObserver(() => {
-    const currentPreset = RANK_PRESETS.find((p) => p.key === selectedProgressionExercise);
-    if (!currentPreset) return;
-    const currentEntries = state.prHistory.filter((entry) => entry.exercise === currentPreset.key).sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.baseline ? -1 : 0) - (b.baseline ? -1 : 0) || (a.date || "").localeCompare(b.date || ""));
-    drawProgressionChart(container, currentPreset, currentEntries);
-  });
-  progressionObserver.observe(container);
 }
 
 function ensureProgressionTooltip() {
