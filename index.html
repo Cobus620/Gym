@@ -218,30 +218,71 @@
 
         <section class="view" id="nutrition-view">
           <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> SIMPLE DAILY TRACKING</p>
+            <p class="eyebrow"><span class="status-dot"></span> YOUR DAILY NUTRITION</p>
             <h1>Nutrition</h1>
-            <p class="subheading">Keep track of meals and snacks without logging what you ate.</p>
+            <p class="subheading">Log food, track your targets, and see your nutrition at a glance.</p>
           </div>
           <section class="panel nutrition-panel">
             <div class="panel-heading">
-              <div><p class="eyebrow">YOUR FOOD LOG</p><h2 id="nutrition-date-title">Today</h2></div>
+              <div><p class="eyebrow">DAILY WHEEL</p><h2 id="nutrition-date-title">Today</h2></div>
               <label class="field nutrition-date-field">DATE<input id="nutrition-date" type="date" required /></label>
             </div>
+            <div class="nutrition-wheel-grid" id="nutrition-wheel"></div>
+            <div id="nutrient-detail" hidden></div>
+            <div class="nutrition-summary" id="nutrition-summary"></div>
             <div class="nutrition-actions">
               <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="small">
-                <span class="nutrition-action-icon">🍽️</span><span><strong>Small meal</strong><small>Log a general meal</small></span>
+                <span class="nutrition-action-icon">🌅</span><span><strong>Breakfast</strong><small>Log breakfast</small></span>
               </button>
               <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="medium">
-                <span class="nutrition-action-icon">🍽️</span><span><strong>Medium meal</strong><small>Log a general meal</small></span>
+                <span class="nutrition-action-icon">☀️</span><span><strong>Lunch</strong><small>Log lunch</small></span>
               </button>
               <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="large">
-                <span class="nutrition-action-icon">🍽️</span><span><strong>Large meal</strong><small>Log a general meal</small></span>
+                <span class="nutrition-action-icon">🌙</span><span><strong>Dinner</strong><small>Log dinner</small></span>
               </button>
               <button class="nutrition-action" type="button" data-nutrition-type="snack">
-                <span class="nutrition-action-icon">🍎</span><span><strong>Add a snack</strong><small>Log one general snack</small></span>
+                <span class="nutrition-action-icon">🍎</span><span><strong>Snack</strong><small>Log a snack</small></span>
               </button>
             </div>
-            <div class="nutrition-list" id="nutrition-list"></div>
+            <div id="nutrition-list"></div>
+            <div class="food-log-panel">
+              <div class="panel-heading"><div><p class="eyebrow">ADD FOOD</p><h2>Food search</h2></div></div>
+              <label class="field"><span>SEARCH</span><input id="food-search" type="search" placeholder="Search South African foods..." autocomplete="off" /></label>
+              <div class="food-controls">
+                <label class="field field-wide"><span>PORTION</span><div id="food-portion-picker"></div></label>
+                <label class="field"><span>QTY</span><input id="food-quantity" type="number" min="1" max="99" step="1" value="1" /></label>
+                <label class="field field-wide"><span>MEAL</span><select id="food-meal"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snacks">Snacks</option></select></label>
+                <div class="custom-portion" id="food-custom-amount-container" style="display:none"><label class="field"><span>CUSTOM AMOUNT</span><input id="food-custom-amount" type="number" min="1" max="9999" step="1" placeholder="grams or ml" /></label></div>
+                <button class="button button-primary" id="food-add" type="button">Add food</button>
+                <div class="modal-error" id="food-error" role="alert"></div>
+                <div id="food-amount-preview"></div>
+              </div>
+              <div class="food-results" id="food-results"></div>
+              <div class="custom-food-panel" id="custom-food-panel" style="margin-top:12px;padding:12px;border:1px solid #30352c;border-radius:7px;background:#1c1f1a">
+                <div class="panel-heading"><div><p class="eyebrow">CUSTOM FOOD</p><h2>Add your own food</h2></div></div>
+                <label class="field field-wide"><span>FOOD NAME</span><input id="food-custom-name" type="text" placeholder="e.g. Pap en sous" /></label>
+                <label class="field"><span>CALORIES</span><input id="food-custom-calories" type="number" min="0" max="5000" step="1" placeholder="per 100 g" /></label>
+                <label class="field"><span>PROTEIN</span><input id="food-custom-protein" type="number" min="0" max="500" step="0.1" placeholder="g per 100 g" /></label>
+                <label class="field"><span>CARBS</span><input id="food-custom-carbs" type="number" min="0" max="500" step="0.1" placeholder="g per 100 g" /></label>
+                <label class="field field-wide"><span>FAT</span><input id="food-custom-fat" type="number" min="0" max="500" step="0.1" placeholder="g per 100 g" /></label>
+                <div id="food-custom-preview"></div>
+                <button class="button button-primary" id="food-create-custom" type="button">Save custom food</button>
+              </div>
+            </div>
+            <div class="meals-panel" id="nutrition-meal-sections"></div>
+            <div class="saved-meals-panel" id="saved-meals-list"></div>
+            <div class="nutrition-calendar-panel" style="margin-top:14px">
+              <div class="panel-heading"><div><p class="eyebrow">NUTRITION CALENDAR</p><h2>Your progress</h2></div>
+                <div class="calendar-controls">
+                  <button class="icon-button" id="prev-month-nutrition" aria-label="Previous month">‹</button>
+                  <strong id="calendar-month-nutrition"></strong>
+                  <button class="icon-button" id="next-month-nutrition" aria-label="Next month">›</button>
+                </div>
+              </div>
+              <div class="calendar-weekdays" aria-hidden="true"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
+              <div class="calendar-days" id="nutrition-calendar-days"></div>
+              <div class="calendar-legend" id="calendar-legend-nutrition"><span><span class="calendar-workout-key" aria-hidden="true"></span> Target met</span><span><span style="border:2px solid color-mix(in srgb, var(--lime) 40%, transparent);border-radius:50%;display:inline-block;width:14px;height:14px;"></span> In progress</span></div>
+            </div>
           </section>
         </section>
 
@@ -333,6 +374,19 @@
           <label class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="60" required /></label>
           <label class="field">BICEP CURL · PER DUMBBELL<input name="bicepCurlMax" type="number" min="1" max="1000" step="0.1" placeholder="12" required /></label>
           <label class="field field-wide">SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
+          <div class="field field-wide baseline-caption">NUTRITION BASELINE <span>Used to calculate your daily calorie and macro targets.</span></div>
+          <label class="field">GENDER
+            <select name="gender" required>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </label>
+          <label class="field">AGE <span class="unit">YEARS</span><input name="age" type="number" min="10" max="120" step="1" placeholder="30" required /></label>
+          <label class="field field-wide">ACTIVITY LEVEL<select name="activityLevel" required><option value="sedentary">Sedentary — little or no exercise</option><option value="lightly">Lightly active — light exercise 1-3 days per week</option><option value="moderate">Moderately active — moderate exercise 3-5 days per week</option><option value="very">Very active — hard exercise 6-7 days per week</option><option value="extreme">Extremely active — very intense activity or demanding work</option></select></label>
+          <label class="field field-wide">WEIGHT GOAL<select name="weightGoal"><option value="maintain">Maintain weight</option><option value="gain">Gain weight</option><option value="lose">Lose weight</option></select></label>
+          <label class="field">GAIN SURPLUS <span class="unit">KCAL</span><input id="gain-surplus" name="gainSurplus" type="number" min="0" max="1000" step="50" value="300" /></label>
+          <label class="field">LOSS DEFICIT <span class="unit">KCAL</span><input id="loss-deficit" name="lossDeficit" type="number" min="0" max="1000" step="50" value="400" /></label>
+          <label class="field field-wide">CUSTOM CALORIE TARGET <span class="unit">KCAL</span><input name="calorieTarget" type="number" min="100" max="10000" step="1" placeholder="Leave blank to use the estimate" /></label>
         </div>
         <div class="avatar-picker-block">
           <div class="avatar-picker-heading"><strong>CHOOSE YOUR AVATAR</strong><span>Your mark, your story.</span></div>
@@ -429,6 +483,6 @@
       </div>
     </dialog>
 
-    <script src="./app.js?v=13"></script>
+    <script src="./app.js?v=15"></script>
   </body>
 </html>

@@ -104,6 +104,212 @@ const RANKS = [
   { id: "mythic", name: "Mythic", threshold: 230, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
   { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
+const ACTIVITY_LEVELS = [
+  { id: "sedentary", label: "Sedentary", description: "Little or no exercise. Desk job or mostly sitting." },
+  { id: "lightly", label: "Lightly active", description: "Light exercise 1-3 days per week." },
+  { id: "moderate", label: "Moderately active", description: "Moderate exercise 3-5 days per week." },
+  { id: "very", label: "Very active", description: "Hard exercise 6-7 days per week." },
+  { id: "extreme", label: "Extremely active", description: "Very intense physical activity or physically demanding work." }
+];
+const ACTIVITY_MULTIPLIERS = { sedentary: 1.2, lightly: 1.375, moderate: 1.55, very: 1.725, extreme: 1.9 };
+const WEIGHT_GOALS = [
+  { id: "maintain", label: "Maintain weight", description: "Keep your current weight and build strength." },
+  { id: "gain", label: "Gain weight", description: "Gradually increase your weight and muscle mass." },
+  { id: "lose", label: "Lose weight", description: "Slowly reduce your weight while preserving muscle." }
+];
+const GAIN_SURPLUSES = { slow: 200, moderate: 300, fast: 500 };
+const CALORIE_TARGETS = { maintain: null, gain: null, lose: null };
+const FOOD_CATEGORIES = [
+  { id: "breakfast", label: "Breakfast" },
+  { id: "protein", label: "Meat and protein" },
+  { id: "starch", label: "Carbohydrates and starches" },
+  { id: "vegetables", label: "Vegetables" },
+  { id: "fruit", label: "Fruit" },
+  { id: "other", label: "Other" }
+];
+const SA_FOOD_DATABASE = [
+  { id: "egg", name: "Egg", category: "breakfast", per100g: { calories: 155, protein: 12.6, carbs: 0.7, fat: 10.6 }, unit: "g", servingSizes: [ { id: "one", label: "1 egg", grams: 50 }, { id: "two", label: "2 eggs", grams: 100 }, { id: "three", label: "3 eggs", grams: 150 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "white-bread", name: "White bread", category: "breakfast", per100g: { calories: 265, protein: 9, carbs: 49, fat: 3.2 }, unit: "g", servingSizes: [ { id: "one", label: "1 slice", grams: 30 }, { id: "two", label: "2 slices", grams: 60 }, { id: "roll", label: "1 roll", grams: 50 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "brown-bread", name: "Brown bread", category: "breakfast", per100g: { calories: 247, protein: 9, carbs: 45, fat: 4.2 }, unit: "g", servingSizes: [ { id: "one", label: "1 slice", grams: 30 }, { id: "two", label: "2 slices", grams: 60 }, { id: "roll", label: "1 roll", grams: 50 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "oats", name: "Oats", category: "breakfast", per100g: { calories: 389, protein: 16.9, carbs: 66.3, fat: 6.9 }, unit: "g", servingSizes: [ { id: "half", label: "Half a cup", grams: 40 }, { id: "cup", label: "1 cup", grams: 80 }, { id: "bowl", label: "1 bowl", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "cornflakes", name: "Cornflakes", category: "breakfast", per100g: { calories: 378, protein: 7, carbs: 84, fat: 1 }, unit: "g", servingSizes: [ { id: "one", label: "1 bowl", grams: 40 }, { id: "two", label: "2 bowls", grams: 80 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "weetbix", name: "Weet-Bix", category: "breakfast", per100g: { calories: 350, protein: 11, carbs: 74, fat: 2 }, unit: "g", servingSizes: [ { id: "one", label: "1 biscuit", grams: 30 }, { id: "two", label: "2 biscuits", grams: 60 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "peanut-butter", name: "Peanut butter", category: "breakfast", per100g: { calories: 598, protein: 22, carbs: 22, fat: 50 }, unit: "g", servingSizes: [ { id: "teaspoon", label: "1 teaspoon", grams: 10 }, { id: "tbsp", label: "1 tablespoon", grams: 20 }, { id: "two-tbsp", label: "2 tablespoons", grams: 40 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "butter", name: "Butter", category: "breakfast", per100g: { calories: 717, protein: 0.8, carbs: 0.1, fat: 81 }, unit: "g", servingSizes: [ { id: "teaspoon", label: "1 teaspoon", grams: 5 }, { id: "tbsp", label: "1 tablespoon", grams: 15 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "cheese", name: "Cheese", category: "breakfast", per100g: { calories: 402, protein: 25, carbs: 1.3, fat: 33 }, unit: "g", servingSizes: [ { id: "one", label: "1 slice", grams: 25 }, { id: "two", label: "2 slices", grams: 50 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "milk", name: "Milk", category: "breakfast", per100g: { calories: 42, protein: 3.4, carbs: 5, fat: 1 }, unit: "ml", servingSizes: [ { id: "glass", label: "1 glass (250 ml)", ml: 250 }, { id: "half", label: "Half a glass (125 ml)", ml: 125 }, { id: "cup", label: "1 cup (250 ml)", ml: 250 }, { id: "litre", label: "1 litre", ml: 1000 }, { id: "custom", label: "Custom (ml)", ml: 0 } ] },
+  { id: "yoghurt", name: "Yoghurt", category: "breakfast", per100g: { calories: 59, protein: 3.5, carbs: 5, fat: 2.5 }, unit: "g", servingSizes: [ { id: "small", label: "1 small pot", grams: 150 }, { id: "large", label: "1 large pot", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "banana", name: "Banana", category: "fruit", per100g: { calories: 89, protein: 1.1, carbs: 22.8, fat: 0.3 }, unit: "g", servingSizes: [ { id: "one", label: "1 banana", grams: 120 }, { id: "two", label: "2 bananas", grams: 240 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "apple", name: "Apple", category: "fruit", per100g: { calories: 52, protein: 0.3, carbs: 13.8, fat: 0.2 }, unit: "g", servingSizes: [ { id: "one", label: "1 apple", grams: 180 }, { id: "half", label: "Half an apple", grams: 90 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "chicken-breast", name: "Chicken breast", category: "protein", per100g: { calories: 165, protein: 31, carbs: 0, fat: 3.6 }, unit: "g", servingSizes: [ { id: "100", label: "100 g", grams: 100 }, { id: "150", label: "150 g", grams: 150 }, { id: "200", label: "200 g", grams: 200 }, { id: "serving", label: "1 serving", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "chicken-thighs", name: "Chicken thighs", category: "protein", per100g: { calories: 209, protein: 26, carbs: 0, fat: 10.9 }, unit: "g", servingSizes: [ { id: "100", label: "100 g", grams: 100 }, { id: "150", label: "150 g", grams: 150 }, { id: "200", label: "200 g", grams: 200 }, { id: "serving", label: "1 serving", grams: 250 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "beef-mince", name: "Beef mince", category: "protein", per100g: { calories: 250, protein: 26, carbs: 0, fat: 15 }, unit: "g", servingSizes: [ { id: "100", label: "100 g", grams: 100 }, { id: "150", label: "150 g", grams: 150 }, { id: "200", label: "200 g", grams: 200 }, { id: "serving", label: "1 serving", grams: 250 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "beef-steak", name: "Beef steak", category: "protein", per100g: { calories: 271, protein: 26, carbs: 0, fat: 19 }, unit: "g", servingSizes: [ { id: "100", label: "100 g", grams: 100 }, { id: "150", label: "150 g", grams: 150 }, { id: "200", label: "200 g", grams: 200 }, { id: "serving", label: "1 serving", grams: 250 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "bacon", name: "Bacon", category: "protein", per100g: { calories: 541, protein: 37, carbs: 1.4, fat: 42 }, unit: "g", servingSizes: [ { id: "one", label: "1 strip", grams: 25 }, { id: "two", label: "2 strips", grams: 50 }, { id: "three", label: "3 strips", grams: 75 }, { id: "tbsp", label: "1 tablespoon", grams: 20 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "boerewors", name: "Boerewors", category: "protein", per100g: { calories: 315, protein: 14, carbs: 2, fat: 28 }, unit: "g", servingSizes: [ { id: "one", label: "1 link", grams: 50 }, { id: "two", label: "2 links", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "sausage", name: "Sausage", category: "protein", per100g: { calories: 301, protein: 12, carbs: 2, fat: 26 }, unit: "g", servingSizes: [ { id: "one", label: "1 sausage", grams: 50 }, { id: "two", label: "2 sausages", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "pork-chops", name: "Pork chops", category: "protein", per100g: { calories: 231, protein: 26, carbs: 0, fat: 14 }, unit: "g", servingSizes: [ { id: "100", label: "100 g", grams: 100 }, { id: "150", label: "150 g", grams: 150 }, { id: "200", label: "200 g", grams: 200 }, { id: "serving", label: "1 serving", grams: 250 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "tuna", name: "Tuna", category: "protein", per100g: { calories: 132, protein: 28, carbs: 0, fat: 1 }, unit: "g", servingSizes: [ { id: "can", label: "1 can (drained)", grams: 120 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "pilchards", name: "Pilchards", category: "protein", per100g: { calories: 200, protein: 24, carbs: 0, fat: 12 }, unit: "g", servingSizes: [ { id: "can", label: "1 can", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "sardines", name: "Sardines", category: "protein", per100g: { calories: 208, protein: 25, carbs: 0, fat: 11.5 }, unit: "g", servingSizes: [ { id: "can", label: "1 can", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "canned-beans", name: "Canned beans", category: "protein", per100g: { calories: 127, protein: 6, carbs: 22, fat: 0.5 }, unit: "g", servingSizes: [ { id: "half", label: "Half a can", grams: 125 }, { id: "full", label: "1 full can", grams: 250 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "white-rice", name: "White rice", category: "starch", per100g: { calories: 130, protein: 2.7, carbs: 28, fat: 0.3 }, unit: "g", servingSizes: [ { id: "half", label: "Half a cup cooked", grams: 75 }, { id: "cup", label: "1 cup cooked", grams: 150 }, { id: "serving", label: "1 serving", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "brown-rice", name: "Brown rice", category: "starch", per100g: { calories: 123, protein: 2.6, carbs: 25.6, fat: 0.9 }, unit: "g", servingSizes: [ { id: "half", label: "Half a cup cooked", grams: 75 }, { id: "cup", label: "1 cup cooked", grams: 150 }, { id: "serving", label: "1 serving", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "potatoes", name: "Potatoes", category: "starch", per100g: { calories: 77, protein: 2, carbs: 17, fat: 0.1 }, unit: "g", servingSizes: [ { id: "one", label: "1 medium potato", grams: 150 }, { id: "two", label: "2 potatoes", grams: 300 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "sweet-potatoes", name: "Sweet potatoes", category: "starch", per100g: { calories: 86, protein: 1.6, carbs: 20, fat: 0.1 }, unit: "g", servingSizes: [ { id: "one", label: "1 medium", grams: 150 }, { id: "two", label: "2 medium", grams: 300 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "pasta", name: "Pasta", category: "starch", per100g: { calories: 158, protein: 5.8, carbs: 31, fat: 0.9 }, unit: "g", servingSizes: [ { id: "half", label: "Half a cup cooked", grams: 75 }, { id: "cup", label: "1 cup cooked", grams: 150 }, { id: "serving", label: "1 serving", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "pap", name: "Pap", category: "starch", per100g: { calories: 92, protein: 2, carbs: 20, fat: 0.5 }, unit: "g", servingSizes: [ { id: "one", label: "1 serving", grams: 200 }, { id: "two", label: "2 servings", grams: 400 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "maize-meal", name: "Maize meal", category: "starch", per100g: { calories: 361, protein: 7, carbs: 77, fat: 1 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 120 }, { id: "two-cups", label: "2 cups", grams: 240 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "bread-rolls", name: "Bread rolls", category: "starch", per100g: { calories: 270, protein: 9, carbs: 49, fat: 4 }, unit: "g", servingSizes: [ { id: "one", label: "1 roll", grams: 50 }, { id: "two", label: "2 rolls", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "toast", name: "Toast", category: "starch", per100g: { calories: 289, protein: 10, carbs: 51, fat: 3 }, unit: "g", servingSizes: [ { id: "one", label: "1 slice", grams: 30 }, { id: "two", label: "2 slices", grams: 60 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "sweetcorn", name: "Sweetcorn", category: "starch", per100g: { calories: 96, protein: 3.4, carbs: 21, fat: 1.2 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 100 }, { id: "two-cups", label: "2 cups", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "tomatoes", name: "Tomatoes", category: "vegetables", per100g: { calories: 18, protein: 0.9, carbs: 3.9, fat: 0.2 }, unit: "g", servingSizes: [ { id: "one", label: "1 medium", grams: 120 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "carrots", name: "Carrots", category: "vegetables", per100g: { calories: 41, protein: 0.9, carbs: 9.6, fat: 0.2 }, unit: "g", servingSizes: [ { id: "one", label: "1 medium", grams: 80 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "spinach", name: "Spinach", category: "vegetables", per100g: { calories: 23, protein: 2.9, carbs: 3.6, fat: 0.4 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 30 }, { id: "bowl", label: "1 bowl", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "cabbage", name: "Cabbage", category: "vegetables", per100g: { calories: 25, protein: 1.3, carbs: 5.8, fat: 0.1 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 100 }, { id: "bowl", label: "1 bowl", grams: 150 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "lettuce", name: "Lettuce", category: "vegetables", per100g: { calories: 15, protein: 1.4, carbs: 2.9, fat: 0.2 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 50 }, { id: "bowl", label: "1 bowl", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "onions", name: "Onions", category: "vegetables", per100g: { calories: 40, protein: 1.1, carbs: 9.3, fat: 0.1 }, unit: "g", servingSizes: [ { id: "one", label: "1 medium", grams: 100 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "broccoli", name: "Broccoli", category: "vegetables", per100g: { calories: 34, protein: 2.8, carbs: 7, fat: 0.4 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 100 }, { id: "bowl", label: "1 bowl", grams: 150 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "peas", name: "Peas", category: "vegetables", per100g: { calories: 81, protein: 5.4, carbs: 14, fat: 0.4 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 100 }, { id: "bowl", label: "1 bowl", grams: 150 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "oranges", name: "Oranges", category: "fruit", per100g: { calories: 47, protein: 0.9, carbs: 11.8, fat: 0.1 }, unit: "g", servingSizes: [ { id: "one", label: "1 orange", grams: 140 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "grapes", name: "Grapes", category: "fruit", per100g: { calories: 69, protein: 0.7, carbs: 18, fat: 0.2 }, unit: "g", servingSizes: [ { id: "cup", label: "1 cup", grams: 100 }, { id: "bowl", label: "1 bowl", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "avocados", name: "Avocados", category: "fruit", per100g: { calories: 160, protein: 2, carbs: 9, fat: 14.7 }, unit: "g", servingSizes: [ { id: "one", label: "1 half", grams: 100 }, { id: "whole", label: "1 whole", grams: 200 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "cooking-oil", name: "Cooking oil", category: "other", per100g: { calories: 884, protein: 0, carbs: 0, fat: 100 }, unit: "ml", servingSizes: [ { id: "tsp", label: "1 teaspoon", ml: 5 }, { id: "tbsp", label: "1 tablespoon", ml: 15 }, { id: "custom", label: "Custom (ml)", ml: 0 } ] },
+  { id: "olive-oil", name: "Olive oil", category: "other", per100g: { calories: 884, protein: 0, carbs: 0, fat: 100 }, unit: "ml", servingSizes: [ { id: "tsp", label: "1 teaspoon", ml: 5 }, { id: "tbsp", label: "1 tablespoon", ml: 15 }, { id: "custom", label: "Custom (ml)", ml: 0 } ] },
+  { id: "mayonnaise", name: "Mayonnaise", category: "other", per100g: { calories: 680, protein: 1, carbs: 0.6, fat: 74 }, unit: "g", servingSizes: [ { id: "tsp", label: "1 teaspoon", grams: 5 }, { id: "tbsp", label: "1 tablespoon", grams: 15 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "sugar", name: "Sugar", category: "other", per100g: { calories: 387, protein: 0, carbs: 100, fat: 0 }, unit: "g", servingSizes: [ { id: "tsp", label: "1 teaspoon", grams: 4 }, { id: "tbsp", label: "1 tablespoon", grams: 12 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "honey", name: "Honey", category: "other", per100g: { calories: 304, protein: 0.3, carbs: 82, fat: 0 }, unit: "g", servingSizes: [ { id: "tsp", label: "1 teaspoon", grams: 21 }, { id: "tbsp", label: "1 tablespoon", grams: 30 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "nuts", name: "Nuts", category: "other", per100g: { calories: 567, protein: 20, carbs: 16, fat: 49 }, unit: "g", servingSizes: [ { id: "handful", label: "1 handful", grams: 30 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "protein-powder", name: "Protein powder", category: "other", per100g: { calories: 388, protein: 78, carbs: 6, fat: 5 }, unit: "g", servingSizes: [ { id: "scoop", label: "1 scoop", grams: 30 }, { id: "two-scoops", label: "2 scoops", grams: 60 }, { id: "custom", label: "Custom (g)", grams: 0 } ] },
+  { id: "coffee", name: "Coffee", category: "other", per100g: { calories: 2, protein: 0.3, carbs: 0, fat: 0 }, unit: "ml", servingSizes: [ { id: "cup", label: "1 cup", ml: 240 }, { id: "mug", label: "1 mug", ml: 300 }, { id: "custom", label: "Custom (ml)", ml: 0 } ] },
+  { id: "tea", name: "Tea", category: "other", per100g: { calories: 1, protein: 0, carbs: 0.3, fat: 0 }, unit: "ml", servingSizes: [ { id: "cup", label: "1 cup", ml: 240 }, { id: "mug", label: "1 mug", ml: 300 }, { id: "custom", label: "Custom (ml)", ml: 0 } ] }
+];
+function nutritionFoodOptions(query = "") {
+  const normalized = query.trim().toLocaleLowerCase();
+  return [...SA_FOOD_DATABASE, ...(state.customFoods || [])].filter((food) => food.name.toLocaleLowerCase().includes(normalized));
+}
+function nutritionServingsForFood(food, portionId) {
+  if (portionId === "custom") return null;
+  const size = (food.servingSizes || []).find((size) => size.id === portionId);
+  return size || (food.servingSizes || [])[0] || null;
+}
+function nutritionBaseAmount(food, serving) {
+  if (food.unit === "ml") return serving?.ml || 0;
+  return serving?.grams || 0;
+}
+function nutritionAmountForFood(food, portionId, quantity, customAmount) {
+  if (portionId === "custom") {
+    const base = Number(customAmount) || 0;
+    if (!base) return { amount: 0, serving: null };
+    return { amount: base * (Math.max(1, Math.floor(Number(quantity) || 1))), serving: { id: "custom", label: `${base}${food.unit === "ml" ? "ml" : "g"}`, grams: food.unit === "ml" ? 0 : base, ml: food.unit === "ml" ? base : 0 } };
+  }
+  const serving = nutritionServingsForFood(food, portionId);
+  if (!serving) return { amount: 0, serving: null };
+  const base = nutritionBaseAmount(food, serving);
+  if (!base) return { amount: 0, serving };
+  return { amount: base * (Math.max(1, Math.floor(Number(quantity) || 1))), serving };
+}
+function nutritionValuesForFood(food, amount) {
+  const per100 = food.per100g;
+  const factor = amount / 100;
+  return {
+    calories: Math.round(per100.calories * factor),
+    protein: Math.round(per100.protein * factor * 10) / 10,
+    carbs: Math.round(per100.carbs * factor * 10) / 10,
+    fat: Math.round(per100.fat * factor * 10) / 10
+  };
+}
+function buildNutritionEntry(food, portionId, quantity, date, meal, customAmount) {
+  const { amount, serving } = nutritionAmountForFood(food, portionId, quantity, customAmount);
+  const values = nutritionValuesForFood(food, amount);
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    date,
+    meal,
+    foodId: food.id,
+    foodName: food.name,
+    portionId,
+    quantity: Math.max(1, Math.floor(Number(quantity) || 1)),
+    amount,
+    servingLabel: serving?.label || `${amount}${food.unit === "ml" ? "ml" : "g"}`,
+    category: food.category,
+    calories: values.calories,
+    protein: values.protein,
+    carbs: values.carbs,
+    fat: values.fat,
+    createdAt: new Date().toISOString()
+  };
+}
+function nutritionTotals(entries) {
+  return entries.reduce((totals, entry) => {
+    totals.calories += Number(entry.calories) || 0;
+    totals.protein += Number(entry.protein) || 0;
+    totals.carbs += Number(entry.carbs) || 0;
+    totals.fat += Number(entry.fat) || 0;
+    return totals;
+  }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+}
+function nutritionPercentOf(value, target) {
+  if (!target || !Number.isFinite(target) || target <= 0) return 0;
+  return Math.min(100, Math.max(0, (Number(value) / target) * 100));
+}
+function formatNutritionNumber(value, decimals = 1) {
+  const number = Number(value) || 0;
+  return number.toFixed(decimals);
+}
+function formatNutritionInteger(value) {
+  const number = Math.round(Number(value) || 0);
+  return number.toLocaleString(undefined);
+}
+function calculateNutritionTargets(profile) {
+  if (!profile) return null;
+  const age = Number(profile.age) || 0;
+  if (age < 18) {
+    return { under18: true, age };
+  }
+  const height = Number(profile.height) || 0;
+  const weight = Number(profile.weight) || 0;
+  const gender = profile.gender === "Female" ? "female" : "male";
+  const activity = profile.activityLevel || "sedentary";
+  const multiplier = ACTIVITY_MULTIPLIERS[activity] || 1.2;
+  const bmr = gender === "male"
+    ? (10 * weight) + (6.25 * height) - (5 * age) + 5
+    : (10 * weight) + (6.25 * height) - (5 * age) - 161;
+  const tdee = bmr * multiplier;
+  const goal = profile.weightGoal || "maintain";
+  let surplus = 0;
+  if (goal === "gain") surplus = Number(profile.calorieSurplus) || 0;
+  if (goal === "lose") surplus = -Number(profile.calorieDeficit) || 0;
+  const estimatedTarget = Math.round(tdee + surplus);
+  const calorieTarget = profile.calorieTarget ? Number(profile.calorieTarget) : estimatedTarget;
+  const proteinGrams = Math.round(weight * 1.8);
+  const fatPercent = 0.25;
+  const fatCalories = calorieTarget * fatPercent;
+  const fatGrams = Math.round(fatCalories / 9);
+  const proteinCalories = proteinGrams * 4;
+  const carbsGrams = Math.max(0, Math.round((calorieTarget - proteinCalories - fatCalories) / 4));
+  return {
+    age,
+    height,
+    weight,
+    gender,
+    activity,
+    multiplier,
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    goal,
+    surplus,
+    calorieTarget: Math.max(100, calorieTarget),
+    proteinGrams,
+    proteinCalories,
+    fatGrams,
+    fatCalories,
+    carbsGrams,
+    carbsCalories: carbsGrams * 4,
+    totalCalories: proteinCalories + fatCalories + carbsGrams * 4
+  };
+}
+const EMPTY_NUTRITION_TOTALS = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 const AVATARS = [
   { id: "dragon", name: "Dragon", symbol: "🐉" },
   { id: "phoenix", name: "Phoenix", symbol: "🔥" },
@@ -199,7 +405,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
+  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [], customFoods: [], savedMeals: [] };
 }
 
 function loadStoredData() {
@@ -658,6 +864,8 @@ function hydrateState(account) {
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
   state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
   state.goals = Array.isArray(account.goals) ? account.goals : [];
+  state.customFoods = Array.isArray(account.customFoods) ? account.customFoods : [];
+  state.savedMeals = Array.isArray(account.savedMeals) ? account.savedMeals : [];
 }
 
 function updateSyncStatus() {
@@ -964,6 +1172,7 @@ function render() {
   $("#profile-modal").close();
   renderProfileBits();
   renderOverview();
+  renderCalendar();
   renderProgress();
   renderProfile();
   renderLevelUp();
@@ -1085,28 +1294,44 @@ function renderGoals() {
   }).join("");
 }
 
-function renderCalendar() {
+function nutritionTargetStatus(date) {
+  const profile = state.profile;
+  const targets = calculateNutritionTargets(profile);
+  if (!targets) return { complete: false, pct: 0, missing: ["No profile"] };
+  if (targets.under18) return { complete: false, pct: 0, missing: ["Under 18"], under18: true };
+  const totals = nutritionTotals(state.nutritionEntries.filter((entry) => entry.date === date));
+  const calorieOk = totals.calories >= targets.calorieTarget * 0.9 && totals.calories <= targets.calorieTarget * 1.1;
+  const proteinOk = totals.protein >= targets.proteinGrams;
+  const carbsOk = totals.carbs >= targets.carbsGrams * 0.8 && totals.carbs <= targets.carbsGrams * 1.2;
+  const fatOk = totals.fat >= targets.fatGrams * 0.8 && totals.fat <= targets.fatGrams * 1.2;
+  const missing = [];
+  if (!calorieOk) missing.push("Calories");
+  if (!proteinOk) missing.push("Protein");
+  if (!carbsOk) missing.push("Carbs");
+  if (!fatOk) missing.push("Fat");
+  return {
+    complete: missing.length === 0,
+    pct: Math.min(100, Math.round((totals.calories / targets.calorieTarget) * 100)),
+    missing
+  };
+}
+function nutritionDayMark(date) {
+  const { complete, pct, missing } = nutritionTargetStatus(date);
+  if (complete) return "nutritious-complete";
+  if (missing.length && missing[0] !== "No profile") return "nutrition-partial";
+  return "";
+}
+function renderCalendarMonth(container, monthHeaderId) {
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
-  $("#calendar-month").textContent = visibleMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  if (monthHeaderId) $(`#${monthHeaderId}`).textContent = visibleMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const firstDay = new Date(year, month, 1);
   const offset = (firstDay.getDay() + 6) % 7;
   const start = new Date(year, month, 1 - offset);
   const workoutDays = new Set(state.sessions.map((session) => session.date));
   const restDays = new Set(state.restDays || []);
-  const mediumMealDays = new Set();
-  const mediumMealCounts = new Map();
-  (state.nutritionEntries || []).forEach((entry) => {
-    if (entry.type === "meal" && entry.size === "medium") {
-      mediumMealCounts.set(entry.date, (mediumMealCounts.get(entry.date) || 0) + 1);
-    }
-  });
-  mediumMealCounts.forEach((count, date) => {
-    if (count >= 3) mediumMealDays.add(date);
-  });
   const today = localDate(new Date());
-  const calendar = $("#calendar-days");
-  calendar.innerHTML = "";
+  container.innerHTML = "";
   for (let index = 0; index < 42; index += 1) {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
@@ -1114,16 +1339,19 @@ function renderCalendar() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "calendar-day";
+    button.id = `calendar-day-${key.replace(/-/g, "")}`;
     if (date.getMonth() !== month) button.classList.add("outside");
     if (key === today) button.classList.add("today");
     if (key === selectedDate) button.classList.add("selected");
     if (workoutDays.has(key)) button.classList.add("has-session");
-    if (mediumMealDays.has(key)) button.classList.add("has-nutrition");
+    const nutritionClass = nutritionDayMark(key);
+    if (nutritionClass) button.classList.add(nutritionClass);
     if (restDays.has(key)) button.classList.add("has-rest");
     button.textContent = String(date.getDate());
+    const nutrition = nutritionTargetStatus(key);
     const labels = [
       workoutDays.has(key) ? "training logged" : "",
-      mediumMealDays.has(key) ? "three medium meals logged" : "",
+      nutrition.complete ? "nutrition target met" : nutrition.missing.length && nutrition.missing[0] !== "No profile" ? "nutrition in progress" : "",
       restDays.has(key) ? "rest day" : ""
     ].filter(Boolean);
     button.setAttribute("aria-label", `${formatDate(key)}${labels.length ? `, ${labels.join(", ")}` : ""}`);
@@ -1135,16 +1363,43 @@ function renderCalendar() {
       }
       renderCalendar();
       renderSelectedDay();
+      renderNutrition();
     });
-    calendar.appendChild(button);
+    container.appendChild(button);
   }
   const count = state.sessions.filter((session) => {
     const date = dateFromKey(session.date);
     return date.getMonth() === month && date.getFullYear() === year;
   }).length;
-  $("#calendar-count").textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
+  const calendarCount = $(`#calendar-count${monthHeaderId ? "-nutrition" : ""}`);
+  if (calendarCount) calendarCount.textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
+}
+function renderCalendar() {
+  renderCalendarMonth($("#calendar-days"), "calendar-month");
+  const nutritionCalendar = $("#nutrition-calendar-days");
+  if (nutritionCalendar) {
+    renderCalendarMonth(nutritionCalendar, "calendar-month-nutrition");
+    $("#prev-month-nutrition").onclick = () => {
+      visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+      renderCalendar();
+    };
+    $("#next-month-nutrition").onclick = () => {
+      visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+      renderCalendar();
+    };
+    const uniqueDates = new Set(state.nutritionEntries.map((entry) => entry.date));
+    const nutritionCount = [...uniqueDates].filter((date) => nutritionTargetStatus(date).complete).length;
+    const legend = $("#calendar-legend");
+    if (legend) legend.innerHTML = `<span><span class="calendar-workout-key" aria-hidden="true"></span> Logged activity</span><span><b>${nutritionCount}</b> ${nutritionCount === 1 ? "day" : "days"} meeting nutrition targets</span>`;
+    const legend2 = $("#calendar-legend-nutrition");
+    if (legend2) legend2.innerHTML = `<span><b>${nutritionCount}</b> ${nutritionCount === 1 ? "day" : "days"} meeting nutrition targets</span>`;
+  }
 }
 
+function nutritionEntryLabel(entry) {
+  const mealLabel = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snacks: "Snacks" }[entry.meal] || "Food";
+  return `${mealLabel} · ${escapeHtml(entry.foodName || "Food")}`;
+}
 function renderSelectedDay() {
   const sessions = getSessionsOn(selectedDate);
   const weighIns = state.weighIns.filter((checkin) => checkin.date === selectedDate);
@@ -1178,17 +1433,59 @@ function renderSelectedDay() {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
     return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span></div>`).join("")}</article>`;
   }).join("");
-  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span><span>Logged</span></div>`).join("");
+  const nutritionTotalsForDay = nutritionTotals(nutritionEntries);
+  const targets = calculateNutritionTargets(state.profile);
+  const nutritionHeadline = targets && !targets.under18
+    ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div><div class="day-nutrition-summary"><span>Calories</span><strong>${nutritionTotalsForDay.calories} / ${targets.calorieTarget} kcal</strong></div><div class="day-nutrition-summary"><span>Protein</span><strong>${nutritionTotalsForDay.protein} / ${targets.proteinGrams} g</strong></div><div class="day-nutrition-summary"><span>Carbs</span><strong>${nutritionTotalsForDay.carbs} / ${targets.carbsGrams} g</strong></div><div class="day-nutrition-summary"><span>Fat</span><strong>${nutritionTotalsForDay.fat} / ${targets.fatGrams} g</strong></div></article>`
+    : `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${targets && targets.under18 ? `<div class="day-nutrition-summary"><span>Calorie targets</span><strong>Under 18</strong><small>Consult a healthcare professional before setting targets.</small></div>` : ""}</article>`;
+  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span><span>${escapeHtml(entry.servingLabel)} × ${entry.quantity} · ${entry.calories} kcal</span></div>`).join("");
   const nutritionSection = nutritionMarkup
-    ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}</article>`
+    ? `<article class="day-session"><div class="day-session-head"><strong>Foods logged</strong><span>${nutritionEntries.length}</span></div>${nutritionMarkup}</article>`
     : "";
-  content.innerHTML = `${restMarkup}${weightMarkup}${sessionMarkup}${nutritionSection}`;
+  content.innerHTML = `${restMarkup}${weightMarkup}${sessionMarkup}${nutritionHeadline}${nutritionSection}`;
 }
 
-function nutritionEntryLabel(entry) {
-  if (entry.type !== "meal") return "Snack";
-  const size = ["small", "medium", "large"].includes(entry.size) ? entry.size : null;
-  return size ? `${size[0].toUpperCase()}${size.slice(1)} meal` : "Meal";
+let selectedFoodId = null;
+let selectedPortionId = null;
+
+function renderNutritionWheel() {
+  const totals = nutritionTotals(state.nutritionEntries.filter((entry) => entry.date === selectedDate));
+  const targets = calculateNutritionTargets(state.profile);
+  const wheel = $("#nutrition-wheel");
+  if (!wheel) return;
+  if (!targets) {
+    wheel.innerHTML = `<div class="wheel-segment"><div class="wheel-center"><strong>—</strong><span>kcal</span></div></div><div class="wheel-segment"><div class="wheel-center"><strong>—</strong><span>g</span></div></div><div class="wheel-segment"><div class="wheel-center"><strong>—</strong><span>g</span></div></div><div class="wheel-segment"><div class="wheel-center"><strong>—</strong><span>g</span></div></div>`;
+    return;
+  }
+  if (targets.under18) {
+    wheel.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:#8d9187;font-size:10px">Calorie targets are estimates for under-18 users — consult a healthcare professional before setting targets.</div>`;
+    return;
+  }
+  const nutrients = [
+    { id: "calories", label: "Calories", unit: "kcal", consumed: totals.calories, target: targets?.calorieTarget || 0, color: "var(--lime)" },
+    { id: "protein", label: "Protein", unit: "g", consumed: Math.round(totals.protein), target: targets?.proteinGrams || 0, color: "var(--orange)" },
+    { id: "carbs", label: "Carbohydrates", unit: "g", consumed: Math.round(totals.carbs), target: targets?.carbsGrams || 0, color: "#7fb7ff" },
+    { id: "fat", label: "Fat", unit: "g", consumed: Math.round(totals.fat), target: targets?.fatGrams || 0, color: "#e4a36a" }
+  ];
+  if (!wheel) return;
+  wheel.innerHTML = nutrients.map((nutrient) => {
+    const pct = nutritionPercentOf(nutrient.consumed, nutrient.target);
+    const remaining = Math.max(0, nutrient.target - nutrient.consumed);
+    return `<div class="wheel-segment" data-nutrient="${nutrient.id}" style="--segment-color:${nutrient.color}">
+      <div class="wheel-ring" style="--pct:${pct}%">
+        <div class="wheel-center"><strong>${formatNutritionInteger(nutrient.consumed)}</strong><span>${nutrient.unit}</span></div>
+      </div>
+      <div class="wheel-copy"><strong>${nutrient.label}</strong><span>${formatNutritionInteger(nutrient.consumed)} / ${formatNutritionInteger(nutrient.target)} ${nutrient.unit}</span><small>${pct.toFixed(0)}% complete</small><small>${formatNutritionInteger(remaining)} ${nutrient.unit} left</small></div>
+    </div>`;
+  }).join("");
+  wheel.querySelectorAll(".wheel-segment").forEach((segment) => segment.addEventListener("click", () => {
+    const nutrientId = segment.dataset.nutrient;
+    const nutrient = nutrients.find((item) => item.id === nutrientId);
+    const detail = $("#nutrient-detail");
+    if (!detail) return;
+    detail.hidden = false;
+    detail.innerHTML = `<strong>${nutrient.label} target</strong><span>${formatNutritionInteger(nutrient.consumed)} / ${formatNutritionInteger(nutrient.target)} ${nutrient.unit} · ${nutritionPercentOf(nutrient.consumed, nutrient.target).toFixed(0)}% complete</span><em>${formatNutritionInteger(Math.max(0, nutrient.target - nutrient.consumed))} ${nutrient.unit} remaining to target.</em>`;
+  }));
 }
 
 function renderNutrition() {
@@ -1197,14 +1494,142 @@ function renderNutrition() {
   dateInput.value = selectedDate;
   const isToday = selectedDate === localDate(new Date());
   $("#nutrition-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
+  renderNutritionWheel();
+  const totals = nutritionTotals(state.nutritionEntries.filter((entry) => entry.date === selectedDate));
+  const targets = calculateNutritionTargets(state.profile);
+  const summary = $("#nutrition-summary");
+  if (summary) {
+    if (!targets) {
+      summary.innerHTML = `<div class="nutrition-summary-stat"><span>Calories</span><strong>—</strong><small>Set your profile to see targets</small></div>`;
+    } else if (targets.under18) {
+      summary.innerHTML = `<div class="nutrition-summary-stat" style="grid-column:1/-1"><span>Age note</span><strong>Under 18</strong><small>Calorie targets are estimates — consult a professional.</small></div>`;
+    } else {
+      summary.innerHTML = `
+        <div class="nutrition-summary-stat"><span>Calories</span><strong>${totals.calories} / ${targets.calorieTarget}</strong><small>kcal · ${nutritionPercentOf(totals.calories, targets.calorieTarget).toFixed(0)}%</small></div>
+        <div class="nutrition-summary-stat"><span>Protein</span><strong>${totals.protein} / ${targets.proteinGrams}</strong><small>g · ${nutritionPercentOf(totals.protein, targets.proteinGrams).toFixed(0)}%</small></div>
+        <div class="nutrition-summary-stat"><span>Carbohydrates</span><strong>${totals.carbs} / ${targets.carbsGrams}</strong><small>g · ${nutritionPercentOf(totals.carbs, targets.carbsGrams).toFixed(0)}%</small></div>
+        <div class="nutrition-summary-stat"><span>Fat</span><strong>${totals.fat} / ${targets.fatGrams}</strong><small>g · ${nutritionPercentOf(totals.fat, targets.fatGrams).toFixed(0)}%</small></div>
+      `;
+    }
+  }
   const entries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
   $("#nutrition-list").innerHTML = entries.length
     ? entries.map((entry) => {
-      const label = nutritionEntryLabel(entry);
-      const icon = entry.type === "meal" ? "🍽️" : "🍎";
-      return `<div class="nutrition-entry"><span class="nutrition-entry-icon">${icon}</span><strong>${escapeHtml(label)}</strong><span>Logged</span><button class="nutrition-undo" type="button" data-undo-nutrition="${escapeHtml(entry.id)}" aria-label="Undo ${escapeHtml(label.toLowerCase())}">Undo</button></div>`;
+      const icon = entry.category === "fruit" ? "🍎" : entry.category === "vegetables" ? "🥦" : entry.category === "protein" ? "🍗" : "🍽️";
+      return `<div class="nutrition-entry"><span class="nutrition-entry-icon">${icon}</span><span class="nutrition-entry-copy"><strong>${escapeHtml(entry.foodName)}</strong><small>${escapeHtml(entry.servingLabel)} × ${entry.quantity} · ${escapeHtml(entry.meal || "snacks")}</small></span><span class="nutrition-entry-value">${entry.calories} kcal</span><button class="nutrition-undo" type="button" data-undo-nutrition="${escapeHtml(entry.id)}" aria-label="Remove ${escapeHtml(entry.foodName)}">Remove</button></div>`;
     }).join("")
-    : `<div class="nutrition-empty">No meals or snacks logged for this day yet.</div>`;
+    : `<div class="nutrition-empty">No foods logged for this day yet. Search for a food and add it below.</div>`;
+  renderMealSections(entries);
+  renderFoodLogging();
+  renderSavedMeals();
+  renderCalendar();
+}
+
+function renderMealSections(entries) {
+  const sections = $("#nutrition-meal-sections");
+  if (!sections) return;
+  const meals = [
+    { id: "breakfast", label: "Breakfast", icon: "🌅" },
+    { id: "lunch", label: "Lunch", icon: "☀️" },
+    { id: "dinner", label: "Dinner", icon: "🌙" },
+    { id: "snacks", label: "Snacks", icon: "🍎" }
+  ];
+  sections.innerHTML = meals.map((meal) => {
+    const mealEntries = entries.filter((entry) => (entry.meal || "snacks") === meal.id);
+    if (!mealEntries.length) return "";
+    return `<div class="meal-section"><div class="meal-section-head"><span>${meal.icon} ${meal.label}</span><strong>${mealEntries.length}</strong></div>${mealEntries.map((entry) => `<div class="meal-entry"><span>${escapeHtml(entry.foodName)}</span><small>${escapeHtml(entry.servingLabel)} × ${entry.quantity}</small><strong>${entry.calories} kcal</strong></div>`).join("")}</div>`;
+  }).join("") || `<div class="meal-section-empty">Nothing logged in this meal yet.</div>`;
+}
+
+function renderFoodLogging() {
+  const query = ($("#food-search")?.value || "").trim();
+  const results = nutritionFoodOptions(query).slice(0, 30);
+  const resultsContainer = $("#food-results");
+  if (!resultsContainer) return;
+  resultsContainer.innerHTML = results.length
+    ? results.map((food) => `<button class="food-result" type="button" data-food-id="${escapeHtml(food.id)}"><span class="food-result-name">${escapeHtml(food.name)}</span><span class="food-result-cat">${escapeHtml((FOOD_CATEGORIES.find((c) => c.id === food.category) || {}).label || food.category)}</span></button>`).join("")
+    : `<div class="food-empty">No foods found. Try a different search or add a custom food.</div>`;
+  resultsContainer.querySelectorAll("[data-food-id]").forEach((button) => button.addEventListener("click", () => {
+    selectedFoodId = button.dataset.foodId;
+    renderFoodLogging();
+    renderFoodPortionPicker();
+  }));
+  renderFoodPortionPicker();
+}
+
+function renderFoodPortionPicker() {
+  const picker = $("#food-portion-picker");
+  if (!picker) return;
+  const food = SA_FOOD_DATABASE.find((item) => item.id === selectedFoodId) || (state.customFoods || []).find((item) => item.id === selectedFoodId);
+  if (!food) {
+    picker.innerHTML = "";
+    $("#food-amount-preview").innerHTML = "";
+    return;
+  }
+  const portions = food.servingSizes || [];
+  picker.innerHTML = portions.map((portion) => `<button type="button" class="portion-chip${portion.id === selectedPortionId ? " active" : ""}" data-portion-id="${escapeHtml(portion.id)}">${escapeHtml(portion.label)}</button>`).join("");
+  picker.querySelectorAll("[data-portion-id]").forEach((button) => button.addEventListener("click", () => {
+    selectedPortionId = button.dataset.portionId;
+    renderFoodPortionPicker();
+    updateFoodPreview();
+  }));
+  updateFoodPreview();
+}
+
+function updateFoodPreview() {
+  const preview = $("#food-amount-preview");
+  if (!preview) return;
+  const food = SA_FOOD_DATABASE.find((item) => item.id === selectedFoodId) || (state.customFoods || []).find((item) => item.id === selectedFoodId);
+  if (!food) { preview.innerHTML = ""; return; }
+  const quantity = Math.max(1, Math.floor(Number($("#food-quantity")?.value) || 1));
+  const { amount, serving } = nutritionAmountForFood(food, selectedPortionId, quantity);
+  const values = nutritionValuesForFood(food, amount);
+  preview.innerHTML = `<strong>${values.calories} kcal</strong><span>Protein ${values.protein} g · Carbs ${values.carbs} g · Fat ${values.fat} g</span><small>${amount}${food.unit === "ml" ? "ml" : "g"} · ${quantity} × ${escapeHtml(serving?.label || "custom")}</small>`;
+}
+
+function addSelectedFood() {
+  const food = SA_FOOD_DATABASE.find((item) => item.id === selectedFoodId) || (state.customFoods || []).find((item) => item.id === selectedFoodId);
+  if (!food) { $("#food-error").textContent = "Choose a food first."; return; }
+  const quantity = Math.max(1, Math.floor(Number($("#food-quantity")?.value) || 1));
+  const portionId = selectedPortionId || (food.servingSizes || [])[0]?.id || "custom";
+  if (portionId === "custom" && !$("#food-custom-amount")?.value) { $("#food-error").textContent = "Enter a custom amount."; return; }
+  if (portionId === "custom") {
+    const customAmount = Number($("#food-custom-amount").value);
+    if (!Number.isFinite(customAmount) || customAmount <= 0) { $("#food-error").textContent = "Enter a valid custom amount."; return; }
+  }
+  const entry = buildNutritionEntry(food, portionId, quantity, selectedDate, $("#food-meal")?.value || "snacks", portionId === "custom" ? Number($("#food-custom-amount")?.value) : null);
+  if (!entry.amount) { $("#food-error").textContent = "Enter a valid portion amount."; return; }
+  state.nutritionEntries.push(entry);
+  $("#food-error").textContent = "";
+  $("#food-quantity").value = "1";
+  renderNutrition();
+}
+
+function renderSavedMeals() {
+  const container = $("#saved-meals-list");
+  if (!container) return;
+  const allFoods = [...SA_FOOD_DATABASE, ...(state.customFoods || [])];
+  container.innerHTML = (state.savedMeals || []).length
+    ? state.savedMeals.map((meal) => {
+      const foods = meal.foods.map((foodId) => allFoods.find((food) => food.id === foodId)).filter(Boolean);
+      const totals = nutritionTotals(foods.map((food) => buildNutritionEntry(food, "one", 1, selectedDate, "snacks")));
+      return `<div class="saved-meal-card"><div class="saved-meal-copy"><strong>${escapeHtml(meal.name)}</strong><small>${foods.length} ${foods.length === 1 ? "food" : "foods"} · ${totals.calories} kcal</small></div><div class="saved-meal-actions"><button class="button button-secondary" type="button" data-use-meal="${escapeHtml(meal.id)}">Use</button><button class="remove-exercise" type="button" data-delete-meal="${escapeHtml(meal.id)}" aria-label="Delete ${escapeHtml(meal.name)}">×</button></div></div>`;
+    }).join("")
+    : `<div class="nutrition-empty">No saved meals yet. Add foods to a meal and save it here.</div>`;
+  container.querySelectorAll("[data-use-meal]").forEach((button) => button.addEventListener("click", () => {
+    const meal = (state.savedMeals || []).find((item) => item.id === button.dataset.useMeal);
+    if (!meal) return;
+    const allFoods = [...SA_FOOD_DATABASE, ...(state.customFoods || [])];
+    meal.foods.forEach((foodId) => {
+      const food = allFoods.find((item) => item.id === foodId);
+      if (food) state.nutritionEntries.push(buildNutritionEntry(food, "one", 1, selectedDate, "snacks"));
+    });
+    renderNutrition();
+  }));
+  container.querySelectorAll("[data-delete-meal]").forEach((button) => button.addEventListener("click", () => {
+    state.savedMeals = (state.savedMeals || []).filter((meal) => meal.id !== button.dataset.deleteMeal);
+    renderNutrition();
+  }));
 }
 
 function renderRecent(sessions) {
@@ -1850,9 +2275,19 @@ $("#nutrition-view").addEventListener("click", async (event) => {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     date,
     type,
+    size,
+    meal: type === "meal" ? (size === "small" ? "breakfast" : size === "medium" ? "lunch" : "dinner") : "snacks",
+    foodName: "General meal",
+    servingLabel: size || "snack",
+    quantity: 1,
+    amount: 0,
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    category: "other",
     createdAt: new Date().toISOString()
   };
-  if (type === "meal") entry.size = size;
   state.nutritionEntries.push(entry);
   $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = true; });
   try {
@@ -1868,6 +2303,53 @@ $("#nutrition-view").addEventListener("click", async (event) => {
   renderNutrition();
   renderCalendar();
   renderSelectedDay();
+});
+$("#food-search").addEventListener("input", () => renderFoodLogging());
+$("#food-quantity").addEventListener("input", updateFoodPreview);
+$("#food-meal").addEventListener("change", () => { /* no-op */ });
+$("#food-add").addEventListener("click", addSelectedFood);
+$("#food-custom-name").addEventListener("input", () => {
+  const name = $("#food-custom-name").value.trim();
+  const calories = Number($("#food-custom-calories").value);
+  const protein = Number($("#food-custom-protein").value);
+  const carbs = Number($("#food-custom-carbs").value);
+  const fat = Number($("#food-custom-fat").value);
+  if (name && [calories, protein, carbs, fat].every((value) => Number.isFinite(value))) {
+    $("#food-custom-preview").textContent = `${Math.round(calories)} kcal per 100 g · ${protein} g protein · ${carbs} g carbs · ${fat} g fat`;
+  } else {
+    $("#food-custom-preview").textContent = "Enter all nutritional values per 100 g.";
+  }
+});
+$("#food-create-custom").addEventListener("click", async () => {
+  const name = $("#food-custom-name").value.trim();
+  const calories = Number($("#food-custom-calories").value);
+  const protein = Number($("#food-custom-protein").value);
+  const carbs = Number($("#food-custom-carbs").value);
+  const fat = Number($("#food-custom-fat").value);
+  if (!name || ![calories, protein, carbs, fat].every((value) => Number.isFinite(value) && value >= 0)) {
+    $("#food-error").textContent = "Enter a food name and valid per-100g nutrition values.";
+    return;
+  }
+  const id = `custom-${Date.now()}`;
+  const previousCustomFoods = [...state.customFoods];
+  state.customFoods.push({ id, name, category: "other", per100g: { calories, protein, carbs, fat }, unit: "g", servingSizes: [ { id: "custom", label: "Custom (g)", grams: 0 } ] });
+  try {
+    await saveState();
+  } catch (error) {
+    state.customFoods = previousCustomFoods;
+    $("#food-error").textContent = error.message || "The custom food could not be saved.";
+    return;
+  }
+  selectedFoodId = id;
+  selectedPortionId = "custom";
+  $("#food-error").textContent = "";
+  $("#food-custom-name").value = "";
+  $("#food-custom-calories").value = "";
+  $("#food-custom-protein").value = "";
+  $("#food-custom-carbs").value = "";
+  $("#food-custom-fat").value = "";
+  renderFoodLogging();
+  renderFoodPortionPicker();
 });
 $("#toggle-rest-day").addEventListener("click", async () => {
   const today = dateFromKey(localDate(new Date()));
@@ -2025,6 +2507,13 @@ $("#edit-profile").addEventListener("click", () => {
   form.elements.benchPressMax.value = profile.benchPressMax || "";
   form.elements.bicepCurlMax.value = profile.bicepCurlMax || "";
   form.elements.squatMax.value = profile.squatMax || "";
+  form.elements.gender.value = profile.gender || "Male";
+  form.elements.age.value = profile.age || "";
+  form.elements.activityLevel.value = profile.activityLevel || "sedentary";
+  form.elements.weightGoal.value = profile.weightGoal || "maintain";
+  form.elements.gainSurplus.value = profile.calorieSurplus ?? 300;
+  form.elements.lossDeficit.value = profile.calorieDeficit ?? 400;
+  form.elements.calorieTarget.value = profile.calorieTarget || "";
   $("#profile-modal-title").textContent = "Update your profile.";
   $("#profile-submit-label").textContent = "Save changes";
   $("#profile-error").textContent = "";
@@ -2144,7 +2633,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const form = event.currentTarget;
   const formData = new FormData(form);
   const creatingAccount = !isAuthenticated;
-  const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax"];
+  const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax", "age", "gainSurplus", "lossDeficit"];
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
   const passwordConfirm = String(formData.get("passwordConfirm") || "");
@@ -2159,6 +2648,13 @@ $("#profile-form").addEventListener("submit", async (event) => {
     benchPressMax: Number(formData.get("benchPressMax")),
     bicepCurlMax: Number(formData.get("bicepCurlMax")),
     squatMax: Number(formData.get("squatMax")),
+    gender: String(formData.get("gender") || ""),
+    age: Number(formData.get("age") || 0),
+    activityLevel: String(formData.get("activityLevel") || "sedentary"),
+    weightGoal: String(formData.get("weightGoal") || "maintain"),
+    calorieSurplus: Number(formData.get("gainSurplus") || 0),
+    calorieDeficit: Number(formData.get("lossDeficit") || 0),
+    calorieTarget: Number(formData.get("calorieTarget") || 0),
     avatar: selectedAvatar,
     createdAt: state.profile?.createdAt || localDate(new Date())
   };
@@ -2168,6 +2664,22 @@ $("#profile-form").addEventListener("submit", async (event) => {
   }
   if (nextProfile.height < 80 || nextProfile.height > 250 || nextProfile.weight < 1 || nextProfile.weight > 500) {
     $("#profile-error").textContent = "Check your height and weight values, then try again.";
+    return;
+  }
+  if (nextProfile.age < 10 || nextProfile.age > 120) {
+    $("#profile-error").textContent = "Enter an age between 10 and 120 years.";
+    return;
+  }
+  if (!nextProfile.gender || !ACTIVITY_LEVELS.some((level) => level.id === nextProfile.activityLevel)) {
+    $("#profile-error").textContent = "Choose a gender and an activity level.";
+    return;
+  }
+  if (!["maintain", "gain", "lose"].includes(nextProfile.weightGoal)) {
+    $("#profile-error").textContent = "Choose a weight goal.";
+    return;
+  }
+  if (nextProfile.calorieTarget > 0 && (nextProfile.calorieTarget < 100 || nextProfile.calorieTarget > 10000)) {
+    $("#profile-error").textContent = "Custom calorie target must be between 100 and 10000 kcal.";
     return;
   }
   if (["benchPressMax", "bicepCurlMax", "squatMax"].some((key) => nextProfile[key] < 1 || nextProfile[key] > 1000)) {
