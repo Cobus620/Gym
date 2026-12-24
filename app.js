@@ -89,8 +89,8 @@ const RANK_EXERCISE_GROUPS = [
 ];
 const RANK_RELEVANT_NAMES = new Set();
 RANK_PRESETS.forEach((preset) => {
-  rankRelevantNames.add(preset.exercise);
-  (preset.legacyExercises || []).forEach((name) => rankRelevantNames.add(name));
+  RANK_RELEVANT_NAMES.add(preset.exercise);
+  (preset.legacyExercises || []).forEach((name) => RANK_RELEVANT_NAMES.add(name));
 });
 const RANKS = [
   { id: "sleeper", name: "Novice", threshold: 0, symbol: "◌", kicker: "RANK 01 · THE BEGINNING", motto: "Every journey begins with a first step." },
@@ -1502,7 +1502,7 @@ function renderProfile() {
 
 function renderLevelUp() {
   const maxHistory = [...state.maxEntries]
-    .filter((entry) => rankRelevantNames.has(maxEntryExercise(entry)))
+    .filter((entry) => RANK_RELEVANT_NAMES.has(maxEntryExercise(entry)))
     .sort((a, b) => (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""))
     .slice(0, 8);
   $("#max-history").innerHTML = maxHistory.map((entry) => {
