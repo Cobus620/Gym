@@ -1809,7 +1809,25 @@ function renderSavedSessions() {
   }).join("");
 }
 
+const viewBackgrounds = {
+  "progress": "backgrounds/Sapphire.webp",
+  "level-up": "backgrounds/Gold.webp",
+  "saved-sessions": "backgrounds/Violet.webp",
+  "nutrition": "backgrounds/Emerald.webp",
+  "goals": "backgrounds/Cyan.webp",
+  "profile": "backgrounds/Fuchsia.webp",
+  "overview": "Background1.4.webp"
+};
+const backdropImage = $(".wolf-art");
+backdropImage.addEventListener("error", () => {
+  if (backdropImage.getAttribute("src") !== viewBackgrounds.overview) {
+    backdropImage.src = viewBackgrounds.overview;
+  }
+});
+
 function showView(viewName) {
+  const background = viewBackgrounds[viewName] || viewBackgrounds.overview;
+  if (backdropImage.getAttribute("src") !== background) backdropImage.src = background;
   const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
