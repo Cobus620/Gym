@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=15" />
+    <link rel="stylesheet" href="styles.css?v=16" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -149,7 +149,8 @@
                 <span class="date-badge" id="selected-date-badge"></span>
               </div>
               <div class="selected-day-content" id="selected-day-content"></div>
-              <button class="button button-secondary full-button" id="log-selected-day"><span>＋</span> Log this day</button>
+              <button class="button button-secondary full-button" id="log-selected-day"><span>＋</span> Log workout</button>
+              <button class="button button-secondary full-button" id="log-day-food" type="button"><span>＋</span> Log food</button>
               <button class="button button-secondary full-button rest-day-button" id="toggle-rest-day" type="button"><span>◷</span> <span id="toggle-rest-label">Plan rest day</span></button>
             </section>
           </div>
@@ -296,6 +297,7 @@
               </form>
               <div id="n-recipe-list"></div>
             </section>
+            <div id="n-picker-home" hidden></div>
             <section class="panel" id="n-picker">
               <div class="n-head"><h2 id="n-picker-title">Log food</h2><button class="n-link" data-n="custom">＋ Custom food</button></div>
               <form id="n-log">
@@ -392,18 +394,21 @@
               <div class="shop-switch">
                 <button id="see-portraits" aria-pressed="true" aria-controls="portrait-shop">Avatars · 17</button>
                 <button id="see-walls" aria-pressed="false" aria-controls="wall-section">Backgrounds · 5</button>
+                <button id="see-owned" aria-pressed="false" aria-controls="portrait-shop wall-section">My items</button>
               </div>
             </div>
+            <p id="collection-info" hidden></p>
             <p id="shop-note" role="status"></p>
-            <div id="portrait-shop"><div id="gem-shop"></div></div>
+            <div id="portrait-shop"><h3 id="owned-avatars" hidden>Avatars</h3><div id="gem-shop"></div></div>
             <div id="wall-section" hidden>
+              <h3 id="owned-backgrounds" hidden>Backgrounds</h3>
               <div class="n-head">
                 <label class="field">APPLY TO<select id="wall-target">
                   <option value="all">All tabs</option>
                 </select></label>
                 <button class="button button-secondary" id="restore-walls">Restore originals</button>
               </div>
-              <p>Tap any background to preview it. Buy once and use it on any tab.</p>
+              <p id="wall-tip">Tap any background to preview it. Buy once and use it on any tab.</p>
               <div id="wall-shop"></div>
             </div>
           </section>
@@ -539,6 +544,11 @@
       </form>
     </dialog>
 
+    <dialog class="modal" id="n-day-dialog" aria-labelledby="n-day-heading">
+      <div class="n-head"><h2 id="n-day-heading"></h2>
+        <button type="button" class="icon-button" id="n-day-close" aria-label="Close food log">×</button>
+      </div>
+    </dialog>
     <dialog class="modal session-modal" id="session-modal">
       <form class="modal-form" id="session-form">
         <div class="modal-top"><span class="modal-kicker">TRAINING LOG</span><button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button></div>
@@ -598,8 +608,8 @@
 
     <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=2"></script>
-    <script src="./nutrition.js?v=4"></script>
+    <script src="./nutrition.js?v=5"></script>
     <script src="./friends.js?v=2"></script>
-    <script src="./app.js?v=26"></script>
+    <script src="./app.js?v=27"></script>
   </body>
 </html>

@@ -307,6 +307,8 @@ const Nutrition = (() => {
     draw();
   }
   function clear() {
+    if (el("day-dialog").open) el("day-dialog").close();
+    returnPicker();
     closeRecipe();
     el("recipe-list").replaceChildren();
     selected = 0;
@@ -325,6 +327,20 @@ const Nutrition = (() => {
     el("item").hidden = true;
     selectedDate = today();
     visibleMonth = new Date();
+  }
+  // Keep a single picker and one save path for Overview and Nutrition.
+  function returnPicker() {
+    if (el("picker").parentElement === el("day-dialog")) el("picker-home").after(el("picker"));
+  }
+  function openDayFood() {
+    if (pending || !isAuthenticated || !state.profile) return;
+    resetPicker();
+    el("custom").open = false;
+    el("day-heading").textContent = "Food · " + formatDate(selectedDate);
+    el("day-dialog").appendChild(el("picker"));
+    el("day-dialog").showModal();
+    el("day-dialog").scrollTop = 0;
+    el("search").focus({preventScroll:true});
   }
   function scroll(id) {
     el(id).scrollIntoView({block:"start"});
@@ -377,7 +393,8 @@ const Nutrition = (() => {
     },() => {
       resetPicker();
       el("copy").hidden = true;
-      scroll("top");
+      if (el("day-dialog").open) el("day-dialog").close();
+      else scroll("top");
     });
   }
   function template(items) {
@@ -492,6 +509,12 @@ const Nutrition = (() => {
     activity.innerHTML = option("","Select activity level")+M.activities.map(([name],i)=>option(i,name)).join("");
     $("#activity-guide").innerHTML = M.activities.map(([name,desc])=>'<div><b>'+name+'</b> · '+desc+'</div>').join("");
     $("#nutrition-view").addEventListener("click",click);
+    $("#log-day-food").addEventListener("click",openDayFood);
+    el("day-dialog").addEventListener("click",click);
+    el("day-close").addEventListener("click",()=>el("day-dialog").close());
+    el("day-dialog").addEventListener("close",()=>{
+      if (!el("day-dialog").open) returnPicker();
+    });
     $("#nutrition-date").addEventListener("change",e=>go(e.target.value));
     el("search").addEventListener("input",results);
     el("search").addEventListener("focus",results);

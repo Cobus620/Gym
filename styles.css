@@ -804,3 +804,22 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   .shop-switch button { flex:auto; padding:10px 5px; font-size:12px; }
   #wall-shop article .button { width:100%; }
 }
+
+#log-day-food { margin-top:8px; }
+#n-day-dialog { width:min(94vw,630px); padding:16px; }
+#n-day-dialog > .n-head { margin-bottom:10px; }
+#n-day-dialog h2 { font-size:18px; margin:0; }
+#n-day-dialog #n-picker { padding:0; background:none; border:none; }
+#n-day-dialog [hidden], #shop-panel [hidden] { display:none !important; }
+#n-day-dialog :is(.field, input, select) { min-width:0; }
+#n-day-dialog :is(input,select) { font-size:16px; }
+#n-day-dialog .button { min-height:42px; }
+#n-day-dialog #n-results { max-height:min(38vh,320px); }
+#shop-panel h3 { margin:20px 0 12px; }
+.wall-usage { color:#c7d2cc; padding:0 12px 14px; font-size:13px; }
+#shop-panel [data-unequip] { color:#f5c5b8; }
+.shop-switch { flex-wrap:wrap; }
+@media(max-width:600px) {
+  .shop-switch { width:100%; }
+  .shop-switch button { flex:1 1 90px; padding:10px 4px; }
+}
