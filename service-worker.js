@@ -1,12 +1,12 @@
-const CACHE_NAME = "rise-app-shell-v25";
+const CACHE_NAME = "rise-app-shell-v26";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=8",
+  "./styles.css?v=9",
   "./foods.js?v=1",
   "./nutrition-model.js?v=2",
   "./nutrition.js?v=3",
-  "./app.js?v=18",
+  "./app.js?v=19",
   "./firebase-client.js",
   "./Background1.4.webp",
   "./backgrounds/Sapphire.webp",
@@ -31,7 +31,9 @@ const APP_SHELL = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL.map(path =>
+        new Request(new URL(path, self.registration.scope), { cache: "reload" })
+      )))
       .then(() => self.skipWaiting())
   );
 });
@@ -46,26 +48,19 @@ self.addEventListener("activate", (event) => {
   ]));
 });
 
+const shellUrls = new Set(APP_SHELL.map(path => new URL(path,self.registration.scope).href));
+const entryPages = new Set(["./","./index.html"].map(path => new URL(path,self.registration.scope).pathname));
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  // Serve only the versioned app shell. Account and auth traffic never enters this cache.
+  const entry = request.mode === "navigate" && entryPages.has(url.pathname);
+  if (!entry && !shellUrls.has(url.href)) return;
   event.respondWith((async () => {
-    let response;
-    try {
-      response = await fetch(request);
-    } catch (networkError) {
-      const cached = await caches.match(request);
-      if (cached) return cached;
-      throw networkError;
-    }
-    if (response.ok) {
-      try {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(request, response.clone());
-      } catch (cacheError) {
-        console.error("Could not update the RISE offline app shell.", cacheError);
-      }
-    }
-    return response;
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(entry ? "./index.html" : request);
+    return cached || fetch(request);
   })());
 });

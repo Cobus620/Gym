@@ -13,8 +13,8 @@
     <link rel="apple-touch-icon" href="icon-192.png?v=7" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -62,11 +62,11 @@
           <div class="breadcrumb"><span>RISE</span><span class="crumb-slash">/</span><strong id="page-title">Overview</strong></div>
           <div class="topbar-right">
             <span class="today-label" id="today-label"></span>
-            <span class="sync-status" id="sync-status" hidden></span>
             <button class="button button-secondary install-app-button" id="install-app" type="button" hidden>Install app</button>
             <button class="button button-primary top-log-button" id="open-session"><span>＋</span> Log session</button>
           </div>
         </header>
+        <div class="sync-status" id="sync-status" role="status" hidden></div>
 
         <section class="view active" id="overview-view">
           <div class="welcome-row">
@@ -369,6 +369,7 @@
                 <div><span>CURRENT RANK</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
               </div>
               <p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
+              <p id="offline-access" role="status"></p>
               <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
               <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
             </section>
@@ -429,7 +430,7 @@
             <label class="field">PASSWORD<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
             <label class="field">CONFIRM PASSWORD<input name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
           </div>
-          <label class="remember-device"><input id="remember-new-device" name="rememberNewDevice" type="checkbox" /><span>Keep me logged in on this device</span></label>
+          <label class="remember-device"><input id="remember-new-device" name="rememberNewDevice" type="checkbox" /><span>Keep me logged in for offline access on this device</span></label>
         </div>
         <div class="modal-error" id="profile-error" role="alert"></div>
         <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
@@ -446,7 +447,7 @@
         <p class="modal-intro" id="auth-description">Use the same email and password on your computer and phone.</p>
         <label class="field" for="auth-email">EMAIL ADDRESS<input id="auth-email" name="email" type="email" maxlength="254" autocomplete="username" required /></label>
         <label class="field" for="auth-password">ACCOUNT PASSWORD<input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required /></label>
-        <label class="remember-device" id="remember-login-field"><input id="remember-login" name="rememberLogin" type="checkbox" /><span>Keep me logged in on this device</span></label>
+        <label class="remember-device" id="remember-login-field"><input id="remember-login" name="rememberLogin" type="checkbox" /><span>Keep me logged in for offline access on this device</span></label>
         <label class="field auth-confirm-field" id="auth-confirm-field" for="auth-password-confirm" hidden>CONFIRM NEW PASSWORD<input id="auth-password-confirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" /></label>
         <div class="modal-error" id="auth-error" role="alert"></div>
         <button class="button button-primary modal-submit" id="auth-submit" type="submit"><span id="auth-submit-label">Log in</span><span>→</span></button>
@@ -516,6 +517,6 @@
     <script src="./foods.js?v=1"></script>
     <script src="./nutrition-model.js?v=2"></script>
     <script src="./nutrition.js?v=3"></script>
-    <script src="./app.js?v=18"></script>
+    <script src="./app.js?v=19"></script>
   </body>
 </html>

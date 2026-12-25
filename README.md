@@ -6,11 +6,17 @@ The installed app icons use transparent safe-area padding around `Wolf2UP.ico` s
 
 ## Run it
 
-Visit the HTTPS website, or serve this folder from `localhost` while developing (for example, with VS Code Live Server). Do not open `index.html` directly as a `file://` URL: browsers block Firebase module imports from local files. Use **Install app** on the HTTPS website to install RISE. Create an account with an email address and password, then use those same credentials on your computer, phone, or other devices. RISE keeps a cloud copy of the encrypted account data in Firebase. Enable **Keep me logged in on this device** to remember the login on that browser; the non-extractable encryption key is stored locally, not the password. Anyone using that browser profile can reopen the account until you choose **Sign out and lock** in your profile.
+Visit the HTTPS website, or serve this folder from `localhost` while developing (for example, with VS Code Live Server). Do not open `index.html` directly as a `file://` URL: browsers block Firebase module imports from local files. Use **Install app** on the HTTPS website to install RISE. Create an account with an email address and password, then use those same credentials on your computer, phone, or other devices. RISE keeps a cloud copy of the encrypted account data in Firebase. Enable **Keep me logged in for offline access on this device** to remember the login on that browser; the non-extractable encryption key is stored locally, not the password. Anyone using that browser profile can reopen the account until you choose **Sign out and lock** in your profile.
 
 The password derives a key used to encrypt training data with AES-GCM before it is sent to Firestore; Firebase stores only the encrypted vault, while Firebase Authentication stores the sign-in email. The password itself is never saved. There is no password reset: if a password is forgotten, the encrypted training data cannot be recovered, even if the Firebase account password is reset. Existing unencrypted RISE data can still be secured from the login screen.
 
 RISE uses Firebase Authentication and Cloud Firestore on the Firebase Spark plan. The Firestore database is in Johannesburg (`africa-south1`) and is eligible for the free tier. Firebase quotas and pricing limits still apply. The Firestore rules are kept in [`firestore.rules`](./firestore.rules) and allow each signed-in user to access only their own document. Saves use a revision check to prevent a device from silently overwriting newer changes from another device; if that happens, sign out and log in again before trying the change again.
+
+## Working offline
+
+Sign in once online on a trusted device, select **Keep me logged in for offline access on this device** and wait for **My profile** to say the device is ready. Use the same app or browser profile when reopening offline. Anyone using that browser profile can reopen a remembered account. Sign out to lock it.
+
+The service worker stores the app shell. Existing accounts save changes to an encrypted local queue before uploading. RISE retries when the network returns, when the app resumes and after temporary network failures. If closed, reopen RISE to sync. Keep the app open until it confirms that changes synced. Do not clear browser storage with pending changes. Initial login and creating an account need internet access.
 
 ## How ranks work
 
@@ -58,4 +64,4 @@ Values in `foods.js` are per 100 g or 100 ml, in the order kcal, protein, carboh
 
 Food values are captured on each entry. Custom foods, favourites, reusable meals, dated targets and logs stay inside the existing account vault. The app still uses one Firestore document per account, so long histories are subject to [Firestore size limits](https://firebase.google.com/docs/firestore/quotas). Offline writes are queued per account. If cloud and pending revisions diverge, the pending encrypted copy is archived locally under the account's pending key with a conflict timestamp on login. It has no automatic merge or in-app restore. Keep browser data intact if a conflict is reported. Sign-in needs a connection.
 
-Run `node --test tests/nutrition.test.cjs` from the project directory. The browser app itself needs no build step.
+Run `node --test tests/*.test.cjs` from the project directory. The browser app itself needs no build step.

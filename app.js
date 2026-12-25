@@ -180,12 +180,26 @@ const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
   ? new URL("./firebase-client.js", appScriptUrl).href
   : new URL("./firebase-client.js", document.baseURI).href;
-const cloudClientPromise = import(firebaseClientUrl).catch((error) => {
-  if (location.protocol === "file:") {
-    throw new Error("RISE must be opened over HTTPS or localhost. Your browser blocks Firebase modules when the app is opened directly from a file.");
+// Loading the app and opening a remembered vault must not require the Firebase CDN.
+let clientPromise;
+function cloudClient() {
+  if (!navigator.onLine) throw new Error("Connect to the internet to sign in or create an account.");
+  if (!clientPromise) {
+    clientPromise = import(firebaseClientUrl).then(async cloud => {
+      // Complete an offline sign-out before reusing the Firebase client.
+      if (!localStorage.getItem(REMEMBERED_ACCOUNT_KEY) && !isAuthenticated) {
+        const user = await getCurrentFirebaseUser(cloud);
+        if (user) await cloud.signOut(cloud.auth);
+      }
+      return cloud;
+    }).catch(error => {
+      clientPromise = null;
+      throw error;
+    });
   }
-  throw error;
-});
+  return clientPromise;
+}
+
 let selectedDate = localDate(new Date());
 let visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let draftExercises = [];
@@ -294,6 +308,29 @@ function clearPending(id) {
 }
 
 let writingVault = false;
+let uploading = false;
+let syncProblem = "";
+let syncTimer;
+let retryDelay = 5000;
+let lastSynced = 0;
+
+function scheduleSync(delay = 0) {
+  clearTimeout(syncTimer);
+  if (navigator.onLine && activeAccountId && isAuthenticated && pendingFor(activeAccountId)) {
+    syncTimer = setTimeout(syncPendingVault, delay);
+  }
+}
+
+function cacheSyncedAccount(account, vault, revision) {
+  account.vault = vault;
+  account.revision = revision;
+  try { persistAccounts(); } catch (error) {
+    console.warn("Could not update this device’s encrypted account cache.", error);
+    return false;
+  }
+  return true;
+}
+
 async function saveState() {
   if (writingVault) throw new Error("A save is in progress. Please try again in a moment.");
   writingVault = true;
@@ -301,6 +338,8 @@ async function saveState() {
     return await writeVault();
   } finally {
     writingVault = false;
+    scheduleSync();
+    updateSyncStatus();
   }
 }
 
@@ -311,10 +350,6 @@ async function writeVault() {
   if (!key || !salt || !id) throw new Error("Unlock your RISE account before saving changes.");
   const account = accounts.find(item => item.id === id);
   if (!account) throw new Error("The active RISE account could not be found.");
-  const existing = pendingFor(id);
-  if (existing && existing.vault.ciphertext !== vaultRecord.ciphertext) {
-    throw new Error("Another tab has unsynced edits. Reopen this account before saving.");
-  }
   const iv = window.crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await window.crypto.subtle.encrypt(
     { name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(state))
@@ -324,49 +359,111 @@ async function writeVault() {
     ciphertext: encodeBytes(new Uint8Array(ciphertext))
   };
   if (id !== activeAccountId || key !== sessionKey) throw new Error("This account was locked.");
-  let synced = false;
+  const existing = pendingFor(id);
+  if (existing && existing.vault.ciphertext !== vaultRecord.ciphertext) {
+    throw new Error("Another tab has unsynced edits. Reopen this account before saving.");
+  }
+  // A new account must be registered in the cloud before it can be used offline.
+  if (!vaultRecord.ciphertext) {
+    cloudRevision = await saveCloudVault(id, nextVault, 0);
+    vaultRecord = nextVault;
+    cacheSyncedAccount(account, nextVault, cloudRevision);
+    return true;
+  }
+  // Each snapshot includes every earlier edit. Commit locally before network I/O.
+  const pending = {
+    accountId: id, revision: cloudRevision, vault: nextVault,
+    attempts: existing?.attempts || []
+  };
   try {
-    if (!navigator.onLine) throw new Error("Offline");
-    cloudRevision = await saveCloudVault(id, nextVault, cloudRevision);
-    clearPending(id);
-    synced = true;
-  } catch (error) {
-    if (navigator.onLine && error.message !== "Offline" && !["unavailable","network-request-failed"].includes(error.code)) throw error;
-    localStorage.setItem(pendingKey(id), JSON.stringify({accountId:id, revision:cloudRevision, vault:nextVault}));
+    localStorage.setItem(pendingKey(id), JSON.stringify(pending));
+  } catch {
+    throw new Error("Could not save on this device. Free some browser storage and try again.");
   }
-  account.vault = vaultRecord = nextVault;
-  account.label = state.profile?.name || "Athlete";
-  try { persistAccounts(); } catch (error) {
-    console.warn("Encrypted save succeeded but the local cache is full.", error);
-  }
-  updateSyncStatus();
-  return synced;
+  vaultRecord = nextVault;
+  return false;
 }
 
 async function syncPendingVault() {
   const id = activeAccountId;
-  if (!id || !isAuthenticated || writingVault || !navigator.onLine) return;
+  const key = sessionKey;
+  if (!id || !isAuthenticated || uploading || !navigator.onLine) return;
+  if (writingVault) return scheduleSync(300);
   const pending = pendingFor(id);
   if (!pending || pending.vault.ciphertext !== vaultRecord?.ciphertext) return;
-  writingVault = true;
+  uploading = true;
+  syncProblem = "";
+  updateSyncStatus();
+  let retry = false;
   try {
-    cloudRevision = await saveCloudVault(id, pending.vault, pending.revision);
-    if (pendingFor(id)?.vault.ciphertext === pending.vault.ciphertext) clearPending(id);
+    const cloud = await cloudClient();
+    const user = await getCurrentFirebaseUser(cloud);
+    if (id !== activeAccountId || key !== sessionKey) return;
+    if (user?.uid !== id) {
+      syncProblem = "Changes saved here. Sign in again to sync this account.";
+      return;
+    }
+    if (pendingFor(id)?.vault.iv !== pending.vault.iv) return;
+    // Record an attempted upload so a lost acknowledgement can be reconciled.
+    pending.attempts ||= [];
+    if (!pending.attempts.includes(pending.vault.iv)) pending.attempts.push(pending.vault.iv);
+    localStorage.setItem(pendingKey(id), JSON.stringify(pending));
+    const cached = accounts.find(item => item.id === id);
+    const base = pending.revision == null ? cached?.vault : null;
+    const revision = await saveCloudVault(id, pending.vault, pending.revision, pending.attempts, base);
+    if (id !== activeAccountId || key !== sessionKey) return;
+    const latest = pendingFor(id);
+    cloudRevision = revision;
+    const account = accounts.find(item => item.id === id);
+    if (!cacheSyncedAccount(account, pending.vault, revision)) {
+      syncProblem = "Cloud updated. Device storage is full. Free space before reopening.";
+      return;
+    }
+    if (latest?.vault.iv === pending.vault.iv) {
+      clearPending(id);
+      lastSynced = Date.now();
+      setTimeout(updateSyncStatus, 4000);
+    } else if (latest?.attempts?.includes(pending.vault.iv)) {
+      // More edits landed while the transaction was running. Send those next.
+      localStorage.setItem(pendingKey(id), JSON.stringify({
+        accountId:id, revision, vault:latest.vault
+      }));
+    }
+    retryDelay = 5000;
   } catch (error) {
+    if (id !== activeAccountId || key !== sessionKey) return;
+    if (error.code === "revision-conflict") {
+      syncProblem = "Sync paused. Another device changed this account. Your edits are saved locally.";
+    } else {
+      retry = true;
+      syncProblem = "Saved on this device. RISE will retry syncing automatically.";
+    }
     console.warn("Pending changes remain on this device.", error);
   } finally {
-    writingVault = false;
+    uploading = false;
     updateSyncStatus();
+    if (retry) {
+      scheduleSync(retryDelay);
+      retryDelay = Math.min(60000, retryDelay * 2);
+    } else if (!syncProblem && pendingFor(activeAccountId)?.vault?.iv !== pending.vault.iv) scheduleSync();
   }
 }
 
-async function loadForLogin(id) {
-  const saved = await loadCloudVault(id);
+async function loadForLogin(id, remote) {
+  const saved = remote || await loadCloudVault(id);
   const pending = pendingFor(id);
   if (!pending) return saved;
   if (pending.vault.ciphertext === saved.vault.ciphertext) {
     clearPending(id);
     return saved;
+  }
+  const sameBase = pending.revision == null &&
+    accounts.find(item => item.id === id)?.vault?.ciphertext === saved.vault.ciphertext;
+  if (sameBase || (pending.attempts?.includes(saved.vault.iv) &&
+      pending.vault.salt === saved.vault.salt && pending.revision + 1 === saved.revision)) {
+    const rebased = { accountId:id, vault:pending.vault, revision:saved.revision };
+    localStorage.setItem(pendingKey(id), JSON.stringify(rebased));
+    return rebased;
   }
   if (pending.revision !== saved.revision) {
     // Preserve both versions. Never replay a pre-upgrade or conflicting vault over cloud data.
@@ -378,17 +475,26 @@ async function loadForLogin(id) {
   return pending;
 }
 
-async function saveCloudVault(userId, vault, expectedRevision) {
-  const cloud = await cloudClientPromise;
+async function saveCloudVault(userId, vault, expectedRevision, attempts = [], cachedBase = null) {
+  const cloud = await cloudClient();
   const reference = cloud.doc(cloud.db, "users", userId);
   let nextRevision = expectedRevision;
   await cloud.runTransaction(cloud.db, async (transaction) => {
     const snapshot = await transaction.get(reference);
-    const currentRevision = snapshot.exists() ? Number(snapshot.data().revision) : 0;
-    if (currentRevision !== expectedRevision) {
-      throw new Error("This account changed on another device. Sign out and log in again before saving; this change was not synced.");
+    const remote = snapshot.exists() ? snapshot.data() : null;
+    const currentRevision = Number(remote?.revision || 0);
+    if (remote?.vault?.ciphertext === vault.ciphertext) {
+      nextRevision = currentRevision;
+      return;
+    }
+    const sameBase = cachedBase && remote?.vault?.ciphertext === cachedBase.ciphertext;
+    const acknowledged = attempts.includes(remote?.vault?.iv) &&
+      remote.vault.salt === vault.salt && currentRevision === expectedRevision + 1;
+    if (currentRevision !== expectedRevision && !acknowledged && !sameBase) {
+      throw Object.assign(new Error("This account changed on another device."), {code:"revision-conflict"});
     }
     nextRevision = currentRevision + 1;
+
     transaction.set(reference, {
       vault,
       revision: nextRevision,
@@ -399,7 +505,7 @@ async function saveCloudVault(userId, vault, expectedRevision) {
 }
 
 async function loadCloudVault(userId) {
-  const cloud = await cloudClientPromise;
+  const cloud = await cloudClient();
   const snapshot = await cloud.getDoc(cloud.doc(cloud.db, "users", userId));
   if (!snapshot.exists()) throw new Error("No RISE data was found for this account.");
   const data = snapshot.data();
@@ -588,51 +694,49 @@ async function forgetRememberedLogin(accountId) {
 }
 
 async function restoreRememberedLogin() {
-  const accountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
-  const cloud = await cloudClientPromise;
-  const user = await getCurrentFirebaseUser(cloud);
-  if (!accountId) {
-    if (user) await cloud.signOut(cloud.auth);
+  const id = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+  if (!id) {
     render();
+    if (!navigator.onLine) $("#auth-error").textContent = "Sign in online and choose Keep me logged in for offline access on this device.";
     return;
   }
-  try {
-    if (!user || user.uid !== accountId) throw new Error("The remembered cloud account is no longer signed in.");
-    const key = await loadRememberedKey(accountId);
-    if (!key) throw new Error("The remembered encryption key is unavailable.");
-    const saved = await loadForLogin(accountId);
-    const decryptedAccount = await decryptVaultWithKey(key, saved.vault);
-    cloudRevision = saved.revision;
-    activeAccountId = user.uid;
-    vaultRecord = saved.vault;
-    sessionKey = key;
-    const cachedAccount = accounts.find((item) => item.id === accountId);
-    if (cachedAccount) {
-      cachedAccount.vault = saved.vault;
-      cachedAccount.label = decryptedAccount.profile.name;
-    } else {
-      accounts.push({ id: accountId, label: decryptedAccount.profile.name, vault: saved.vault });
-    }
-    persistAccounts();
-    hydrateState(decryptedAccount);
-    isAuthenticated = true;
-    render();
-    syncPendingVault();
-  } catch (error) {
-    console.error("Could not restore the remembered RISE login.", error);
+  const key = await loadRememberedKey(id);
+  if (!key) throw new Error("The saved key is unavailable. Please sign in again.");
+  const cached = accounts.find(account => account.id === id);
+  const local = pendingFor(id) || cached;
+  let saved;
+  let timer;
+  // A connection can disappear without the browser firing an offline event.
+  if (navigator.onLine) {
     try {
-      await forgetRememberedLogin(accountId);
-    } catch (cleanupError) {
-      console.error("Could not remove the invalid remembered login.", cleanupError);
-    }
-    try {
-      if (user) await cloud.signOut(cloud.auth);
-    } catch (signOutError) {
-      console.error("Could not sign out the invalid remembered Firebase user.", signOutError);
-    }
-    render();
-    $("#auth-error").textContent = "The saved login could not be restored. Log in with your email and password.";
+      const load = async () => {
+        const cloud = await cloudClient();
+        const user = await getCurrentFirebaseUser(cloud);
+        if (user?.uid !== id) throw Object.assign(new Error("Please sign in again."), {code:"signed-out"});
+        return loadCloudVault(id);
+      };
+      const remote = await Promise.race([load(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Connection timed out.")), 6000);
+      })]);
+      saved = await loadForLogin(id, remote);
+    } catch (error) {
+      if (["signed-out","permission-denied","unauthenticated"].includes(error.code) || !local?.vault) throw error;
+    } finally { clearTimeout(timer); }
   }
+  saved ||= local;
+  if (!saved?.vault) throw new Error("Connect once to download your encrypted RISE account.");
+  const decrypted = await decryptVaultWithKey(key, saved.vault);
+  if (isAuthenticated || $("#auth-submit").disabled || localStorage.getItem(REMEMBERED_ACCOUNT_KEY) !== id || authMode !== "login" || $("#profile-modal").open) return;
+  cloudRevision = saved.revision ?? null;
+  activeAccountId = id;
+  vaultRecord = saved.vault;
+  sessionKey = key;
+  if (!cached) accounts.push({id,label:decrypted.profile.name,vault:saved.vault,revision:cloudRevision});
+  if (!pendingFor(id)) cacheSyncedAccount(cached || accounts.at(-1),saved.vault,cloudRevision);
+  hydrateState(decrypted);
+  isAuthenticated = true;
+  render();
+  scheduleSync();
 }
 
 function showInstallInstructions() {
@@ -690,8 +794,27 @@ function configureInstallButton() {
   });
 }
 
+let shellReady = false;
+function showOfflineReadiness() {
+  const hint = $("#offline-access");
+  if (!hint) return;
+  const remembered = activeAccountId && localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === activeAccountId;
+  const saved = accounts.find(account => account.id === activeAccountId);
+  const cached = saved?.vault?.ciphertext || pendingFor(activeAccountId)?.vault;
+  hint.textContent = !isAuthenticated ? "" :
+    !("serviceWorker" in navigator) ? "This browser cannot reopen RISE offline." :
+    !remembered ? "To reopen offline, sign in online with Keep me logged in selected on this device." :
+    !cached ? "Account data unavailable on this device. Connect and sign in again." :
+    shellReady ? "Ready for offline use on this device." :
+    "Waiting for the offline download. Stay connected until it finishes.";
+}
+
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  navigator.serviceWorker.ready.then(() => {
+    shellReady = true;
+    showOfflineReadiness();
+  });
   navigator.serviceWorker.register("./service-worker.js").catch((error) => {
     console.error("Could not register the RISE offline app shell.", error);
   });
@@ -720,9 +843,14 @@ function updateSyncStatus() {
   const status = $("#sync-status");
   if (!status) return;
   const pending = Boolean(pendingFor(activeAccountId));
-  status.hidden = navigator.onLine && !pending;
-  status.className = `sync-status ${pending ? "sync-pending" : "sync-online"}`;
-  status.textContent = pending ? "Offline changes waiting to sync" : navigator.onLine ? "Synced" : "Offline";
+  const message = !isAuthenticated ? "" :
+    !navigator.onLine ? (pending ? "Offline · Saved here. Changes will sync when you reconnect." : "Offline · Changes will be saved on this device.") :
+    syncProblem || (pending ? (uploading ? "Syncing changes…" : "Saved here · Waiting to sync") :
+    Date.now() - lastSynced < 3800 ? "All changes synced" : "");
+  status.hidden = !message;
+  status.className = "sync-status " + (pending || !navigator.onLine || syncProblem ? "sync-pending" : "sync-online");
+  status.textContent = message;
+  showOfflineReadiness();
 }
 
 function showAuthModal(mode) {
@@ -1986,12 +2114,17 @@ $("#lock-account").addEventListener("click", async () => {
     lockError = error;
   }
   try {
-    const cloud = await cloudClientPromise;
-    await cloud.signOut(cloud.auth);
+    if (clientPromise || navigator.onLine) {
+      const cloud = await (clientPromise || cloudClient());
+      await cloud.signOut(cloud.auth);
+    }
   } catch (error) {
     console.error("Could not sign out of Firebase.", error);
     lockError = lockError || error;
   }
+  clearTimeout(syncTimer);
+  syncProblem = "";
+  lastSynced = 0;
   isAuthenticated = false;
   activeAccountId = null;
   vaultRecord = null;
@@ -2089,7 +2222,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
   let loginCompleted = false;
   submitButton.disabled = true;
   try {
-    const cloud = await cloudClientPromise;
+    const cloud = await cloudClient();
     await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
     if (migrating) {
       if (!migrationData || !migrationData.profile) {
@@ -2123,9 +2256,10 @@ $("#auth-form").addEventListener("submit", async (event) => {
       const cachedAccount = accounts.find((account) => account.id === signedInUser.uid);
       if (cachedAccount) {
         cachedAccount.vault = saved.vault;
+        cachedAccount.revision = saved.revision;
         cachedAccount.label = state.profile.name;
       } else {
-        accounts.push({ id: signedInUser.uid, label: state.profile.name, vault: saved.vault });
+        accounts.push({ id: signedInUser.uid, label: state.profile.name, vault: saved.vault, revision: saved.revision });
       }
       persistAccounts();
       loginCompleted = true;
@@ -2148,7 +2282,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
     console.warn("RISE account unlock or migration did not complete.", error);
     if (signedInUser && !migrating && !loginCompleted) {
       try {
-        const cloud = await cloudClientPromise;
+        const cloud = await cloudClient();
         await cloud.signOut(cloud.auth);
       } catch (signOutError) {
         console.error("Could not clear the incomplete Firebase login.", signOutError);
@@ -2234,7 +2368,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   try {
     if (creatingAccount) {
-      const cloud = await cloudClientPromise;
+      const cloud = await cloudClient();
       await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
       let user = cloud.auth.currentUser;
       if (!user || user.email?.toLowerCase() !== email.toLowerCase()) {
@@ -2566,9 +2700,15 @@ renderExerciseOptions($("#exercise-name"));
 renderExerciseOptions($("#max-exercise"));
 updateExerciseLoadControls(true);
 updateMaxFields();
-window.addEventListener("online", () => {
+function retryConnection() {
+  if (!navigator.onLine) return;
   updateSyncStatus();
-  syncPendingVault();
+  scheduleSync();
+}
+window.addEventListener("online", retryConnection);
+window.addEventListener("pageshow", retryConnection);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") retryConnection();
 });
 window.addEventListener("offline", updateSyncStatus);
 updateSyncStatus();
@@ -2578,6 +2718,8 @@ registerServiceWorker();
 showAuthModal("login");
 restoreRememberedLogin().catch((error) => {
   console.error("Could not initialize the RISE cloud account.", error);
-  render();
-  $("#auth-error").textContent = firebaseErrorMessage(error);
+  if (!isAuthenticated && !$("#profile-modal").open && !$("#auth-submit").disabled) {
+    render();
+    $("#auth-error").textContent = firebaseErrorMessage(error);
+  }
 });
