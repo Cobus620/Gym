@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -119,7 +119,12 @@
                 <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
               </div>
               <div class="calendar-days" id="calendar-days"></div>
-              <div class="calendar-legend"><span><span class="calendar-workout-key" aria-hidden="true"></span> Logged activity</span><span><b id="calendar-count">0 sessions</b> this month</span></div>
+              <div class="calendar-legend"><div class="day-key">
+                  <span><i class="key-train"></i>Trained</span>
+                  <span><i class="key-rest"></i>Planned rest</span>
+                  <span><i class="key-log"></i>Food logged</span>
+                  <span><i class="key-done"></i>Nutrition met</span>
+                </div><span><b id="calendar-count">0 sessions</b> this month</span></div>
             </section>
 
             <section class="panel selected-day-panel">
@@ -234,6 +239,7 @@
           <div class="n-stack">
             <section class="panel n-hero" id="n-top">
               <div class="n-head"><h2 id="nutrition-date-title"></h2><button class="n-link" id="n-settings" data-n="settings"></button></div>
+              <div id="n-energy-guide" role="status" hidden></div>
               <div class="n-dashboard">
                 <div class="n-wheel" id="n-wheel"></div>
                 <div><div id="n-summary"></div><div id="n-detail" aria-live="polite"></div></div>
@@ -306,6 +312,12 @@
                 <div class="calendar-controls"><button class="icon-button" data-n="prev" aria-label="Previous nutrition month">‹</button><strong id="n-month"></strong><button class="icon-button" data-n="next" aria-label="Next nutrition month">›</button></div>
                 <div class="calendar-weekdays" aria-hidden="true"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
                 <div class="calendar-days" id="n-days"></div>
+                <div class="day-key">
+                  <span><i class="key-train"></i>Trained</span>
+                  <span><i class="key-rest"></i>Planned rest</span>
+                  <span><i class="key-log"></i>Food logged</span>
+                  <span><i class="key-done"></i>Nutrition met</span>
+                </div>
                 <p id="n-legend"></p>
               </section>
               <section class="panel"><p class="eyebrow">YOUR LIBRARY</p><h2>Saved foods &amp; meals</h2><div id="n-library"></div></section>
@@ -502,8 +514,8 @@
     </dialog>
 
     <script src="./foods.js?v=1"></script>
-    <script src="./nutrition-model.js?v=1"></script>
-    <script src="./nutrition.js?v=1"></script>
-    <script src="./app.js?v=15"></script>
+    <script src="./nutrition-model.js?v=2"></script>
+    <script src="./nutrition.js?v=2"></script>
+    <script src="./app.js?v=16"></script>
   </body>
 </html>

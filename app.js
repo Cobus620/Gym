@@ -701,6 +701,11 @@ function hydrateState(account) {
   Nutrition.clear();
   state.nutrition = NutritionModel.settings(account.nutrition);
   state.profile = account.profile || null;
+  // Older youth profiles stored null in place of a daily plan. Keep past days unscored.
+  const today = localDate(new Date());
+  if (NutritionModel.growthEnergy(state.profile) && !NutritionModel.datedPlan(state,today)) {
+    state.nutrition.history[today] = NutritionModel.snapshot(state.profile);
+  }
   state.sessions = Array.isArray(account.sessions) ? account.sessions : [];
   state.weighIns = Array.isArray(account.weighIns) ? account.weighIns : [];
   state.nutritionEntries = Array.isArray(account.nutritionEntries) ? account.nutritionEntries : [];
@@ -1167,14 +1172,14 @@ function renderCalendar() {
     if (key === today) button.classList.add("today");
     if (key === selectedDate) button.classList.add("selected");
     if (workoutDays.has(key)) button.classList.add("has-session");
-    const status = NutritionModel.status(days.get(key) || [], NutritionModel.planFor(state,key));
+    const status = NutritionModel.dayStatus(state,key,days.get(key) || []);
     if (status) button.classList.add(status === "complete" ? "has-nutrition" : "nutrition-partial");
-    if (restDays.has(key)) button.classList.add("has-rest");
+    if (restDays.has(key) && !workoutDays.has(key)) button.classList.add("has-rest");
     button.textContent = String(date.getDate());
     const labels = [
       workoutDays.has(key) ? "training logged" : "",
       status === "complete" ? "nutrition targets met" : status ? "food logged" : "",
-      restDays.has(key) ? "rest day" : ""
+      restDays.has(key) && !workoutDays.has(key) ? "rest planned" : ""
     ].filter(Boolean);
     button.setAttribute("aria-label", `${formatDate(key)}${labels.length ? `, ${labels.join(", ")}` : ""}`);
     button.setAttribute("aria-pressed", String(key === selectedDate));
@@ -1188,9 +1193,6 @@ function renderCalendar() {
     });
     calendar.appendChild(button);
     const nutritionDay = button.cloneNode(true);
-    nutritionDay.classList.remove("has-session","has-rest");
-    nutritionDay.setAttribute("aria-label", formatDate(key) + ", " +
-      (status === "complete" ? "nutrition targets met" : status ? "food logged" : "no food logged"));
     nutritionDay.addEventListener("click", () => Nutrition.go(key));
     $("#n-days").appendChild(nutritionDay);
   }
@@ -1205,7 +1207,7 @@ function renderSelectedDay() {
   const sessions = getSessionsOn(selectedDate);
   const weighIns = state.weighIns.filter((checkin) => checkin.date === selectedDate);
   const nutritionEntries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
-  const isRestDay = (state.restDays || []).includes(selectedDate);
+  const isRestDay = !sessions.length && (state.restDays || []).includes(selectedDate);
   const isToday = selectedDate === localDate(new Date());
   $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
@@ -2207,7 +2209,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     for (const key of ["customKcal","customProtein","customFat"]) delete nextProfile[key];
   }
   state.profile = nextProfile;
-  state.nutrition.history[localDate(new Date())] = NutritionModel.targets(nextProfile);
+  state.nutrition.history[localDate(new Date())] = NutritionModel.snapshot(nextProfile);
   if (!state.weighIns.length) state.weighIns.push({ date: nextProfile.createdAt, weight: nextProfile.weight });
   const submitButton = $("#profile-form button[type=\"submit\"]");
   let rememberError = null;

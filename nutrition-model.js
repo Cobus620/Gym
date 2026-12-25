@@ -38,17 +38,53 @@ const NutritionModel = (() => {
     return [kcal, protein, carbs, fat];
   }
 
-  // A dated change applies until the next change. First-time backfills get their own snapshot.
-  function planFor(state, date) {
-    if (!estimate(state.profile)) return null;
+  // NASEM Dietary Reference Intakes for Energy (2023), Table 5-15.
+  // The two highest RISE activity levels share the highest published category.
+  const growthCoefficients = {
+    Male: [[-447.51,13.01,13.15],[19.12,8.62,20.28],[-388.19,12.66,20.46],[-671.75,15.38,23.25]],
+    Female: [[55.59,8.43,17.07],[-297.54,12.77,14.73],[-189.55,11.74,18.34],[-709.59,18.22,14.25]]
+  };
+  function growthEnergy(p) {
+    if (!p || !Number.isInteger(p.age) || p.age < 1 || p.age >= 18 ||
+        !["Male","Female"].includes(p.gender) || !Number.isInteger(p.activity) || !activities[p.activity] ||
+        !(p.height >= 80 && p.height <= 250 && p.weight > 0 && p.weight <= 500)) return null;
+    const {age,height,weight} = p;
+    const male = p.gender === "Male";
+    let energy;
+    if (age < 3) {
+      energy = male ? -716.45-age+17.82*height+15.06*weight+20
+                    : -69.15+80*age+2.65*height+54.15*weight+15;
+    } else {
+      const [constant,h,w] = growthCoefficients[p.gender][Math.min(3,p.activity)];
+      const growth = age >= 14 ? 20 : age >= 9 ? (male ? 25 : 30) : age === 3 && male ? 20 : 15;
+      energy = constant + (male ? 3.68 : -22.25)*age + h*height + w*weight + growth;
+    }
+    return energy > 0 ? Math.round(energy/50)*50 : null;
+  }
+
+  // One value denotes an energy-only growth estimate. Four denote an adult macro plan.
+  function snapshot(p) {
+    const energy = growthEnergy(p);
+    return energy ? [energy] : targets(p);
+  }
+  function datedPlan(state,date) {
     const history = state.nutrition.history;
     const key = Object.keys(history).filter(k => k <= date).sort().pop();
-    return key ? history[key] : targets(state.profile);
+    return key ? history[key] : snapshot(state.profile);
+  }
+  function planFor(state,date) {
+    const plan = datedPlan(state,date);
+    return plan?.length === 4 && estimate(state.profile) ? plan : null;
+  }
+  function energyFor(state,date) {
+    const plan = datedPlan(state,date);
+    if (plan?.length === 1) return plan[0];
+    if (plan && state.profile?.age < 18) return growthEnergy(state.profile);
+    return planFor(state,date)?.[0] ?? null;
   }
   function recordPlan(state, date) {
-    const current = targets(state.profile);
     if (!Object.keys(state.nutrition.history).some(k => k <= date)) {
-      state.nutrition.history[date] = current;
+      state.nutrition.history[date] = snapshot(state.profile);
     }
   }
   function values(base, amount, quantity) {
@@ -62,12 +98,16 @@ const NutritionModel = (() => {
     }
     return sum.map(x => +x.toFixed(8));
   }
-  function status(entries, plan) {
+  function status(entries, plan, energy = null) {
     if (!entries.length) return "";
-    if (!plan) return "logged";
+    if (!plan) return energy && totals(entries)[0] >= energy ? "complete" : "logged";
     const [k,p,c,f] = totals(entries).map((x,i) => x / plan[i]);
     return k >= .9 && k <= 1.1 && p >= 1 && c >= .8 && c <= 1.2 && f >= .8 && f <= 1.2
       ? "complete" : "partial";
+  }
+  function dayStatus(state,date,entries) {
+    const plan = planFor(state,date);
+    return status(entries,plan,plan ? null : energyFor(state,date));
   }
   function upsert(entries, items) {
     const result = entries.slice();
@@ -78,5 +118,5 @@ const NutritionModel = (() => {
     }
     return result;
   }
-  return { activities, meals, settings, estimate, targets, planFor, recordPlan, values, totals, status, upsert };
+  return { activities, meals, settings, estimate, targets, growthEnergy, snapshot, datedPlan, energyFor, dayStatus, planFor, recordPlan, values, totals, status, upsert };
 })();

@@ -96,3 +96,42 @@ test("app shell caches each nutrition dependency at the HTML version", () => {
   }
   assert.ok(!read("app.js").includes("mediumMealCounts"));
 });
+
+test("growth estimates use profile inputs without adult surpluses, deficits or overrides", () => {
+  const p = {...profile, age:16, height:165, weight:55, activity:2};
+  const round = x=>Math.round(x/50)*50;
+  const expected=round(-388.19+3.68*16+12.66*165+20.46*55+20);
+  assert.equal(M.growthEnergy(p),expected);
+  assert.equal(M.growthEnergy({...p,gender:"Female"}),round(-189.55-22.25*16+11.74*165+18.34*55+20));
+  for (const delta of [{height:180},{weight:70},{activity:0}]) {
+    assert.notEqual(M.growthEnergy({...p,...delta}),expected);
+  }
+  for (const goal of ["gain","lose"]) {
+    assert.deepEqual(M.snapshot({...p,goal,customKcal:900,surplus:500}),[expected]);
+  }
+  assert.equal(M.growthEnergy({...p,activity:3}),M.growthEnergy({...p,activity:4}));
+  assert.equal(M.growthEnergy({...p,activity:undefined}),null);
+  assert.equal(M.growthEnergy(profile),null);
+});
+
+test("a logged workout or planned rest never changes nutrition completion", () => {
+  const date = "2026-03-02";
+  for (const age of [16,32]) {
+    const p = {...profile,age};
+    const plan = M.snapshot(p);
+    const base = plan.length === 1 ? [plan[0],0,0,0] : plan;
+    const state = {profile:p,nutrition:M.settings()};
+    M.recordPlan(state,date);
+    for (const sessions of [[],[{date}]]) for (const restDays of [[],[date]]) {
+      Object.assign(state,{sessions,restDays});
+      assert.equal(M.dayStatus(state,date,[]),"");
+      assert.notEqual(M.dayStatus(state,date,[item(base,.5)]),"complete");
+      assert.equal(M.dayStatus(state,date,[item(base)]),"complete");
+      if (age<18) assert.equal(M.dayStatus(state,date,[item(base,1.25)]),"complete");
+    }
+    state.profile={...p,activity:0};
+    state.nutrition.history["2026-03-03"] = M.snapshot(state.profile);
+    assert.equal(M.energyFor(state,date),plan[0]);
+    assert.notEqual(M.energyFor(state,"2026-03-03"),plan[0]);
+  }
+});

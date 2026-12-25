@@ -52,16 +52,26 @@ const Nutrition = (() => {
       el("detail").innerHTML += '<div class="n-breakdown">'+M.meals.map((m,i) =>
         '<button class="n-link" data-n="ring" data-id="'+i+'" style="--tone:'+colours[i]+'"><i></i>'+m+' '+format(arcs[i]*100)+'%</button>').join("")+'</div>';
     }
-    const teen = state.profile.age && state.profile.age < 18;
+    const energy = M.energyFor(state,selectedDate);
     const adult = !!M.estimate(state.profile);
+    const complete = M.dayStatus(state,selectedDate,day) === "complete";
     el("settings").textContent = adult ? "Target settings" : "Edit profile";
     el("plan").hidden = !adult;
+    el("energy-guide").hidden = !energy;
+    el("energy-guide").classList.toggle("reached",complete);
+    el("energy-guide").textContent = energy
+      ? (target ? "Daily goal · " : "Estimated daily needs · about ") + format(energy) + " kcal" +
+        (complete ? (target ? "  ✓ Goals met" : "  ✓ Estimate reached") : "")
+      : "";
     el("note").textContent = target
-      ? "Daily targets are estimates based on your profile baseline. Earlier logs keep their targets."
-      : teen ? "Your needs change as you grow. These rings show how meals contribute to the selected nutrient. For personal guidance, speak to a registered dietitian."
-      : adult ? "This day was logged without targets. The rings show the share from each meal."
-      : "Meal shares are shown until your profile is complete. Add age, gender and activity in Edit profile.";
-    el("legend").textContent = adult ? "Plain · no food   ◌ Logged   ○ Targets met. Energy 90–110%, protein at least 100%, carbs and fat 80–120%." : "Plain · no food   ◌ Food logged";
+      ? "Your plan uses your height, baseline weight, age, gender and activity, plus any personal adjustments. Energy needs are estimates."
+      : energy ? "This growth estimate is a guide. Needs vary from day to day and it is fine to eat more. The rings show each meal’s share of the nutrient you select."
+      : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. The rings show each meal’s share."
+      : "Complete your height, starting weight, age, gender and activity in Edit profile for a daily estimate.";
+    el("legend").textContent = target
+      ? "The solid ring marks energy at 90–110%, protein at least 100%, and carbs and fat at 80–120%."
+      : energy ? "The solid ring appears when logged food reaches the daily energy estimate. It stays filled if you eat more."
+      : "A dashed ring marks a food log. A complete profile enables daily estimates.";
   }
 
   function planDraft() {
@@ -212,7 +222,7 @@ const Nutrition = (() => {
     lastAdd = "";
     food = editing = null;
     for (const id of ["log","target-form","custom-form","copy"]) el(id).reset();
-    for (const id of ["wheel","summary","detail","library","results","source","food","calc","estimate","preview","copy-list","days","note","portion"]) el(id).replaceChildren();
+    for (const id of ["wheel","summary","energy-guide","detail","library","results","source","food","calc","estimate","preview","copy-list","days","note","portion"]) el(id).replaceChildren();
     for (const id of ["kcal","protein","carbs","fat"]) el(id).placeholder="";
     $("#nutrition-list").replaceChildren();
     $("#nutrition-date").value = "";
