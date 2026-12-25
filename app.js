@@ -157,6 +157,7 @@ const RANKS = [
   { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
 // Rows follow the two portrait sheets. The last number is the RANKS index.
+const GEM_PRICES = { frostwolf: 25, spartan: 50, minotaur: 75, cerberus: 100, phoenix: 125 };
 const AVATARS = [
   ["dragon","Dragon",7], ["phoenix","Phoenix",6], ["griffin","Eagle",0], ["cerberus","Cerberus",4],
   ["valkyrie","Valkyrie",2], ["titan","Titan",5], ["kitsune","Kitsune",0], ["minotaur","Minotaur",3],
@@ -165,9 +166,9 @@ const AVATARS = [
   ["springbok","Springbok",0], ["badger","Badger",0], ["fire-tiger","Tiger",1], ["oni","Oni",3],
   ["lion","Sun Lion",4], ["ice-king","Ice King",6], ["leviathan","Leviathan",8], ["emperor","Emperor",9]
 ].map(([id, name, rank], index) => ({
-  id, name, rank, sheet: Math.floor(index / 12),
+  id, name, rank: GEM_PRICES[id] ? null : rank, price: GEM_PRICES[id] || 0, sheet: Math.floor(index / 12),
   position: `${(index % 4) * 100 / 3}% ${Math.floor((index % 12) / 4) * 50}%`
-})).sort((a,b) => a.rank - b.rank);
+})).sort((a,b) => (a.rank ?? .5) - (b.rank ?? .5));
 const LEGACY_AVATARS = {
   wolf: "cerberus",
   tiger: "minotaur",
@@ -231,8 +232,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js", appScriptUrl).href
-  : new URL("./firebase-client.js", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=2", appScriptUrl).href
+  : new URL("./firebase-client.js?v=2", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -482,6 +483,7 @@ async function syncPendingVault() {
     if (latest?.vault.iv === pending.vault.iv) {
       clearPending(id);
       lastSynced = Date.now();
+      if (state.profile?.community) Friends.sync();
       setTimeout(updateSyncStatus, 4000);
     } else if (latest?.attempts?.includes(pending.vault.iv)) {
       // More edits landed while the transaction was running. Send those next.
@@ -881,6 +883,13 @@ function registerServiceWorker() {
 }
 
 function hydrateState(account) {
+  Friends.close();
+  $("#n-day-records").replaceChildren();
+  $("#gem-history").replaceChildren();
+  $("#gem-shop").replaceChildren();
+  for (const id of ["gem-balance","gem-today","gem-totals"]) $("#"+id).textContent = "";
+  $("#gem-meter").value = 0;
+  $("#shop-note").textContent = "";
   Nutrition.clear();
   state.nutrition = NutritionModel.settings(account.nutrition);
   state.profile = account.profile || null;
@@ -1216,6 +1225,7 @@ function render() {
   renderLevelUp();
   renderNutrition();
   renderGoals();
+  renderGems();
 }
 
 function setPasswordSetupVisible(visible) {
@@ -1249,9 +1259,13 @@ function earnedAvatarRank() {
   return Math.max(Number.isInteger(saved) && RANKS[saved] ? saved : 0, getProgress().rankIndex);
 }
 
+function canEquip(avatar, profile, rank = profile?.avatarRank || 0) {
+  return avatar.price ? !!profile?.purchases?.includes(avatar.id) : avatar.rank <= rank;
+}
+
 function equippedAvatar(profile) {
   const avatar = getAvatar(profile?.avatar);
-  return avatar.rank <= (profile?.avatarRank || 0) ? avatar : AVATARS[0];
+  return canEquip(avatar, profile) ? avatar : AVATARS[0];
 }
 
 function avatarPortrait(avatar) {
@@ -1263,13 +1277,17 @@ function renderAvatarPicker() {
   const picker = $("#avatar-picker");
   if (!picker) return;
   const earned = earnedAvatarRank();
-  const unlocked = AVATARS.filter(a => a.rank <= earned);
+  let previousGroup;
+  const unlocked = AVATARS.filter(a => canEquip(a, state.profile, earned));
   $("#avatar-count").textContent = `${unlocked.length} / ${AVATARS.length} unlocked`;
   picker.innerHTML = AVATARS.map(avatar => {
-    const locked = avatar.rank > earned;
-    const rank = RANKS[avatar.rank].name;
+    const locked = !unlocked.includes(avatar);
+    const rank = avatar.price ? avatar.price + " gems" : RANKS[avatar.rank].name;
     const label = locked ? `${avatar.name} · Unlock at ${rank}` : `${avatar.name} avatar`;
-    return `<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}"
+    const group = avatar.price ? "Gem shop" : avatar.rank ? "Rank rewards" : "Free";
+    const heading = group === previousGroup ? "" : `<strong class="avatar-group">${group}</strong>`;
+    previousGroup = group;
+    return `${heading}<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}"
       aria-label="${label}" ${locked ? "disabled" : ""}>${avatarPortrait(avatar)}
       <span class="avatar-name">${avatar.name}</span>
       ${locked ? `<span class="avatar-lock">${rank}</span>` : ""}</button>`;
@@ -1311,8 +1329,72 @@ function renderOverview() {
   renderRecent(sessions.slice(0, 3));
 }
 
+// Recompute rewards from saved exercises, including history. Replays, retries and
+// duplicate sets never credit a second time. Owned items survive log corrections.
+function wallet(sessions, profile, today) {
+  const days = new Map();
+  for (const session of sessions) {
+    if (!session.date || session.date > today) continue;
+    const names = days.get(session.date) || new Set();
+    for (const exercise of session.exercises) {
+      const name = String(exercise.name || "").trim().toLowerCase();
+      if (name) names.add(name);
+    }
+    days.set(session.date, names);
+  }
+  const amounts = [...days].map(([date, names]) => [date, Math.min(5,names.size)*5])
+    .sort(([a],[b]) => b.localeCompare(a));
+  const earned = amounts.reduce((sum,[,n]) => sum + n,0);
+  const spent = AVATARS.reduce((sum,a) => sum + (profile?.purchases?.includes(a.id) ? a.price : 0),0);
+  return {amounts, earned, spent, balance: Math.max(0, earned - spent)};
+}
+
+function renderGems() {
+  const today = localDate(new Date());
+  const {amounts,earned,spent,balance} = wallet(state.sessions,state.profile,today);
+  const daily = amounts.find(([date]) => date === today)?.[1] || 0;
+  $("#gem-balance").textContent = "◆ " + balance;
+  $("#gem-today").textContent = daily + " / 25 earned today";
+  $("#gem-meter").value = daily;
+  $("#gem-totals").textContent = earned + " earned · " + spent + " spent" +
+    (spent > earned ? ` · Next ${spent-earned} gems offset removed logs` : "");
+  $("#gem-history").innerHTML = amounts.slice(0,10).map(([date,n]) =>
+    `<div class="earn-row"><span>${formatDate(date)}</span><strong>+ ${n} ◆</strong></div>`).join("") || "Log an exercise to start earning.";
+  $("#gem-shop").innerHTML = AVATARS.filter(a => a.price).map(a => {
+    const owned = canEquip(a,state.profile);
+    const wearing = equippedAvatar(state.profile).id === a.id;
+    return `<article>${avatarPortrait(a)}<strong>${a.name}</strong>
+      <small>${owned ? "Owned" : a.price+" gems"}</small>
+      <button class="button button-secondary" data-buy="${a.id}" ${wearing || (!owned && balance<a.price) ? "disabled" : ""}>
+      ${wearing ? "Equipped" : owned ? "Equip" : balance<a.price ? (a.price-balance)+" more" : "Buy"}</button></article>`;
+  }).join("");
+}
+
+$("#gem-shop").addEventListener("click",async event => {
+  const button = event.target.closest("[data-buy]");
+  if (!button || writingVault || !isAuthenticated) return;
+  const a = AVATARS.find(item => item.id === button.dataset.buy && item.price);
+  if (!a) return;
+  const old = state.profile;
+  const purchases = [...(old.purchases || [])];
+  if (!canEquip(a,old)) {
+    if (wallet(state.sessions,old,localDate(new Date())).balance < a.price ||
+        !confirm(`Spend ${a.price} gems to unlock and equip ${a.name}?`)) return;
+    purchases.push(a.id);
+  }
+  state.profile = {...old,purchases,avatar:a.id};
+  try {
+    await saveState();
+    $("#shop-note").textContent = a.name + " equipped.";
+    render();
+  } catch (error) {
+    state.profile = old;
+    $("#shop-note").textContent = error.message;
+  }
+});
+
 function calculateStreak() {
-  const workoutDays = new Set(state.sessions.map((session) => session.date));
+  const workoutDays = new Set([...state.sessions.map(session => session.date), ...state.restDays]);
   let day = dateFromKey(localDate(new Date()));
   if (!workoutDays.has(localDate(day))) day.setDate(day.getDate() - 1);
   let streak = 0;
@@ -1428,7 +1510,8 @@ function renderSelectedDay() {
   const sessions = getSessionsOn(selectedDate);
   const weighIns = state.weighIns.filter((checkin) => checkin.date === selectedDate);
   const nutritionEntries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
-  const isRestDay = !sessions.length && (state.restDays || []).includes(selectedDate);
+  const planned = state.restDays.includes(selectedDate);
+  const isRestDay = !sessions.length && planned;
   const isToday = selectedDate === localDate(new Date());
   $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
@@ -1438,30 +1521,60 @@ function renderSelectedDay() {
     const selected = dateFromKey(selectedDate);
     const maxRestDate = new Date(today);
     maxRestDate.setDate(maxRestDate.getDate() + 3);
-    const canPlan = selected > today && selected <= maxRestDate;
+    const canPlan = planned || (!sessions.length && selected >= today && selected <= maxRestDate);
     restButton.disabled = !canPlan;
     restButton.classList.toggle("is-rest", isRestDay);
-    $("#toggle-rest-label").textContent = isRestDay ? "Remove rest day" : "Plan rest day";
-    restButton.title = canPlan ? "" : "Rest days can only be planned from tomorrow up to 3 days ahead";
+    $("#toggle-rest-label").textContent = planned ? "Remove rest day" : "Plan rest day";
+    restButton.title = canPlan ? "" : "Rest days can only be planned on non-training days from today up to 3 days ahead";
   }
   const content = $("#selected-day-content");
+  const records = $("#n-day-records");
+  records.replaceChildren();
+  $("#n-day-logs summary").textContent = "Manage logs · " + formatDate(selectedDate);
   if (!sessions.length && !weighIns.length && !nutritionEntries.length && !isRestDay) {
+    records.textContent = "No activity logged.";
     content.innerHTML = `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No activity logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
     return;
   }
-  const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(Number(checkin.weight) % 1 ? 1 : 0)} kg</span></div></article>`).join("");
+  const removals = [];
+  function removeButton(label, change, text = "Remove") {
+    const i = removals.push({label, change}) - 1;
+    return `<button type="button" class="remove-log" data-remove="${i}" aria-label="Remove ${escapeHtml(label)}">${text}</button>`;
+  }
+  const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(Number(checkin.weight) % 1 ? 1 : 0)} kg</span>${removeButton("weight check-in", () => { state.weighIns = state.weighIns.filter(w => w !== checkin); })}</div></article>`).join("");
   const restMarkup = isRestDay
     ? `<article class="day-session rest-day-detail"><div class="day-session-head"><strong>Rest day planned</strong><span>Recovery</span></div></article>`
     : "";
+  function removeSet(session, exercise) {
+    const rest = session.exercises.filter(e => e !== exercise);
+    state.sessions = rest.length ? state.sessions.map(s => s === session ? {...s,exercises:rest} : s)
+      : state.sessions.filter(s => s !== session);
+  }
   const sessionMarkup = sessions.map((session) => {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
-    return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span></div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span></div>`).join("")}</article>`;
+    return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span>${removeButton("whole session", () => { state.sessions = state.sessions.filter(s => s !== session); }, "Remove session")}</div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span>${removeButton(exercise.name + " set", () => removeSet(session, exercise))}</div>`).join("")}</article>`;
   }).join("");
-  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span><span>Logged</span></div>`).join("");
+  const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span>${removeButton(nutritionEntryLabel(entry), () => { state.nutritionEntries = state.nutritionEntries.filter(e => e !== entry); })}</div>`).join("");
   const nutritionSection = nutritionMarkup
     ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}<button class="n-link" id="open-day-food">View nutrition &amp; edit</button></article>`
     : "";
   content.innerHTML = `${restMarkup}${weightMarkup}${sessionMarkup}${nutritionSection}`;
+  records.innerHTML = restMarkup + weightMarkup + sessionMarkup + nutritionMarkup;
+  const date = selectedDate;
+  for (const box of [records, content]) {
+    box.querySelectorAll("[data-remove]").forEach(button => button.addEventListener("click", async () => {
+      const item = removals[button.dataset.remove];
+      if (date !== selectedDate || writingVault || !confirm(`Remove ${item.label} from ${formatDate(date)}?`)) return;
+      const {sessions, weighIns, nutritionEntries, prHistory} = state;
+      item.change();
+      try { await saveState(); }
+      catch (error) {
+        Object.assign(state, {sessions, weighIns, nutritionEntries, prHistory});
+        window.alert(error.message || "Could not remove log.");
+      }
+      render();
+    }));
+  }
   $("#open-day-food")?.addEventListener("click", () => {
     showView("nutrition");
     $("#n-top").scrollIntoView({block:"start"});
@@ -2041,13 +2154,15 @@ const backgroundTints = {
   "saved-sessions": ".68 0 .32 0 0   0 1 0 0 0   1 0 0 0 0",
   nutrition:        "0 1 0 0 0   1 0 0 0 0   .36 0 .64 0 0",
   goals:            "0 0 1 0 0   .8 .2 0 0 0   1 0 0 0 0",
+  gems:             ".25 .75 0 0 0   1 0 0 0 0   .78 0 .22 0 0",
+  friends:          "1 0 0 0 0   .32 .68 0 0 0   .08 0 .92 0 0",
   profile:          "1 0 0 0 0   0 1 0 0 0   .5 0 .5 0 0"
 };
 
 function showView(viewName) {
   const tint = backgroundTints[viewName] || backgroundTints.overview;
   $("#background-tint").setAttribute("values", tint + "  0 0 0 1 0");
-  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", profile: "My profile" };
+  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Gems", friends: "Friends", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
   $("#page-title").textContent = names[viewName] || "Overview";
@@ -2060,6 +2175,9 @@ function showView(viewName) {
   }
   if (viewName === "goals") renderGoals();
   if (viewName === "profile") renderProfile();
+  if (viewName === "gems") renderGems();
+  if (viewName === "friends") Friends.open();
+  else Friends.close();
 }
 
 $$(".nav-link, .user-chip").forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
@@ -2107,8 +2225,8 @@ $("#toggle-rest-day").addEventListener("click", async () => {
   const selected = dateFromKey(selectedDate);
   const latest = new Date(today);
   latest.setDate(latest.getDate() + 3);
-  if (selected <= today || selected > latest) {
-    window.alert("Rest days can only be planned from tomorrow up to 3 days ahead.");
+  if (!state.restDays.includes(selectedDate) && (selected < today || selected > latest || getSessionsOn(selectedDate).length)) {
+    window.alert("Rest days can only be planned on non-training days from today up to 3 days ahead.");
     return;
   }
   const previousRestDays = [...(state.restDays || [])];
@@ -2126,8 +2244,7 @@ $("#toggle-rest-day").addEventListener("click", async () => {
   } finally {
     $("#toggle-rest-day").disabled = false;
   }
-  renderCalendar();
-  renderSelectedDay();
+  renderOverview();
 });
 $("#goal-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -2223,11 +2340,13 @@ $("#lock-account").addEventListener("click", async () => {
   cloudRevision = 0;
   hydrateState(emptyState());
   render();
+  showView("overview");
   $("#profile-nutrition").textContent = "";
   if (lockError) window.alert(lockError.message || "RISE could not fully clear the remembered login.");
 });
 $("#reset-account").addEventListener("click", async () => {
-  if (!window.confirm("Reset your account? This permanently removes all sessions, nutrition entries, weight check-ins, strength records, rest days, goals, and saved sessions.")) return;
+  if (!window.confirm("Reset your account? This permanently removes all sessions, nutrition entries, weight check-ins, strength records, rest days, goals, saved sessions, gem purchases and friend connections.")) return;
+  if (state.profile?.community && !(await Friends.disconnect())) return;
   const resetState = emptyState();
   const previousState = { ...state };
   Object.assign(state, resetState);
@@ -2452,18 +2571,18 @@ $("#profile-form").addEventListener("submit", async (event) => {
     if (!confirm("Your custom targets no longer fit this profile. Switch to automatic estimates?")) return;
     for (const key of ["customKcal","customProtein","customFat"]) delete nextProfile[key];
   }
-  if (getAvatar(selectedAvatar).rank > nextProfile.avatarRank) {
+  if (!canEquip(getAvatar(selectedAvatar), nextProfile)) {
     $("#profile-error").textContent = "Choose an unlocked avatar.";
     return;
   }
   // Keep a previously equipped, now gated portrait on file until the user picks a replacement.
   if (oldProfile && selectedAvatar === equippedAvatar(oldProfile).id &&
-      getAvatar(oldProfile.avatar).rank > nextProfile.avatarRank && !avatarChanged) {
+      !canEquip(getAvatar(oldProfile.avatar), nextProfile) && !avatarChanged) {
     nextProfile.avatar = oldProfile.avatar;
   }
   state.profile = nextProfile;
   state.nutrition.history[localDate(new Date())] = NutritionModel.snapshot(nextProfile);
-  if (!state.weighIns.length) state.weighIns.push({ date: nextProfile.createdAt, weight: nextProfile.weight });
+  if (!oldProfile && !state.weighIns.length) state.weighIns.push({ date: nextProfile.createdAt, weight: nextProfile.weight });
   const submitButton = $("#profile-form button[type=\"submit\"]");
   let rememberError = null;
   submitButton.disabled = true;

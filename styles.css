@@ -724,3 +724,48 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   .topbar { height: auto; min-height: 61px; padding-block: 9px; flex-wrap: wrap; gap: 8px; }
   .topbar-right { flex-wrap: wrap; gap: 6px; }
 }
+
+/* Rewards, member controls and calendar actions */
+.sidebar { overflow-y:auto; scrollbar-width:thin; }
+.side-nav, .brand, .sidebar-bottom { flex-shrink:0; }
+@media(max-height:780px) {
+  .side-label { margin-top:16px; }
+  .sidebar-note { display:none; }
+  .side-nav { gap:2px; }
+}
+.avatar-group { grid-column:1/-1; padding:9px 0 3px; font:700 13px var(--font); color:var(--lime); }
+#gems-view, #friends-view { max-width:940px; margin-inline:auto; overflow-wrap:anywhere; }
+:is(#gems-view,#friends-view) .panel { margin-block:16px; }
+:is(#gems-view,#friends-view) p:not(.eyebrow), #gem-history, #friend-list, #search-results { color:#d2d5d0; line-height:1.55; }
+:is(#gems-view,#friends-view) h2 { margin-bottom:12px; }
+.gem-summary { background:radial-gradient(ellipse at 90% 0,#0c5248aa,transparent 64%),#0f1616ed; }
+#gem-balance { font:800 clamp(30px,6vw,46px) var(--display); color:#71f5d4; margin-block:10px; }
+#gem-meter { width:100%; max-width:420px; height:10px; accent-color:#71f5d4; }
+#gem-shop { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(131px,100%),1fr)); gap:10px; }
+#gem-shop article { display:grid; justify-items:center; gap:9px; border:1px solid var(--rank-line,#39423d); border-radius:12px; background:#0b0e0eab; padding:14px 6px; }
+#gem-shop .avatar-glyph { width:min(100%,108px); height:auto; aspect-ratio:1; border-radius:16px; }
+#gem-shop small, .earn-row strong { color:#71f5d4; font-weight:700; }
+#gem-shop button:disabled { cursor:default; }
+.earn-row, .member-row, #friends-view form:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:12px 0; }
+.member-row,.earn-row { border-top:1px solid #ffffff1f; }
+.earn-row { justify-content:space-between; }
+.member-info { display:flex; gap:12px; align-items:center; flex:1 1 165px; min-width:0; }
+.member-info .avatar-glyph { flex:0 0 52px; height:52px; }
+.member-info small { display:block; color:#b9c4bc; }
+#friends-view input { flex:1 1 140px; min-width:0; width:100%; font:inherit; color:white; padding:12px; border:1px solid #596455; border-radius:8px; background:#111411; }
+#social-note:not(:empty) { padding:12px 16px; background:#111611ee; border-left:3px solid var(--lime); border-radius:4px; }
+#friends-view [hidden] { display:none; }
+#friend-detail .calendar-days { justify-items:center; }
+#friend-detail .calendar-day { display:grid; place-items:center; cursor:default; }
+#friend-detail .messages { max-height:340px; overflow-y:auto; }
+#friend-detail .messages p { width:fit-content; max-width:87%; border-radius:12px; padding:8px 12px; background:#303631; margin:6px 0; white-space:pre-wrap; }
+#friend-detail .messages .mine { margin-left:auto; background:var(--rank-surface,#204235); border:1px solid var(--rank-line,#477c5a); }
+.remove-log { font:700 12px var(--font); color:#ffaba4; background:#ff736413; border:1px solid #ff73643b; border-radius:6px; cursor:pointer; padding:7px 8px; margin-left:auto; }
+.remove-log:hover { background:#ff736432; }
+.day-exercise, .day-session-head { flex-wrap:wrap; align-items:center; gap:6px; overflow-wrap:anywhere; }
+#n-day-logs summary { padding:10px 0; cursor:pointer; color:var(--lime); font-weight:700; }
+@media(max-width:420px) {
+  #gem-shop { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  #gem-shop .button { padding:6px; font-size:12px; }
+  #gem-shop article { font-size:12px; }
+}

@@ -12,6 +12,7 @@ import {
 import {
   doc,
   getDoc,
+  collection, query, orderBy, limit, where, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot,
   getFirestore,
   runTransaction,
   serverTimestamp
@@ -35,6 +36,7 @@ export {
   createUserWithEmailAndPassword,
   doc,
   getDoc,
+  collection, query, orderBy, limit, where, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot,
   inMemoryPersistence,
   onAuthStateChanged,
   runTransaction,

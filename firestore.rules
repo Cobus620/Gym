@@ -4,5 +4,70 @@ service cloud.firestore {
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function member(d) { return signed() && (d.a == me() || d.b == me()); }
+    function listed(id) {
+      return exists(/databases/$(database)/documents/cards/$(id));
+    }
+    match /cards/{id} {
+      function valid(d) {
+        return d.keys().hasOnly(['name','key','avatar','rank'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+          && d.key == d.name.lower()
+          && d.avatar is string && d.avatar.size() <= 24
+          && d.rank is int && d.rank >= 0 && d.rank < 10;
+      }
+      allow get: if signed();
+      allow list: if signed() && request.query.limit <= 20;
+      allow create, update: if signed() && id == me() && valid(request.resource.data);
+      allow delete: if signed() && id == me();
+    }
+
+    match /links/{pair} {
+      function invite(d) {
+        return d.keys().hasOnly(['a','b','sender','status','aShare','bShare','aDays','bDays','room'])
+          && d.a.matches('^[A-Za-z0-9_-]{1,128}$') && d.b.matches('^[A-Za-z0-9_-]{1,128}$')
+          && d.a < d.b && pair == d.a + '.' + d.b
+          && d.sender == me() && d.status == 'pending' && d.room == request.time
+          && d.aShare == 'off' && d.bShare == 'off' && d.aDays == {} && d.bDays == {}
+          && listed(d.a) && listed(d.b);
+      }
+      function sharing(old, d, owner, flag, days) {
+        return d.diff(old).affectedKeys().hasOnly([flag, days])
+          && d[days] is map && d[days].size() <= 400
+          && ((d[flag] == 'off' && d[days] == {})
+            || (owner != me() && old[flag] == 'off' && d[flag] == 'asked' && d[days] == {})
+            || (owner == me() && old[flag] in ['asked','granted'] && d[flag] == 'granted'));
+      }
+      function change(old, d) {
+        return (old.status == 'pending' && old.sender != me() && d.status == 'friends'
+            && d.diff(old).affectedKeys().hasOnly(['status']))
+          || (old.status == 'friends' && (sharing(old,d,old.a,'aShare','aDays')
+            || sharing(old,d,old.b,'bShare','bDays')))
+          || (old.status != 'blocked' && d.status == 'blocked' && d.sender == me()
+            && d.diff(old).affectedKeys().hasOnly(['status','sender','aShare','bShare','aDays','bDays'])
+            && d.aShare == 'off' && d.bShare == 'off' && d.aDays == {} && d.bDays == {});
+      }
+      allow read: if member(resource.data);
+      allow create: if member(request.resource.data) && invite(request.resource.data);
+      allow update: if member(resource.data) && change(resource.data, request.resource.data);
+      allow delete: if member(resource.data) && (resource.data.status != 'blocked' || resource.data.sender == me());
+
+      match /rooms/{room}/messages/{id} {
+        function friends() {
+          let d = get(/databases/$(database)/documents/links/$(pair)).data;
+          return member(d) && d.status == 'friends' && room == string(d.room.toMillis());
+        }
+        function message(d) {
+          return d.keys().hasOnly(['sender','text','sent']) && d.sender == me()
+            && d.text is string && d.text.size() > 0 && d.text.size() <= 1000
+            && d.sent == request.time;
+        }
+        allow read: if friends();
+        allow create: if friends() && message(request.resource.data);
+      }
+    }
   }
 }

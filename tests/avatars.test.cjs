@@ -18,10 +18,10 @@ test("24 distinct portraits, ten starter options and rewards at each rank",()=>{
   assert.equal(new Set(c.all.map(a=>a.id)).size,24);
   for(const a of c.all) assert.equal(c.getAvatar(a.id),a);
   for(const name of ["Eagle","Ninja","Kitsune","Panther"]) assert.equal(c.all.find(a=>a.name===name).rank,0);
-  [10,12,14,16,18,19,21,22,23,24].forEach((count,rank)=>{
+  [10,11,12,13,14,15,16,17,18,19].forEach((count,rank)=>{
     c.rankIndex=rank;
     const earned=c.earnedAvatarRank();
-    assert.equal(c.all.filter(a=>a.rank<=earned).length,count);
+    assert.equal(c.all.filter(a=>c.canEquip(a,c.state.profile,earned)).length,count);
   });
 });
 test("equipment gating, retained rewards, legacy choices and account separation",()=>{
@@ -37,4 +37,44 @@ test("equipment gating, retained rewards, legacy choices and account separation"
   assert.equal(c.getAvatar("wolf").id,"cerberus");
   c.state.profile=null;
   assert.equal(c.earnedAvatarRank(),0);
+});
+
+test("five shop avatars require purchase even at maximum rank",()=>{
+  const c=setup();
+  const special=c.all.filter(a=>a.price);
+  assert.equal(special.length,5);
+  for(const a of special) {
+    assert.equal(c.canEquip(a,{avatarRank:9}),false);
+    assert.equal(c.canEquip(a,{purchases:[a.id]}),true);
+  }
+  assert.equal(c.canEquip(c.getAvatar("emperor"),{purchases:["emperor"]}),false);
+});
+
+test("gems use unique daily movements, cap, date boundary and saved ownership",()=>{
+  const c=setup();
+  vm.runInContext(section("function wallet(","function renderGems("),c);
+  const log=(date,...names)=>({date,exercises:names.map(name=>({name}))});
+  const day="2026-12-25";
+  const sessions=[log(day,"A","B","C","D","E","F"),log(day,"A"),
+    log("2026-12-24","B"," b "),log("2026-12-26","C")];
+  assert.equal(c.wallet(sessions,{},day).earned,30);
+  const p={purchases:["frostwolf","frostwolf"]};
+  assert.equal(c.wallet(sessions,p,day).balance,5);
+  sessions.shift();
+  assert.equal(c.wallet(sessions,p,day).balance,0);
+  assert.equal(c.canEquip(c.getAvatar("frostwolf"),p),true);
+});
+
+test("streak counts rest and workout once, ignores future dates and stops at gaps",()=>{
+  const c=setup();
+  vm.runInContext(section("function localDate(", "function formatDate(")+
+    section("function calculateStreak()", "return streak;")+"return streak;}",c);
+  const day=n=>vm.runInContext('localDate(new Date(Date.now() + '+n+'*86400000))',c);
+  c.state.sessions=[{date:day(-1)},{date:day(-3)}];
+  c.state.restDays=[day(1),day(-1),day(0)];
+  assert.equal(c.calculateStreak(),2);
+  c.state.restDays.push(day(-2));
+  assert.equal(c.calculateStreak(),4);
+  c.state.restDays=c.state.restDays.filter(d=>d!==day(0));
+  assert.equal(c.calculateStreak(),3);
 });

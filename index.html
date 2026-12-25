@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=12" />
+    <link rel="stylesheet" href="styles.css?v=13" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -43,6 +43,8 @@
           <button class="nav-link" data-view="saved-sessions"><img class="nav-icon" src="tab-saved-sessions.webp" alt="" aria-hidden="true" /> Saved sessions</button>
           <button class="nav-link" data-view="nutrition"><img class="nav-icon" src="tab-nutrition.webp" alt="" aria-hidden="true" /> Nutrition</button>
           <button class="nav-link" data-view="goals"><img class="nav-icon" src="tab-goals.webp" alt="" aria-hidden="true" /> Goals</button>
+          <button class="nav-link" data-view="gems"><img class="nav-icon" src="tab-gems.svg" alt="" /> Gems</button>
+          <button class="nav-link" data-view="friends"><img class="nav-icon" src="tab-friends.svg" alt="" /> Friends</button>
           <button class="nav-link" data-view="profile"><img class="nav-icon" src="tab-my-profile.webp" alt="" aria-hidden="true" /> My profile</button>
         </nav>
         <div class="sidebar-bottom">
@@ -76,7 +78,7 @@
               <h1 id="welcome-title">Show up. Get stronger.</h1>
               <p class="subheading">Every rep counts. Your next level is built one session at a time.</p>
             </div>
-            <div class="streak-pill"><span>✦</span><span><strong id="streak-value">0</strong> day streak</span></div>
+            <div class="streak-pill" title="Consecutive training and rest days"><span>✦</span><span><strong id="streak-value">0</strong> day streak</span></div>
           </div>
 
           <div class="stats-grid">
@@ -240,6 +242,7 @@
           <div class="n-stack">
             <section class="panel n-hero" id="n-top">
               <div class="n-head"><h2 id="nutrition-date-title"></h2><button class="n-link" id="n-settings" data-n="settings"></button></div>
+              <details id="n-day-logs"><summary>Manage selected day</summary><div id="n-day-records"></div></details>
               <div id="n-energy-guide" role="status" hidden></div>
               <div class="n-dashboard">
                 <div class="n-wheel" id="n-wheel"></div>
@@ -363,6 +366,35 @@
           </div>
         </section>
 
+        <section class="view" id="gems-view">
+          <header class="view-intro"><div><p class="eyebrow">REWARDS</p><h1>Gems</h1></div></header>
+          <section class="panel gem-summary">
+            <p class="eyebrow">AVAILABLE GEMS</p><h2 id="gem-balance"></h2>
+            <p id="gem-today"></p><progress id="gem-meter" max="25" aria-label="Gems earned today"></progress>
+            <p>Earn 5 gems per different exercise logged each day, up to 25. Past workouts count. Removing a log adjusts your earnings. Purchased avatars stay yours.</p>
+            <small id="gem-totals"></small>
+          </section>
+          <section class="panel"><p class="eyebrow">GEM SHOP</p><h2>Special avatars</h2>
+            <p id="shop-note" role="status"></p><div id="gem-shop"></div></section>
+          <section class="panel"><h2>Recent earnings</h2><div id="gem-history"></div></section>
+        </section>
+        <section class="view" id="friends-view">
+          <header class="view-intro"><div><p class="eyebrow">COMMUNITY</p><h1>Friends</h1></div></header>
+          <p role="status" id="social-note"></p>
+          <section class="panel">
+            <div class="n-head"><h2>Your member profile</h2><button id="social-refresh" class="button button-secondary">Refresh</button></div>
+            <p>Choose a nickname to appear in member search. Signed-in users can see your nickname, avatar and rank. Your email and body measurements stay private.</p>
+            <form hidden id="card-form"><input aria-label="Public nickname" maxlength="40" required placeholder="Choose a nickname"><button class="button button-primary">Publish profile</button></form>
+            <button id="hide-card" class="text-button" hidden>Leave search</button>
+          </section>
+          <section class="panel"><h2>Find people</h2>
+            <form hidden id="member-search"><input maxlength="40" aria-label="Find people by nickname" required placeholder="Search by nickname"><button class="button button-secondary">Search</button></form>
+            <div id="search-results"></div></section>
+          <section class="panel"><h2>Friends &amp; requests</h2>
+            <p>Calendar sharing is optional and shows only training and rest days for the last year. You can stop sharing at any time.</p>
+            <div id="friend-list"></div></section>
+          <section class="panel" id="friend-detail" hidden></section>
+        </section>
         <section class="view" id="profile-view">
           <div class="view-intro">
             <p class="eyebrow"><span class="status-dot"></span> YOUR STARTING POINT</p>
@@ -532,6 +564,7 @@
     <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=2"></script>
     <script src="./nutrition.js?v=4"></script>
-    <script src="./app.js?v=23"></script>
+    <script src="./friends.js?v=1"></script>
+    <script src="./app.js?v=24"></script>
   </body>
 </html>

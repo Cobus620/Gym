@@ -65,3 +65,15 @@ Values in `foods.js` are per 100 g or 100 ml, in the order kcal, protein, carboh
 Food values are captured on each entry. Custom foods, favourites, reusable meals, dated targets and logs stay inside the existing account vault. The app still uses one Firestore document per account, so long histories are subject to [Firestore size limits](https://firebase.google.com/docs/firestore/quotas). Offline writes are queued per account. If cloud and pending revisions diverge, the pending encrypted copy is archived locally under the account's pending key with a conflict timestamp on login. It has no automatic merge or in-app restore. Keep browser data intact if a conflict is reported. Sign-in needs a connection.
 
 Run `node --test tests/*.test.cjs` from the project directory. The browser app itself needs no build step.
+
+## Gems and daily logs
+
+The 24 avatars include 10 free choices, five gem purchases and one reward for each rank above Novice. The wallet counts five gems for each distinct exercise name per local date, capped at 25 per day. It includes historical sessions through today. Deleting logs reduces the total. Owned avatars remain available and any shortfall offsets future earnings. Purchases live in the encrypted profile. Gems are cosmetic, have no monetary value and use the same trust model as self-reported workouts.
+
+Rest days count towards streaks once reached. In Overview select a date to manage entries. In Nutrition select a date and expand Manage logs. Removing the last set removes its session. Deleting a check-in leaves the profile baseline intact.
+
+## Friends deployment status
+
+The GitHub Pages release does not deploy Firestore rules. The Friends tab detects an owner-only database and stays unavailable. The proposed rules are in firestore.rules for review. Before a separately authorised rollout, test them in the Firebase emulator with two members and a third unrelated account. Verify that only the recipient can accept, only the owner can grant access, a revoked share clears the day map, and blocked or removed members cannot read or write chat. Verify that cross-account vault reads remain denied.
+
+The directory uses opt-in nicknames. Signed-in members can see the nickname, UID, avatar and self-reported rank. Leaving search removes the card. Existing friendships and calendar permissions can be ended separately. Use Refresh for requests and profile changes. Sharing sends training and rest markers for the last 365 days on grant and refreshes after sync. No body measurements, food records, exercise details or presence data are included. Chat displays the last 50 messages and uses Firebase access control, without end-to-end encryption. Removing a link ends access but does not erase the underlying message documents. Configure retention before enabling the service if deletion is needed.
