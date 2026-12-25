@@ -47,6 +47,7 @@ const BODYWEIGHT_EXERCISES = [
   "Dips",
   "Squats",
   "Bulgarian split squats",
+  "Calf raises",
   "Inverted rows"
 ];
 const CARDIO_DISTANCE_EXERCISES = ["Running", "Sprinting"];
@@ -161,6 +162,7 @@ const EXERCISE_ICONS = {
   "Dips": "↓",
   "Squats": "⌄",
   "Bulgarian split squats": "⌄",
+  "Calf raises": "↑",
   "Inverted rows": "↙"
 };
 const initialStorage = loadStoredData();
