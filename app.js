@@ -23,7 +23,6 @@ const WEIGHTED_EXERCISES = [
   "Reverse curls",
   "Dumbbell flyes",
   "Hitler Salutes",
-  "Cable crossovers",
   "Skull crushers",
   "Barbell squats",
   "Deadlift"
@@ -39,6 +38,7 @@ const BODYWEIGHT_EXERCISES = [
   "Archer pull-ups",
   "Chin-ups",
   "Sit-ups",
+  "Crossover sit-ups",
   "Hanging leg raises",
   "Lying leg raises",
   "Flutter kicks",
@@ -140,7 +140,7 @@ const EXERCISE_ICONS = {
   "Reverse curls": "◉",
   "Dumbbell flyes": "↔",
   "Hitler Salutes": "↑",
-  "Cable crossovers": "↔",
+  "Crossover sit-ups": "⤨",
   "Skull crushers": "↓",
   "Barbell squats": "⌄",
   "Deadlift": "↗",
@@ -2376,7 +2376,9 @@ $("#session-form").addEventListener("submit", async (event) => {
   }
   const exercises = [];
   for (const group of draftExercises) {
-    if (!EXERCISES.includes(group.name) || !group.sets.length) {
+    // Preserve cable loads in previously saved templates as a separate exercise.
+    const legacyCable = group.name === "Cable crossovers";
+    if ((!EXERCISES.includes(group.name) && !legacyCable) || !group.sets.length) {
       $("#session-error").textContent = "Add valid exercises and sets before saving.";
       return;
     }
