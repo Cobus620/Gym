@@ -57,11 +57,12 @@ test("gems count repeated sets across sessions without a cap and retain purchase
   const day="2026-12-25";
   const sessions=[log(day,"A","B","C","D","E","F"),log(day,"A"),
     log("2026-12-24","B"," b "),log("2026-12-26","C")];
-  assert.equal(c.wallet(sessions,{},day).earned,45);
+  assert.equal(c.sessionGems(log(day,"Squat"),day),4);
+  assert.equal(c.wallet(sessions,{},day).earned,36);
   const p={purchases:["frostwolf","frostwolf"]};
-  assert.equal(c.wallet(sessions,p,day).balance,20);
+  assert.equal(c.wallet(sessions,p,day).balance,11);
   assert.equal(c.sessionGems({date:day,exercises:[{name:"Run",distance:3},{name:"Plank",duration:30},
-    {name:"Squat",reps:0},{name:"Squat",sets:[{reps:1}]}]},day),10);
+    {name:"Squat",reps:0},{name:"Squat",sets:[{reps:1}]}]},day),8);
   assert.equal(c.wallet([], {restDays:[day],weighIns:[{}],nutritionEntries:[{}]},day).earned,0);
   sessions.shift();
   assert.equal(c.wallet(sessions,p,day).balance,0);

@@ -1370,7 +1370,7 @@ function wallet(sessions, profile, today) {
 }
 
 // Workout logs have one row per set. Templates never enter the wallet.
-const GEMS_PER_SET = 5;
+const GEMS_PER_SET = 4;
 function sessionGems(session,today) {
   if (!session.date || session.date > today) return 0;
   const sets = session.exercises.filter(e => e.name?.trim() &&
