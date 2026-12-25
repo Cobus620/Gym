@@ -313,7 +313,7 @@
                     <label class="field">PORTION<select id="n-portion"></select></label>
                     <label class="field" hidden id="n-manual"><span></span><input id="n-amount" type="number" step="any" min="0.01" max="10000"></label>
                     <label class="field">QUANTITY<input type="number" step="any" min="0.01" max="100" value="1" required id="n-qty"></label>
-                    <label class="field">MEAL<select id="n-meal"></select></label>
+                    <label class="field" id="n-meal-field">MEAL<select id="n-meal"></select></label>
                   </div>
                   <div id="n-calc" aria-live="polite"></div>
                   <div class="n-line"><button id="n-submit" class="button button-primary"></button><button class="n-link" type="button" data-n="cancel">Cancel</button></div>
@@ -608,7 +608,7 @@
 
     <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=2"></script>
-    <script src="./nutrition.js?v=6"></script>
+    <script src="./nutrition.js?v=7"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./app.js?v=27"></script>
   </body>

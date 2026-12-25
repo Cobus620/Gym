@@ -135,7 +135,7 @@ const Nutrition = (() => {
       (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
       (group==="Other" && f.id==="16098")) && normal(f.name).includes(q));
     el("results").innerHTML = matches.map(f => action("pick", f.name, f.id)).join("") ||
-       "<p>No matches. Try a different category or create a custom food.</p>";
+       "<p>No matches. Try another search or create a custom food.</p>";
     el("results").hidden = false;
     el("item").hidden = true;
   }
@@ -332,13 +332,21 @@ const Nutrition = (() => {
   }
   // Keep a single picker and one save path for Overview and Nutrition.
   function returnPicker() {
-    if (el("picker").parentElement === el("day-dialog")) el("picker-home").after(el("picker"));
+    if (el("picker").parentElement !== el("day-dialog")) return;
+    el("meal-field").appendChild(el("meal"));
+    el("meal-field").hidden = false;
+    el("group").hidden = false;
+    el("picker-home").after(el("picker"));
   }
   function openDayFood() {
     if (pending || !isAuthenticated || !state.profile) return;
     resetPicker();
     el("custom").open = false;
     el("day-heading").textContent = "Food · " + formatDate(selectedDate);
+    // Use Category for the meal in Overview, keeping all foods searchable.
+    el("group").hidden = true;
+    el("group").before(el("meal"));
+    el("meal-field").hidden = true;
     el("day-dialog").appendChild(el("picker"));
     el("day-dialog").showModal();
     el("day-dialog").scrollTop = 0;
