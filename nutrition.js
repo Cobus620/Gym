@@ -24,15 +24,9 @@ const Nutrition = (() => {
 
   function wheel() {
     const day = entries(selectedDate);
-    const total = M.totals(day);
-    const target = M.planFor(state,selectedDate);
-    const energy = M.energyFor(state,selectedDate);
-    // A growth estimate has one daily reference. Meal shares are never daily progress.
-    const goals = target || (energy ? [energy] : []);
-    const ratios = goals.map((goal,i) => total[i]/goal);
-    const focus = target ? selected : 0;
-    const arcs = ratios.length ? ratios : [0];
-    const rings = arcs.map((r,i) => {
+    const {total,goals,ratios,plan:target,energy} = M.wheelProgress(state,selectedDate,day);
+    const percent = r => format(r < 1 ? Math.min(99.99,r*100) : r*100)+"%";
+    const rings = ratios.map((r,i) => {
       const base = 'cx="150" cy="150" r="'+(136-i*18)+'" fill="none" stroke-width="12"';
       const style = 'style="--tone:'+colours[i]+'"';
       return '<g '+style+' data-n="ring" data-id="'+i+'"><circle '+base+' stroke="currentColor" opacity=".14"/>'+
@@ -40,13 +34,15 @@ const Nutrition = (() => {
         Math.min(100,r*100)+' 100" opacity="'+(r ? 1 : 0)+'"/></g>';
     }).join("");
     el("wheel").innerHTML = '<svg viewBox="0 0 300 300" aria-hidden="true">'+rings+'</svg>'+
-      '<div style="--tone:'+colours[focus]+'"><span>'+names[focus]+'</span><b>'+format(total[focus])+'</b>'+
-      '<small>'+unit(focus)+(goals.length ? ' · '+format(ratios[focus]*100)+'%' : ' logged')+'</small></div>';
+      '<div style="--tone:'+colours[selected]+'"><span>'+names[selected]+'</span><b>'+format(total[selected])+'</b>'+
+      '<small>'+unit(selected)+(goals[selected] ? ' · '+percent(ratios[selected]) : ' logged')+'</small></div>';
     el("summary").innerHTML = names.map((name,i) => {
-      const delta = target ? target[i]-total[i] : 0;
+      const delta = goals[i]-total[i];
+      const progress = ratios[i] == null ? "" : percent(ratios[i]) +
+        (!target ? " of estimate" : delta <= 0 ? " · Goal reached" : " · "+format(delta)+" "+unit(i)+" left");
       return '<button data-n="metric" data-id="'+i+'" aria-pressed="'+(selected===i)+'" style="--tone:'+colours[i]+'">'+
         '<span><i></i>'+name+'</span><strong>'+format(total[i])+(goals[i]?' / '+format(goals[i]):'')+' '+unit(i)+'</strong>'+
-        (target ? '<small>'+format(ratios[i]*100)+'% · '+format(Math.abs(delta))+' '+unit(i)+(delta<0?' over':' left')+'</small>' : '')+'</button>';
+        (progress ? '<small>'+progress+'</small>' : '')+'</button>';
     }).join("");
     el("detail").textContent = tips[selected];
     if (!target) {
@@ -67,12 +63,12 @@ const Nutrition = (() => {
       : "";
     el("note").textContent = target
       ? "Your plan uses your height, baseline weight, age, gender and activity, plus any personal adjustments. Energy needs are estimates."
-      : energy ? "This growth estimate is a guide. Needs vary from day to day and it is fine to eat more. The ring shows calories logged against that estimate. Select a nutrient for amounts by meal."
+      : energy ? "Each ring adds up the whole day. A full ring marks an estimate, not a limit. Macro guides use an example split of 15% protein, " + (state.profile.age < 4 ? "50% carbs and 35% fat" : "55% carbs and 30% fat") + ". Individual needs vary. Select a nutrient to see each meal."
       : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. Select a nutrient for amounts by meal."
       : "Complete your height, starting weight, age, gender and activity in Edit profile for a daily estimate.";
     el("legend").textContent = target
-      ? "The solid ring marks energy at 90–110%, protein at least 100%, and carbs and fat at 80–120%."
-      : energy ? "The solid ring appears when logged food reaches the daily energy estimate. It stays filled if you eat more."
+      ? "The solid calendar ring marks energy at 90–110%, protein at least 100%, and carbs and fat at 80–120%."
+      : energy ? "The solid calendar ring appears when logged food reaches the daily energy estimate. It stays filled if you eat more."
       : "A dashed ring marks a food log. A complete profile enables daily estimates.";
   }
 

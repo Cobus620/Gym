@@ -155,3 +155,29 @@ test("all rank palettes update the wheel and both calendar keys", () => {
     assert.ok(css.split(".key-"+key+" {")[1].split("}")[0].includes("var(--"+token+")"));
   }
 });
+
+test("wheel adds meals independently and preserves energy-only history", () => {
+  const date = "2026-12-25";
+  const state = {profile:{...profile,age:16}, nutrition:{history:{[date]:[3000]}}};
+  const entries = [
+    {...item([300,30,20,10]),meal:"Breakfast"},
+    {...item([450,82.5,40,5]),meal:"Lunch"}
+  ];
+  const w = M.wheelProgress(state,date,entries);
+  assert.deepEqual(w.total,[750,112.5,60,15]);
+  assert.deepEqual(w.goals,[3000,112.5,412.5,100]);
+  assert.deepEqual(w.ratios,[.25,1,60/412.5,.15]);
+  assert.equal(M.dayStatus(state,date,entries),"logged");
+  assert.deepEqual(state.nutrition.history[date],[3000]);
+  assert.deepEqual(M.wheelProgress(state,date,[]).ratios,[0,0,0,0]);
+});
+
+test("wheel uses saved adult targets and keeps actual totals beyond a full ring", () => {
+  const date = "2026-12-25";
+  const state = {profile,nutrition:{history:{[date]:[2400,120,300,80]}}};
+  const w = M.wheelProgress(state,date,[item([1200,90,75,20],2)]);
+  assert.deepEqual(w.ratios,[1,1.5,.5,.5]);
+  assert.equal(w.total[1],180);
+  state.nutrition.history[date]=null;
+  assert.deepEqual(M.wheelProgress(state,date,[]).ratios,[null,null,null,null]);
+});

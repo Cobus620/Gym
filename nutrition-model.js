@@ -98,6 +98,21 @@ const NutritionModel = (() => {
     }
     return sum.map(x => +x.toFixed(8));
   }
+  // Display only. Energy-only snapshots use an illustrative split within
+  // Health Canada DRI macronutrient ranges (ages 1–3 and 4–18).
+  // Never store these as prescribed targets or score them in the calendar.
+  function wheelProgress(state,date,entries) {
+    const total = totals(entries);
+    const plan = planFor(state,date);
+    const energy = energyFor(state,date);
+    let goals = plan || [];
+    if (!plan && energy > 0) {
+      const fatShare = state.profile?.age < 4 ? 35 : 30;
+      goals = [energy,energy*15/400,energy*(85-fatShare)/400,energy*fatShare/900];
+    }
+    const ratios = total.map((value,i) => goals[i] > 0 ? value/goals[i] : null);
+    return {total, goals, ratios, plan, energy};
+  }
   function status(entries, plan, energy = null) {
     if (!entries.length) return "";
     if (!plan) return energy && totals(entries)[0] >= energy ? "complete" : "logged";
@@ -118,5 +133,5 @@ const NutritionModel = (() => {
     }
     return result;
   }
-  return { activities, meals, settings, estimate, targets, growthEnergy, snapshot, datedPlan, energyFor, dayStatus, planFor, recordPlan, values, totals, status, upsert };
+  return { activities, meals, settings, estimate, targets, growthEnergy, snapshot, datedPlan, energyFor, dayStatus, planFor, recordPlan, values, totals, wheelProgress, status, upsert };
 })();
