@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=16" />
+    <link rel="stylesheet" href="styles.css?v=17" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -56,7 +56,7 @@
           <button class="nav-link" data-view="saved-sessions"><img class="nav-icon" src="tab-saved-sessions.webp" alt="" aria-hidden="true" /> Saved sessions</button>
           <button class="nav-link" data-view="nutrition"><img class="nav-icon" src="tab-nutrition.webp" alt="" aria-hidden="true" /> Nutrition</button>
           <button class="nav-link" data-view="goals"><img class="nav-icon" src="tab-goals.webp" alt="" aria-hidden="true" /> Goals</button>
-          <button class="nav-link" data-view="gems"><img class="nav-icon" src="tab-gems.svg" alt="" /> Gems</button>
+          <button class="nav-link" data-view="gems"><img class="nav-icon" src="tab-gems.svg" alt="" /> Shop</button>
           <button class="nav-link" data-view="friends"><img class="nav-icon" src="tab-friends.svg" alt="" /> Friends</button>
           <button class="nav-link" data-view="profile"><img class="nav-icon" src="tab-my-profile.webp" alt="" aria-hidden="true" /> My profile</button>
         </nav>
@@ -382,11 +382,11 @@
         </section>
 
         <section class="view" id="gems-view">
-          <header class="view-intro"><div><p class="eyebrow">REWARDS</p><h1>Gems</h1></div></header>
+          <header class="view-intro"><div><p class="eyebrow">REWARDS</p><h1>Shop</h1></div></header>
           <section class="panel gem-summary">
             <p class="eyebrow">AVAILABLE GEMS</p><h2 id="gem-balance"></h2>
-            <p id="gem-today"></p><progress id="gem-meter" max="25" aria-label="Gems earned today"></progress>
-            <p>Earn 5 gems per different exercise logged each day, up to 25. Past workouts count. Removing a log adjusts your earnings. Purchased items stay yours.</p>
+            <p id="gem-today"></p>
+            <p>Each completed exercise set earns 5 gems. Past workouts count. Removing a log adjusts your earnings. Purchased items stay yours.</p>
             <small id="gem-totals"></small>
           </section>
           <section class="panel" id="shop-panel">
@@ -480,6 +480,10 @@
       </main>
     </div>
 
+    <div id="gem-reward" role="status" aria-atomic="true" hidden>
+      <img src="tab-gems.svg" width="46" height="46" alt="">
+      <div><small>WORKOUT SAVED</small><strong id="gem-message"></strong></div>
+    </div>
     <dialog class="modal" id="profile-modal">
       <form class="modal-form" id="profile-form">
         <div class="modal-top">
@@ -610,6 +614,6 @@
     <script src="./nutrition-model.js?v=3"></script>
     <script src="./nutrition.js?v=8"></script>
     <script src="./friends.js?v=2"></script>
-    <script src="./app.js?v=27"></script>
+    <script src="./app.js?v=28"></script>
   </body>
 </html>

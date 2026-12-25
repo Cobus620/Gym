@@ -66,9 +66,9 @@ Food values are captured on each entry. Custom foods, favourites, reusable meals
 
 Run `node --test tests/*.test.cjs` from the project directory. The browser app itself needs no build step.
 
-## Gems and daily logs
+## Shop and daily logs
 
-The 36 avatars include 10 free choices, 17 gem purchases and one reward for each rank above Novice. The wallet counts five gems for each distinct exercise name per local date, capped at 25 per day. It includes historical sessions through today. Deleting logs reduces the total. Owned avatars remain available and any shortfall offsets future earnings. Purchases and prices paid live in the encrypted profile. Legacy purchases retain their original prices. Five wallpapers can be previewed, purchased and applied per tab or across all tabs. Restoring originals keeps ownership. Gems are cosmetic, have no monetary value and use the same trust model as self-reported workouts.
+The 36 avatars include 10 free choices, 17 gem purchases and one reward for each rank above Novice. The wallet counts five gems per completed exercise set, including repeated sets and timed or distance entries. Only saved workout logs earn gems. It includes historical sessions through today. Deleting logs reduces the total. Owned avatars remain available and any shortfall offsets future earnings. Purchases and prices paid live in the encrypted profile. Legacy purchases retain their original prices. Five wallpapers can be previewed, purchased and applied per tab or across all tabs. Restoring originals keeps ownership. Gems are cosmetic, have no monetary value and use the same trust model as self-reported workouts.
 
 Rest days count towards streaks once reached. In Overview select a date to manage entries. In Nutrition select a date and expand Manage logs. Removing the last set removes its session. Deleting a check-in leaves the profile baseline intact.
 

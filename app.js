@@ -909,7 +909,7 @@ function hydrateState(account) {
   $("#collection-info").textContent="";
   $("#see-owned").textContent="My items";
   for (const id of ["gem-balance","gem-today","gem-totals"]) $("#"+id).textContent = "";
-  $("#gem-meter").value = 0;
+  hideGemReward();
   $("#shop-note").textContent = "";
   Nutrition.clear();
   state.nutrition = NutritionModel.settings(account.nutrition);
@@ -1356,15 +1356,10 @@ function renderOverview() {
 function wallet(sessions, profile, today) {
   const days = new Map();
   for (const session of sessions) {
-    if (!session.date || session.date > today) continue;
-    const names = days.get(session.date) || new Set();
-    for (const exercise of session.exercises) {
-      const name = String(exercise.name || "").trim().toLowerCase();
-      if (name) names.add(name);
-    }
-    days.set(session.date, names);
+    const reward = sessionGems(session,today);
+    if (reward) days.set(session.date,(days.get(session.date) || 0) + reward);
   }
-  const amounts = [...days].map(([date, names]) => [date, Math.min(5,names.size)*5])
+  const amounts = [...days]
     .sort(([a],[b]) => b.localeCompare(a));
   const earned = amounts.reduce((sum,[,n]) => sum + n,0);
   const spent = [...AVATARS,...WALLPAPERS].reduce((sum,item) => {
@@ -1374,13 +1369,64 @@ function wallet(sessions, profile, today) {
   return {amounts, earned, spent, balance: Math.max(0, earned - spent)};
 }
 
+// Workout logs have one row per set. Templates never enter the wallet.
+const GEMS_PER_SET = 5;
+function sessionGems(session,today) {
+  if (!session.date || session.date > today) return 0;
+  const sets = session.exercises.filter(e => e.name?.trim() &&
+    (e.reps > 0 || e.duration > 0 || e.distance > 0));
+  return sets.length * GEMS_PER_SET;
+}
+
+let rewardAudio, rewardTimer;
+function prepareRewardAudio() {
+  // Unlock audio during the submit gesture, before the asynchronous vault write.
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    if (!rewardAudio || rewardAudio.state === "closed") rewardAudio = new Audio();
+    if (rewardAudio.state !== "running") rewardAudio.resume().catch(()=>{});
+  } catch { /* Sound is optional on restricted devices. */ }
+}
+
+function hideGemReward() {
+  clearTimeout(rewardTimer);
+  $("#gem-reward").hidden = true;
+  $("#gem-message").textContent = "";
+}
+
+function showGemReward(gems) {
+  hideGemReward();
+  $("#gem-reward").hidden = false;
+  $("#gem-message").textContent = "You got " + gems + " gems!";
+  rewardTimer = setTimeout(hideGemReward,3600);
+  try {
+    const audio = rewardAudio;
+    if (audio?.state !== "running") return;
+    const start = audio.currentTime;
+    [659.25,987.77,1318.51].forEach((frequency,i)=>{
+      const time = start + i * .085;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0,time);
+      gain.gain.linearRampToValueAtTime(.055,time+.012);
+      gain.gain.exponentialRampToValueAtTime(.0001,time+.48);
+      tone.connect(gain);
+      gain.connect(audio.destination);
+      tone.start(time);
+      tone.stop(time+.5);
+    });
+  } catch { /* Keep the visual confirmation when sound is unavailable. */ }
+}
+
 function renderGems() {
   const today = localDate(new Date());
   const {amounts,earned,spent,balance} = wallet(state.sessions,state.profile,today);
   const daily = amounts.find(([date]) => date === today)?.[1] || 0;
   $("#gem-balance").textContent = "◆ " + balance;
-  $("#gem-today").textContent = daily + " / 25 earned today";
-  $("#gem-meter").value = daily;
+  const sets = daily / GEMS_PER_SET;
+  $("#gem-today").textContent = sets + (sets===1?" set":" sets") + " today · " + daily + " gems earned";
   $("#gem-totals").textContent = earned + " earned · " + spent + " spent" +
     (spent > earned ? ` · Next ${spent-earned} gems offset removed logs` : "");
   $("#gem-history").innerHTML = amounts.slice(0,10).map(([date,n]) =>
@@ -2309,7 +2355,7 @@ function paintBackdrop(view) {
 
 function showView(viewName) {
   paintBackdrop(viewName);
-  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Gems", friends: "Friends", profile: "My profile" };
+  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Shop", friends: "Friends", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
   $("#page-title").textContent = names[viewName] || "Overview";
@@ -2971,6 +3017,9 @@ $("#session-form").addEventListener("submit", async (event) => {
     createdAt: new Date().toISOString(),
     exercises
   };
+  if (writingVault) return;
+  const reward = sessionGems(session,localDate(new Date()));
+  if (reward) prepareRewardAudio();
   state.sessions.push(session);
   try {
     await saveState();
@@ -2986,6 +3035,7 @@ $("#session-form").addEventListener("submit", async (event) => {
   $("#session-modal").close();
   render();
   showView("overview");
+  if (reward) showGemReward(reward);
 });
 
 $("#checkin-form").addEventListener("submit", async (event) => {

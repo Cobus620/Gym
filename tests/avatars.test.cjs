@@ -50,16 +50,19 @@ test("17 shop avatars require purchase even at maximum rank",()=>{
   assert.equal(c.canEquip(c.getAvatar("emperor"),{purchases:["emperor"]}),false);
 });
 
-test("gems use unique daily movements, cap, date boundary and saved ownership",()=>{
+test("gems count repeated sets across sessions without a cap and retain purchases after deletion",()=>{
   const c=setup();
   vm.runInContext(section("function wallet(","function renderGems("),c);
-  const log=(date,...names)=>({date,exercises:names.map(name=>({name}))});
+  const log=(date,...names)=>({date,exercises:names.map(name=>({name,reps:10}))});
   const day="2026-12-25";
   const sessions=[log(day,"A","B","C","D","E","F"),log(day,"A"),
     log("2026-12-24","B"," b "),log("2026-12-26","C")];
-  assert.equal(c.wallet(sessions,{},day).earned,30);
+  assert.equal(c.wallet(sessions,{},day).earned,45);
   const p={purchases:["frostwolf","frostwolf"]};
-  assert.equal(c.wallet(sessions,p,day).balance,5);
+  assert.equal(c.wallet(sessions,p,day).balance,20);
+  assert.equal(c.sessionGems({date:day,exercises:[{name:"Run",distance:3},{name:"Plank",duration:30},
+    {name:"Squat",reps:0},{name:"Squat",sets:[{reps:1}]}]},day),10);
+  assert.equal(c.wallet([], {restDays:[day],weighIns:[{}],nutritionEntries:[{}]},day).earned,0);
   sessions.shift();
   assert.equal(c.wallet(sessions,p,day).balance,0);
   assert.equal(c.canEquip(c.getAvatar("frostwolf"),p),true);

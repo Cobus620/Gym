@@ -742,7 +742,6 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 :is(#gems-view,#friends-view) h2 { margin-bottom:12px; }
 .gem-summary { background:radial-gradient(ellipse at 90% 0,#0c5248aa,transparent 64%),#0f1616ed; }
 #gem-balance { font:800 clamp(30px,6vw,46px) var(--display); color:#71f5d4; margin-block:10px; }
-#gem-meter { width:100%; max-width:420px; height:10px; accent-color:#71f5d4; }
 #gem-shop { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(131px,100%),1fr)); gap:10px; }
 #gem-shop article { display:grid; justify-items:center; gap:9px; border:1px solid var(--rank-line,#39423d); border-radius:12px; background:#0b0e0eab; padding:14px 6px; }
 #gem-shop .avatar-glyph { width:min(100%,108px); height:auto; aspect-ratio:1; border-radius:16px; }
@@ -822,4 +821,20 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 @media(max-width:600px) {
   .shop-switch { width:100%; }
   .shop-switch button { flex:1 1 90px; padding:10px 4px; }
+}
+
+#gem-reward:not([hidden]) {
+  position:fixed; z-index:80; top:calc(env(safe-area-inset-top,0px) + 18px);
+  left:50%; transform:translateX(-50%); pointer-events:none;
+  display:flex; align-items:center; gap:16px; padding:14px 24px;
+  width:max-content; max-width:94vw; border:1px solid #71f5d484; border-radius:18px;
+  background:linear-gradient(115deg,#123933,#101918 68%); color:#f4fffc;
+  box-shadow:0 12px 42px #0009,0 0 24px #71f5d423;
+}
+#gem-reward img { filter:hue-rotate(165deg) brightness(1.55) drop-shadow(0 0 7px #71f5d480); }
+#gem-reward small { font:700 12px var(--font); color:#71f5d4; letter-spacing:1.5px; }
+#gem-reward strong { display:block; font:800 20px var(--font); margin-top:3px; }
+@media (prefers-reduced-motion:no-preference) {
+  #gem-reward:not([hidden]) { animation:reward-in .28s ease-out; }
+  @keyframes reward-in { from { opacity:0; transform:translate(-50%,-14px); } }
 }
