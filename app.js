@@ -157,14 +157,30 @@ const RANKS = [
   { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
 // Rows follow the two portrait sheets. The last number is the RANKS index.
-const GEM_PRICES = { frostwolf: 25, spartan: 50, minotaur: 75, cerberus: 100, phoenix: 125 };
+// Older profiles only recorded IDs. Preserve the amounts they actually spent.
+const ORIGINAL_PRICES = { frostwolf:25, spartan:50, minotaur:75, cerberus:100, phoenix:125 };
+const GEM_PRICES = {
+  frostwolf:250, spartan:500, minotaur:750, cerberus:1000, phoenix:1250,
+  apex:400, rewind:300, abyss:650, orbit:900, outlaw:550, anubis:1200,
+  pulse:700, jester:850, riptide:600, aerosol:800, relic:1100, inferno:1500
+};
+const WALLPAPERS = [
+  {id:"highveld", name:"Highveld", price:600},
+  {id:"redline", name:"Redline", price:750},
+  {id:"undertow", name:"Undertow", price:900},
+  {id:"afterhours", name:"After Hours", price:1050},
+  {id:"moonrise", name:"Moonrise", price:1200}
+];
 const AVATARS = [
   ["dragon","Dragon",7], ["phoenix","Phoenix",6], ["griffin","Eagle",0], ["cerberus","Cerberus",4],
   ["valkyrie","Valkyrie",2], ["titan","Titan",5], ["kitsune","Kitsune",0], ["minotaur","Minotaur",3],
   ["frostwolf","Frostwolf",1], ["ninja","Ninja",0], ["panther","Panther",0], ["spartan","Spartan",2],
   ["raven","Raven",0], ["lynx","Lynx",0], ["barn-owl","Owl",0], ["cobra","Cobra",0],
   ["springbok","Springbok",0], ["badger","Badger",0], ["fire-tiger","Tiger",1], ["oni","Oni",3],
-  ["lion","Sun Lion",4], ["ice-king","Ice King",6], ["leviathan","Leviathan",8], ["emperor","Emperor",9]
+  ["lion","Sun Lion",4], ["ice-king","Ice King",6], ["leviathan","Leviathan",8], ["emperor","Emperor",9],
+  ["apex","Apex"], ["rewind","Rewind"], ["abyss","Abyss"], ["orbit","Orbit"],
+  ["outlaw","Outlaw"], ["anubis","Anubis"], ["pulse","Pulse"], ["jester","Jester"],
+  ["riptide","Riptide"], ["aerosol","Aerosol"], ["relic","Relic"], ["inferno","Inferno"]
 ].map(([id, name, rank], index) => ({
   id, name, rank: GEM_PRICES[id] ? null : rank, price: GEM_PRICES[id] || 0, sheet: Math.floor(index / 12),
   position: `${(index % 4) * 100 / 3}% ${Math.floor((index % 12) / 4) * 50}%`
@@ -887,6 +903,12 @@ function hydrateState(account) {
   $("#n-day-records").replaceChildren();
   $("#gem-history").replaceChildren();
   $("#gem-shop").replaceChildren();
+  $("#wall-shop").replaceChildren();
+  $("#wall-target").value = "all";
+  $("#portrait-shop").hidden = false;
+  $("#wall-section").hidden = true;
+  $("#see-portraits").setAttribute("aria-pressed","true");
+  $("#see-walls").setAttribute("aria-pressed","false");
   for (const id of ["gem-balance","gem-today","gem-totals"]) $("#"+id).textContent = "";
   $("#gem-meter").value = 0;
   $("#shop-note").textContent = "";
@@ -1204,6 +1226,7 @@ function currentWeight() {
 
 function render() {
   updateSyncStatus();
+  paintBackdrop(backdrop.dataset.view || "overview");
   if (!isAuthenticated) {
     $("#profile-modal").close();
     showAuthModal("login");
@@ -1345,7 +1368,10 @@ function wallet(sessions, profile, today) {
   const amounts = [...days].map(([date, names]) => [date, Math.min(5,names.size)*5])
     .sort(([a],[b]) => b.localeCompare(a));
   const earned = amounts.reduce((sum,[,n]) => sum + n,0);
-  const spent = AVATARS.reduce((sum,a) => sum + (profile?.purchases?.includes(a.id) ? a.price : 0),0);
+  const spent = [...AVATARS,...WALLPAPERS].reduce((sum,item) => {
+    if (!item.price || !profile?.purchases?.includes(item.id)) return sum;
+    return sum + (profile.paidGems?.[item.id] ?? ORIGINAL_PRICES[item.id] ?? item.price);
+  },0);
   return {amounts, earned, spent, balance: Math.max(0, earned - spent)};
 }
 
@@ -1360,37 +1386,111 @@ function renderGems() {
     (spent > earned ? ` · Next ${spent-earned} gems offset removed logs` : "");
   $("#gem-history").innerHTML = amounts.slice(0,10).map(([date,n]) =>
     `<div class="earn-row"><span>${formatDate(date)}</span><strong>+ ${n} ◆</strong></div>`).join("") || "Log an exercise to start earning.";
-  $("#gem-shop").innerHTML = AVATARS.filter(a => a.price).map(a => {
+  const avatars = AVATARS.filter(a => a.price).sort((a,b) => a.price-b.price);
+  $("#gem-shop").innerHTML = avatars.map(a => {
     const owned = canEquip(a,state.profile);
-    const wearing = equippedAvatar(state.profile).id === a.id;
     return `<article>${avatarPortrait(a)}<strong>${a.name}</strong>
-      <small>${owned ? "Owned" : a.price+" gems"}</small>
-      <button class="button button-secondary" data-buy="${a.id}" ${wearing || (!owned && balance<a.price) ? "disabled" : ""}>
-      ${wearing ? "Equipped" : owned ? "Equip" : balance<a.price ? (a.price-balance)+" more" : "Buy"}</button></article>`;
+      ${shopControl(a,owned,equippedAvatar(state.profile).id===a.id,balance)}</article>`;
+  }).join("");
+  renderWalls(balance);
+}
+
+function shopControl(item,owned,equipped,balance) {
+  const short = item.price-balance;
+  const text = equipped ? "Equipped" : owned ? "Equip" : short>0 ? short+" more" : "Buy";
+  return `<small>${owned ? "Owned" : item.price+" gems"}</small>
+    <button class="button button-secondary" data-buy="${item.id}" aria-label="${item.name} · ${text}"
+      ${equipped || (!owned && short>0) ? "disabled" : ""}>${text}</button>`;
+}
+
+function ownedWall(profile,view) {
+  const id = profile?.wallpapers?.[view];
+  return WALLPAPERS.find(w => w.id===id && profile.purchases?.includes(id));
+}
+
+function selectedTabs() {
+  const target = $("#wall-target").value;
+  return viewIds.includes(target) ? [target] : viewIds;
+}
+
+function renderWalls(balance) {
+  const targets = selectedTabs();
+  $("#restore-walls").disabled = !targets.some(id => ownedWall(state.profile,id));
+  $("#wall-shop").innerHTML = WALLPAPERS.map(w => {
+    const owned = state.profile.purchases?.includes(w.id);
+    const equipped = targets.every(id => ownedWall(state.profile,id)===w);
+    return `<article>
+      <button class="wall-thumb" data-preview="${w.id}" aria-label="Preview ${w.name}">
+        <img src="shop/${w.id}.webp" alt="" /><span>Preview</span>
+      </button>
+      <div class="n-head"><strong>${w.name}</strong>${shopControl(w,owned,equipped,balance)}</div>
+    </article>`;
   }).join("");
 }
 
-$("#gem-shop").addEventListener("click",async event => {
-  const button = event.target.closest("[data-buy]");
-  if (!button || writingVault || !isAuthenticated) return;
-  const a = AVATARS.find(item => item.id === button.dataset.buy && item.price);
-  if (!a) return;
-  const old = state.profile;
-  const purchases = [...(old.purchases || [])];
-  if (!canEquip(a,old)) {
-    if (wallet(state.sessions,old,localDate(new Date())).balance < a.price ||
-        !confirm(`Spend ${a.price} gems to unlock and equip ${a.name}?`)) return;
-    purchases.push(a.id);
+for (const nav of $$(".nav-link")) {
+  const option=document.createElement("option");
+  option.value=nav.dataset.view;
+  option.textContent=nav.textContent.trim();
+  $("#wall-target").appendChild(option);
+}
+$("#wall-target").addEventListener("change",()=> {
+  $("#shop-note").textContent="";
+  renderWalls(wallet(state.sessions,state.profile,localDate(new Date())).balance);
+});
+for (const button of [$("#see-portraits"),$("#see-walls")]) {
+  button.addEventListener("click",()=>{
+    const walls=button.id==="see-walls";
+    $("#portrait-shop").hidden=walls;
+    $("#wall-section").hidden=!walls;
+    $("#see-walls").setAttribute("aria-pressed",String(walls));
+    $("#see-portraits").setAttribute("aria-pressed",String(!walls));
+    $("#shop-note").textContent="";
+  });
+}
+
+$("#shop-panel").addEventListener("click",async event => {
+  const button = event.target.closest("button");
+  if (!button || button.disabled || writingVault || !isAuthenticated || !state.profile) return;
+  const preview = WALLPAPERS.find(w=>w.id===button.dataset.preview);
+  if (preview) {
+    $("#wall-title").textContent=preview.name;
+    $("#wall-image").src="shop/"+preview.id+".webp";
+    $("#wall-preview").showModal();
+    return;
   }
-  state.profile = {...old,purchases,avatar:a.id};
+  const restore = button.id==="restore-walls";
+  const wall = WALLPAPERS.find(w=>w.id===button.dataset.buy);
+  const item = wall || AVATARS.find(a=>a.price && a.id===button.dataset.buy);
+  if (!item && !restore) return;
+  const old = state.profile;
+  const next = {...old};
+  const targets = selectedTabs();
+  const scope = targets.length===1 ? $("#wall-target option:checked")?.textContent || targets[0] : "all tabs";
+  if (item && !old.purchases?.includes(item.id)) {
+    const balance = wallet(state.sessions,old,localDate(new Date())).balance;
+    if (balance < item.price || !confirm(`Spend ${item.price} gems to unlock and equip ${item.name}${wall ? " on "+scope : ""}? You’ll have ${balance-item.price} left.`)) return;
+    next.purchases=[...(old.purchases || []),item.id];
+    next.paidGems={...old.paidGems,[item.id]:item.price};
+  }
+  if (wall || restore) {
+    next.wallpapers={...old.wallpapers};
+    for (const id of targets) {
+      if (restore) delete next.wallpapers[id];
+      else next.wallpapers[id]=wall.id;
+    }
+  } else next.avatar=item.id;
+  state.profile=next;
   try {
     await saveState();
-    $("#shop-note").textContent = a.name + " equipped.";
-    render();
   } catch (error) {
-    state.profile = old;
-    $("#shop-note").textContent = error.message;
+    state.profile=old;
+    $("#shop-note").textContent=error.message;
+    return;
   }
+  $("#shop-note").textContent = restore ? "Original background restored for "+scope+"." :
+    item.name+" equipped"+(wall ? " on "+scope : "")+".";
+  render();
 });
 
 function calculateStreak() {
@@ -2149,6 +2249,8 @@ function renderSavedSessions() {
 // visible while a newly requested file loads on a slow first visit.
 const backdrop = $(".wolf-backdrop");
 const backgrounds = $$(".wolf-art");
+const viewIds = $$(".nav-link").map(button => button.dataset.view);
+let requestedBackdrop;
 const tabColors = {
   "overview": "Red",
   "progress": "Sapphire",
@@ -2159,11 +2261,13 @@ const tabColors = {
   "profile": "Fuchsia"
 };
 function paintBackdrop(view) {
-  const src = "backgrounds/" + (tabColors[view] || "Red") + "-Clean.webp";
+  const wall = isAuthenticated && ownedWall(state.profile,view);
+  const src = wall ? "shop/"+wall.id+".webp" : "backgrounds/" + (tabColors[view] || "Red") + "-Clean.webp";
   const target = backgrounds.find(img => img.getAttribute("src") === src);
   backdrop.dataset.view = view;
+  requestedBackdrop = target;
   const reveal = () => {
-    if (backdrop.dataset.view !== view) return;
+    if (requestedBackdrop !== target || backdrop.dataset.view !== view) return;
     backgrounds.forEach(img => img.hidden = img !== target);
   };
   if (target.complete && target.naturalWidth) reveal();

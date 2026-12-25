@@ -11,11 +11,11 @@ function setup() {
     "function getProgress(){return {rankIndex}};this.all=AVATARS;",context);
   return context;
 }
-test("24 distinct portraits, ten starter options and rewards at each rank",()=>{
+test("36 distinct portraits, ten starter options and rewards at each rank",()=>{
   const c=setup();
-  assert.equal(c.all.length,24);
-  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,24);
-  assert.equal(new Set(c.all.map(a=>a.id)).size,24);
+  assert.equal(c.all.length,36);
+  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,36);
+  assert.equal(new Set(c.all.map(a=>a.id)).size,36);
   for(const a of c.all) assert.equal(c.getAvatar(a.id),a);
   for(const name of ["Eagle","Ninja","Kitsune","Panther"]) assert.equal(c.all.find(a=>a.name===name).rank,0);
   [10,11,12,13,14,15,16,17,18,19].forEach((count,rank)=>{
@@ -39,10 +39,10 @@ test("equipment gating, retained rewards, legacy choices and account separation"
   assert.equal(c.earnedAvatarRank(),0);
 });
 
-test("five shop avatars require purchase even at maximum rank",()=>{
+test("17 shop avatars require purchase even at maximum rank",()=>{
   const c=setup();
   const special=c.all.filter(a=>a.price);
-  assert.equal(special.length,5);
+  assert.equal(special.length,17);
   for(const a of special) {
     assert.equal(c.canEquip(a,{avatarRank:9}),false);
     assert.equal(c.canEquip(a,{purchases:[a.id]}),true);
@@ -77,4 +77,24 @@ test("streak counts rest and workout once, ignores future dates and stops at gap
   assert.equal(c.calculateStreak(),4);
   c.state.restDays=c.state.restDays.filter(d=>d!==day(0));
   assert.equal(c.calculateStreak(),3);
+});
+
+test("legacy purchase prices survive repricing and new purchases use the saved receipt",()=>{
+  const c=setup();
+  vm.runInContext(section("function wallet(","function renderGems("),c);
+  const profile={purchases:["spartan","frostwolf","orbit","moonrise"],paidGems:{orbit:900,moonrise:1200}};
+  assert.equal(c.getAvatar("spartan").price,500);
+  assert.equal(c.wallet([],profile,"2026-12-25").spent,2175);
+  profile.paidGems.frostwolf=250;
+  assert.equal(c.wallet([],profile,"2026-12-25").spent,2400);
+});
+
+test("only purchased wallpapers apply to each tab and defaults work for existing profiles",()=>{
+  const c=setup();
+  vm.runInContext(section("function ownedWall(","function selectedTabs()"),c);
+  const p={purchases:["highveld"],wallpapers:{overview:"highveld",progress:"redline"}};
+  assert.equal(c.ownedWall(p,"overview").id,"highveld");
+  assert.equal(c.ownedWall(p,"progress"),undefined);
+  assert.equal(c.ownedWall({},"overview"),undefined);
+  assert.equal(c.ownedWall(null,"overview"),undefined);
 });

@@ -771,3 +771,36 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   #gem-shop .button { padding:6px; font-size:12px; }
   #gem-shop article { font-size:12px; }
 }
+
+/* Collectibles */
+.avatar-glyph[data-sheet="2"] { background-image:url("./shop/avatars-3.webp"); }
+.wolf-backdrop[data-view] .wolf-art.shop-wall { filter:brightness(.63); }
+.wolf-art.shop-wall[src$="highveld.webp"] { object-position:82% center; }
+.wolf-art.shop-wall[src$="moonrise.webp"] { object-position:84% center; }
+.shop-switch { display:flex; gap:3px; padding:4px; border:1px solid #ffffff18; border-radius:11px; background:#0005; max-width:100%; }
+.shop-switch button { border:0; border-radius:7px; color:#d4d7d5; font:700 13px var(--font); padding:10px 12px; cursor:pointer; background:none; }
+.shop-switch button[aria-pressed="true"] { background:#72efd0; color:#0b1d1a; }
+#shop-panel [hidden] { display:none; }
+#shop-panel .button:disabled { cursor:default; }
+#shop-note:not(:empty) { color:#8df3d8; }
+#gem-shop { grid-template-columns:repeat(auto-fill,minmax(min(142px,100%),1fr)); }
+#gem-shop article:has(button:enabled), #wall-shop article:has([data-buy]:enabled) { border-color:#66d8bd66; }
+#wall-target { min-width:150px; font:600 14px var(--font); }
+#wall-shop { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); }
+#wall-shop article { background:#080b0cec; border:1px solid #ffffff25; border-radius:12px; overflow:hidden; }
+#wall-shop article .n-head { padding:12px; }
+#wall-shop small { color:#71f5d4; font:700 13px var(--font); }
+#wall-shop strong { margin-right:auto; }
+.wall-thumb { width:100%; cursor:zoom-in; padding:0; border:0; position:relative; background:#070707; display:block; }
+.wall-thumb img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
+.wall-thumb span { position:absolute; bottom:10px; right:10px; padding:5px 9px; color:#fff; border:1px solid #fff4; border-radius:6px; background:#000b; font:600 12px var(--font); }
+#wall-preview { width:min(96vw,1400px); background:#080b0c; }
+#wall-preview .n-head { padding:8px 16px; }
+#wall-preview h2 { margin:0; }
+#wall-image { display:block; width:100%; max-height:76vh; object-fit:contain; }
+@media(max-width:460px) {
+  #gem-shop { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shop-switch { width:100%; }
+  .shop-switch button { flex:auto; padding:10px 5px; font-size:12px; }
+  #wall-shop article .button { width:100%; }
+}

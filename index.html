@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=14" />
+    <link rel="stylesheet" href="styles.css?v=15" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -35,6 +35,11 @@
       <img class="wolf-art" src="backgrounds/Emerald-Clean.webp" alt="" hidden />
       <img class="wolf-art" src="backgrounds/Cyan-Clean.webp" alt="" hidden />
       <img class="wolf-art" src="backgrounds/Fuchsia-Clean.webp" alt="" hidden />
+      <img class="wolf-art shop-wall" src="shop/highveld.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/redline.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/undertow.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/afterhours.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/moonrise.webp" alt="" hidden fetchpriority="low" />
       <span></span>
     </div>
     <div class="app-shell">
@@ -379,11 +384,33 @@
           <section class="panel gem-summary">
             <p class="eyebrow">AVAILABLE GEMS</p><h2 id="gem-balance"></h2>
             <p id="gem-today"></p><progress id="gem-meter" max="25" aria-label="Gems earned today"></progress>
-            <p>Earn 5 gems per different exercise logged each day, up to 25. Past workouts count. Removing a log adjusts your earnings. Purchased avatars stay yours.</p>
+            <p>Earn 5 gems per different exercise logged each day, up to 25. Past workouts count. Removing a log adjusts your earnings. Purchased items stay yours.</p>
             <small id="gem-totals"></small>
           </section>
-          <section class="panel"><p class="eyebrow">GEM SHOP</p><h2>Special avatars</h2>
-            <p id="shop-note" role="status"></p><div id="gem-shop"></div></section>
+          <section class="panel" id="shop-panel">
+            <div class="n-head"><h2>Gem shop</h2>
+              <div class="shop-switch">
+                <button id="see-portraits" aria-pressed="true" aria-controls="portrait-shop">Avatars · 17</button>
+                <button id="see-walls" aria-pressed="false" aria-controls="wall-section">Backgrounds · 5</button>
+              </div>
+            </div>
+            <p id="shop-note" role="status"></p>
+            <div id="portrait-shop"><div id="gem-shop"></div></div>
+            <div id="wall-section" hidden>
+              <div class="n-head">
+                <label class="field">APPLY TO<select id="wall-target">
+                  <option value="all">All tabs</option>
+                </select></label>
+                <button class="button button-secondary" id="restore-walls">Restore originals</button>
+              </div>
+              <p>Tap any background to preview it. Buy once and use it on any tab.</p>
+              <div id="wall-shop"></div>
+            </div>
+          </section>
+          <dialog class="modal" id="wall-preview" aria-labelledby="wall-title">
+            <div class="n-head"><h2 id="wall-title"></h2><button class="icon-button close-modal" aria-label="Close preview">×</button></div>
+            <img alt="" id="wall-image" />
+          </dialog>
           <section class="panel"><h2>Recent earnings</h2><div id="gem-history"></div></section>
         </section>
         <section class="view" id="friends-view">
@@ -573,6 +600,6 @@
     <script src="./nutrition-model.js?v=2"></script>
     <script src="./nutrition.js?v=4"></script>
     <script src="./friends.js?v=2"></script>
-    <script src="./app.js?v=25"></script>
+    <script src="./app.js?v=26"></script>
   </body>
 </html>
