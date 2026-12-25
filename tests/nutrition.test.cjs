@@ -1,0 +1,98 @@
+// Run with node --test tests/nutrition.test.cjs. No credentials or network required.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+const M = Function(read("nutrition-model.js")+";return NutritionModel")();
+const foods = Function(read("foods.js")+";return RiseFoods")();
+const profile = {age:30,height:180,weight:80,activity:2,gender:"Male"};
+const item = (base,qty=1) => ({id:"fixture",type:"food",amount:100,qty,base});
+
+test("both adult equations, all five multipliers and weight goals", () => {
+  for (const [gender,bmr] of [["Male",1780],["Female",1614]]) {
+    [1.2,1.375,1.55,1.725,1.9].forEach((factor,activity) => {
+      const p = {...profile,gender,activity};
+      const tdee = bmr * factor;
+      assert.equal(M.estimate(p).bmr,bmr);
+      assert.equal(M.estimate(p).tdee,tdee);
+      assert.equal(M.targets(p)[0],Math.round(tdee));
+      for (const surplus of [200,300,500]) {
+        assert.equal(M.targets({...p,goal:"gain",surplus})[0],Math.round(tdee+surplus));
+      }
+      assert.equal(M.targets({...p,goal:"lose"})[0],Math.round(tdee-Math.min(300,tdee*.1)));
+    });
+  }
+});
+test("automatic and customised macros balance exactly", () => {
+  for (const p of [profile,{...profile,customKcal:2800,customProtein:150,customFat:80}]) {
+    const [k,protein,carbs,fat] = M.targets(p);
+    assert.equal(k,4*protein+4*carbs+9*fat);
+    assert.ok(fat*9 >= k*.2 && fat*9 <= k*.35);
+    assert.ok(protein >= p.weight*1.6 && protein <= p.weight*2.2);
+  }
+  for (const input of [{customFat:10},{customProtein:1000},{customKcal:10}]) {
+    assert.equal(M.targets({...profile,...input}),null);
+  }
+});
+test("no adult plan for a minor or incomplete account, even with overrides", () => {
+  for (const age of [17,0,undefined]) {
+    const p = {...profile,age,goal:"gain",customKcal:2800};
+    assert.equal(M.estimate(p),null);
+    assert.equal(M.targets(p),null);
+    assert.equal(M.planFor({profile:p,nutrition:M.settings({history:{"2024-02-14":[1,2,3,4]}})},"2024-02-15"),null);
+  }
+  assert.equal(M.targets({height:175,weight:76}),null);
+  assert.ok(M.targets({...profile,age:18}));
+});
+test("catalogue integrity, real serving conversions and custom amounts", () => {
+  assert.ok(foods.length>=60);
+  assert.equal(new Set(foods.map(f=>f.id)).size,foods.length);
+  for (const f of foods) {
+    assert.ok(f.source && f.base.length===4 && f.base.every(n=>Number.isFinite(n) && n>=0));
+    assert.ok(f.portions.length>=2 && f.portions.every(([name,n])=>name && n>0));
+  }
+  const serving = (id,i,n) => {
+    const f = foods.find(x=>x.id===id);
+    return M.values(f.base,f.portions[i][1],n);
+  };
+  assert.deepEqual(serving("milk",0,2).map(n=>+n.toFixed(6)),[335.8,18.5,25,17.5]);
+  assert.deepEqual(serving("01129",0,2),serving("01129",1,1));
+  assert.equal(serving("20045",0,2)[0],205.4);
+  assert.equal(M.values([100,1,2,3],125,2)[0],250);
+});
+test("calendar thresholds, unscored entries, edits and removal", () => {
+  const t = [2000,100,220,80];
+  assert.equal(M.status([],t),"");
+  assert.equal(M.status(Array(3).fill({type:"meal",size:"medium"}),t),"partial");
+  assert.equal(M.status([item(t)],null),"logged");
+  for (const x of [[1800,100,176,64],[2200,120,264,96]]) assert.equal(M.status([item(x)],t),"complete");
+  for (const x of [[1799,100,220,80],[2201,100,220,80],[2000,99,220,80],[2000,100,175,80],[2000,100,220,97]]) {
+    assert.equal(M.status([item(x)],t),"partial");
+  }
+  const start = M.upsert([], [item(t,.5)]);
+  const next = M.upsert(start,[item(t),item(t)]);
+  assert.equal(next.length,1);
+  assert.equal(M.status(next,t),"complete");
+  assert.equal(M.status(start,t),"partial");
+  assert.deepEqual(M.totals(next.filter(e=>e.id!=="fixture")),[0,0,0,0]);
+});
+test("backdated edits preserve historical plans and weigh-ins leave baseline alone", () => {
+  const s = {profile:{...profile}, nutrition:M.settings(), weighIns:[{weight:99}]};
+  M.recordPlan(s,"2025-01-01");
+  s.profile.activity=4;
+  s.nutrition.history["2025-02-01"]=M.targets(s.profile);
+  M.recordPlan(s,"2025-01-15");
+  const restored = JSON.parse(JSON.stringify(s));
+  assert.deepEqual(M.planFor(restored,"2025-01-15"),M.targets(profile));
+  assert.deepEqual(M.planFor(restored,"2025-02-02"),M.targets(s.profile));
+  assert.equal(restored.profile.weight,80);
+});
+test("app shell caches each nutrition dependency at the HTML version", () => {
+  const html = read("index.html");
+  const sw = read("service-worker.js");
+  for (const match of html.matchAll(/(?:src|href)="(?:\.\/)?([\w.-]+\.(?:js|css)\?v=\d+)"/g)) {
+    assert.ok(sw.includes('"./'+match[1]+'"'),match[1]);
+  }
+  assert.ok(!read("app.js").includes("mediumMealCounts"));
+});

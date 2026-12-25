@@ -1,0 +1,419 @@
+// Uses RISE's selectedDate, local calendar helpers and authenticated saveState.
+const Nutrition = (() => {
+  const M = NutritionModel;
+  const names = ["Calories","Protein","Carbohydrates","Fat"];
+  const colours = ["var(--lime)","#63d6c5","#ffbc72","#b8a0ff"];
+  const tips = [
+    "Food labels give energy in kcal or kJ. To convert kJ to kcal, divide by 4.184.",
+    "Protein supports muscle repair and growth. One gram provides 4 kcal.",
+    "Carbohydrates supply energy for training and everyday activity. One gram provides 4 kcal.",
+    "Fat helps the body absorb vitamins A, D, E and K. One gram provides 9 kcal."
+  ];
+  const el = id => document.getElementById("n-" + id);
+  const today = () => localDate(new Date());
+  const data = () => state.nutrition;
+  const all = () => RiseFoods.concat(data().foods);
+  const entries = date => state.nutritionEntries.filter(e => e.date === date);
+  const format = x => (+x.toFixed(2)).toLocaleString("en-ZA",{maximumFractionDigits:2});
+  const unit = i => i ? "g" : "kcal";
+  const line = v => v.map((x,i) => format(x)+" "+["kcal","g protein","g carbs","g fat"][i]).join(" · ");
+  const option = (value,label) => '<option value="'+escapeHtml(value)+'">'+escapeHtml(label)+'</option>';
+  const action = (name,label,id="") => '<button type="button" class="n-link" data-n="'+name+'" data-id="'+escapeHtml(id)+'">'+escapeHtml(label)+'</button>';
+  const uid = () => crypto.randomUUID();
+  let selected = 0, food, editing, pending = false, lastAdd = "", lastTime = 0;
+
+  function wheel() {
+    const day = entries(selectedDate);
+    const total = M.totals(day);
+    const target = M.planFor(state,selectedDate);
+    const ratios = total.map((v,i) => target ? v/target[i] : 0);
+    const focus = selected;
+    // Without targets, arcs show each meal's contribution to the selected nutrient.
+    const arcs = target ? ratios : M.meals.map(meal =>
+      total[focus] ? M.totals(day.filter(e => e.meal === meal))[focus]/total[focus] : 0);
+    const rings = arcs.map((r,i) => {
+      const base = 'cx="150" cy="150" r="'+(136-i*18)+'" fill="none" stroke-width="12"';
+      const style = 'style="--tone:'+colours[i]+'"';
+      return '<g '+style+' data-n="ring" data-id="'+i+'"><circle '+base+' stroke="currentColor" opacity=".14"/>'+
+        '<circle '+base+' class="n-arc" stroke="currentColor" pathLength="100" stroke-linecap="round" stroke-dasharray="'+
+        Math.min(100,r*100)+' 100" opacity="'+(r ? 1 : 0)+'"/></g>';
+    }).join("");
+    el("wheel").innerHTML = '<svg viewBox="0 0 300 300" aria-hidden="true">'+rings+'</svg>'+
+      '<div style="--tone:'+colours[focus]+'"><span>'+names[focus]+'</span><b>'+format(total[focus])+'</b>'+
+      '<small>'+unit(focus)+(target ? ' · '+format(ratios[focus]*100)+'%' : ' logged')+'</small></div>';
+    el("summary").innerHTML = names.map((name,i) => {
+      const delta = target ? target[i]-total[i] : 0;
+      return '<button data-n="metric" data-id="'+i+'" aria-pressed="'+(focus===i)+'" style="--tone:'+colours[i]+'">'+
+        '<span><i></i>'+name+'</span><strong>'+format(total[i])+(target?' / '+format(target[i]):'')+' '+unit(i)+'</strong>'+
+        (target ? '<small>'+format(ratios[i]*100)+'% · '+format(Math.abs(delta))+' '+unit(i)+(delta<0?' over':' left')+'</small>' : '')+'</button>';
+    }).join("");
+    el("detail").textContent = tips[focus];
+    if (!target) {
+      el("detail").innerHTML += '<div class="n-breakdown">'+M.meals.map((m,i) =>
+        '<button class="n-link" data-n="ring" data-id="'+i+'" style="--tone:'+colours[i]+'"><i></i>'+m+' '+format(arcs[i]*100)+'%</button>').join("")+'</div>';
+    }
+    const teen = state.profile.age && state.profile.age < 18;
+    const adult = !!M.estimate(state.profile);
+    el("settings").textContent = adult ? "Target settings" : "Edit profile";
+    el("plan").hidden = !adult;
+    el("note").textContent = target
+      ? "Daily targets are estimates based on your profile baseline. Earlier logs keep their targets."
+      : teen ? "Your needs change as you grow. These rings show how meals contribute to the selected nutrient. For personal guidance, speak to a registered dietitian."
+      : adult ? "This day was logged without targets. The rings show the share from each meal."
+      : "Meal shares are shown until your profile is complete. Add age, gender and activity in Edit profile.";
+    el("legend").textContent = adult ? "Plain · no food   ◌ Logged   ○ Targets met. Energy 90–110%, protein at least 100%, carbs and fat 80–120%." : "Plain · no food   ◌ Food logged";
+  }
+
+  function planDraft() {
+    const p = {...state.profile,goal:el("goal").value,surplus:+el("surplus").value};
+    for (const key of ["Kcal","Protein","Fat"]) {
+      p["custom"+key] = +el(key.toLowerCase()).value || null;
+    }
+    return p;
+  }
+  function preview(changed) {
+    el("gain").hidden = el("goal").value !== "gain";
+    if (changed === "goal" || changed === "surplus") el("kcal").value = "";
+    let p = planDraft();
+    const e = M.estimate(p);
+    if (!e) return;
+    const energy = p.customKcal || e.suggested;
+    const protein = p.customProtein || Math.round(p.weight*1.8);
+    const fat = p.customFat || Math.round(energy*.28/9);
+    if (changed === "carbs" && el("carbs").value) {
+      el("protein").value = protein;
+      el("fat").value = fat;
+      el("kcal").value = 4*(protein + Number(el("carbs").value)) + 9*fat;
+      p = planDraft();
+    } else if (changed !== "carbs") el("carbs").value = "";
+    el("estimate").textContent = "Estimated BMR "+format(e.bmr)+" · TDEE "+format(e.tdee)+" kcal. Goal estimate "+format(e.suggested)+" kcal.";
+    const plan = M.targets(p);
+    el("kcal").placeholder = e.suggested;
+    el("protein").placeholder = Math.round(p.weight*1.8);
+    el("fat").placeholder = Math.round(energy*.28/9);
+    el("carbs").placeholder = plan ? plan[2] : "";
+    el("preview").textContent = plan ? line(plan) :
+      "Check your targets. Use "+Math.ceil(.85*e.tdee)+"–"+Math.round(e.tdee+Math.max(500,.25*e.tdee))+" kcal, 20–35% from fat and leave room for carbs.";
+    el("apply").disabled = !plan;
+  }
+  function resetPlan(auto=false) {
+    const p = state.profile;
+    if (!M.estimate(p)) return;
+    el("goal").value = p.goal || "maintain";
+    el("surplus").value = p.surplus || 200;
+    for (const key of ["Kcal","Protein","Fat"]) el(key.toLowerCase()).value = auto ? "" : p["custom"+key] || "";
+    preview();
+  }
+
+  function resetPicker() {
+    food = editing = null;
+    el("item").hidden = true;
+    el("picker-title").textContent = "Log food";
+    el("search").value = "";
+    el("group").value = "";
+    el("amount").disabled = true;
+    el("qty").value = 1;
+    results();
+  }
+  function results() {
+    const normal = s => s.toLowerCase().replace(/[-’']/g,"").replace(/s$/, "");
+    const q = normal(el("search").value.trim());
+    const group = el("group").value;
+    const matches = all().filter(f => (!group || f.group === group ||
+      (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
+      (group==="Other" && f.id==="16098")) && normal(f.name).includes(q));
+    el("results").innerHTML = matches.map(f => action("pick", f.name, f.id)).join("") ||
+       "<p>No matches. Try a different category or create a custom food.</p>";
+    el("results").hidden = false;
+    el("item").hidden = true;
+  }
+  function star() {
+    el("star").textContent = data().favourites.includes(food.id) ? "★ Favourite" : "☆ Favourite";
+  }
+  function pick(f,old=null) {
+    if (!f) return;
+    food = f;
+    if (old) editing = old;
+    el("item").hidden = false;
+    el("results").hidden = true;
+    el("food").textContent = f.name;
+    el("source").textContent = f.source+" · per 100 "+f.unit+" · "+line(f.base)+". Portion weights are approximate.";
+    el("portion").innerHTML = f.portions.map(([label,a],i) => option(i,label+(label===a+" "+f.unit?"":" · "+a+" "+f.unit))).join("")+option("custom","Custom "+f.unit);
+    const match = old ? f.portions.findIndex(([label,a]) => a===old.amount && label===old.portion) : 0;
+    el("portion").value = match < 0 ? "custom" : String(match);
+    el("manual").querySelector("span").textContent = "AMOUNT · "+f.unit.toUpperCase();
+    el("amount").value = old?.amount || 100;
+    el("qty").value = old?.qty || 1;
+    if (old) el("meal").value = old.meal;
+    el("picker-title").textContent = editing ? "Edit food" : "Log food";
+    el("submit").textContent = (editing ? "Update" : "Add")+" · "+formatDate(selectedDate,{day:"numeric",month:"short"});
+    star();
+    calculate();
+  }
+  function calculate() {
+    if (!food) return;
+    const portion = food.portions[el("portion").value];
+    el("manual").hidden = el("amount").disabled = !!portion;
+    el("amount").required = !portion;
+    const amount = portion ? portion[1] : +el("amount").value;
+    const qty = +el("qty").value;
+    const valid = amount>=.01 && amount<=10000 && qty>=.01 && qty<=100;
+    el("submit").disabled = !valid;
+    el("calc").textContent = valid ? format(amount*qty)+" "+food.unit+"  ·  "+line(M.values(food.base,amount,qty)) : "Check the portion and quantity.";
+    if (valid) return {type:"food",food:food.id,base:food.base,portion:portion?.[0]||"Custom",amount,qty,meal:el("meal").value,date:selectedDate};
+  }
+  function label(item) {
+    const f = all().find(f => f.id===item.food);
+    return (f?.name || "Food")+" · "+format(item.qty)+" × "+item.portion+" ("+format(item.amount*item.qty)+" "+(f?.unit || "g")+")";
+  }
+  function mealEntries(date,meal) {
+    return entries(date).filter(e => e.type==="food" && e.meal===meal);
+  }
+  function meals() {
+    const day = entries(selectedDate);
+    el("meals-title").textContent = selectedDate===today() ? "Today’s meals" : "Meals · "+formatDate(selectedDate);
+    $("#nutrition-list").innerHTML = [...M.meals,"Earlier entries"].map(meal => {
+      const legacy = meal==="Earlier entries";
+      const items = legacy ? day.filter(e => e.type!=="food") : mealEntries(selectedDate,meal);
+      if (legacy && !items.length) return "";
+      return '<div class="n-meal"><div class="n-head"><strong>'+meal+'</strong><div class="n-line">'+
+        (legacy ? "" : (items.length ? action("save","Save meal",meal) : "")+action("add","＋ Add",meal))+'</div></div>'+
+        (legacy ? '<p>Original entries had no food values and are excluded from totals.</p>' : "")+
+        items.map(e => '<div class="n-row"><div>'+escapeHtml(legacy ? nutritionEntryLabel(e) : label(e))+
+          (legacy ? "" : '<p>'+line(M.values(e.base,e.amount,e.qty))+'</p>')+'</div><div class="n-line">'+
+          (legacy ? "" : action("edit","Edit",e.id))+action("delete","Remove",e.id)+'</div></div>').join("")+'</div>';
+    }).join("");
+  }
+  function library() {
+    const favs = all().filter(f => data().favourites.includes(f.id) || f.group==="Custom");
+    el("library").innerHTML = '<h3>Favourites &amp; custom foods</h3>'+
+      (favs.map(f => action("pick",(data().favourites.includes(f.id)?"★ ":"")+f.name,f.id)).join("") || '<p>Select a food and tap the star to keep it here.</p>')+
+      '<h3>Saved meals</h3>'+(data().meals.map(m => '<div class="n-row"><div>'+escapeHtml(m.name)+'<p>'+m.meal+' · '+line(M.totals(m.items))+'</p></div><div class="n-line">'+action("reuse","Log meal",m.id)+action("forget","Remove",m.id)+'</div></div>').join("") || '<p>Use Save meal beside any meal you’ve logged.</p>');
+  }
+
+  function draw() {
+    $("#nutrition-date").value = selectedDate;
+    $("#nutrition-date-title").textContent = (selectedDate===today()?"Today · ":"")+formatDate(selectedDate);
+    wheel();
+    meals();
+    library();
+    renderCalendar();
+    renderSelectedDay();
+  }
+  function render() {
+    resetPicker();
+    resetPlan();
+    el("copy").hidden = true;
+    el("plan").open = el("custom").open = false;
+    draw();
+  }
+  function clear() {
+    selected = 0;
+    lastAdd = "";
+    food = editing = null;
+    for (const id of ["log","target-form","custom-form","copy"]) el(id).reset();
+    for (const id of ["wheel","summary","detail","library","results","source","food","calc","estimate","preview","copy-list","days","note","portion"]) el(id).replaceChildren();
+    for (const id of ["kcal","protein","carbs","fat"]) el(id).placeholder="";
+    $("#nutrition-list").replaceChildren();
+    $("#nutrition-date").value = "";
+    $("#nutrition-date-title").textContent = "";
+    el("meals-title").textContent = "";
+    el("plan").hidden = el("copy").hidden = true;
+    $("#selected-day-content").replaceChildren();
+    $("#calendar-days").replaceChildren();
+    el("item").hidden = true;
+    selectedDate = today();
+    visibleMonth = new Date();
+  }
+  function scroll(id) {
+    el(id).scrollIntoView({block:"start"});
+  }
+  function go(date) {
+    if (!date || !isAuthenticated || !state.profile) return;
+    selectedDate = date;
+    visibleMonth = dateFromKey(date);
+    render();
+    scroll("top");
+  }
+
+  // Optimistically update only the active vault. Restore it if the transaction fails.
+  async function commit(change,after) {
+    if (pending || !isAuthenticated || !activeAccountId) return;
+    if (writingVault) { lastAdd = ""; return alert("A save is in progress. Try again in a moment."); }
+    const owner = activeAccountId;
+    const before = {nutrition:structuredClone(data()),nutritionEntries:state.nutritionEntries,profile:state.profile};
+    pending = true;
+    $("#nutrition-view").inert = true;
+    try {
+      change();
+      draw();
+      await saveState();
+    } catch (err) {
+      if (owner===activeAccountId) {
+        Object.assign(state,before);
+        lastAdd = "";
+        draw();
+        if (food) star();
+        window.alert(err.message || "Could not save nutrition changes.");
+      }
+      return;
+    } finally {
+      pending = false;
+      $("#nutrition-view").inert = false;
+    }
+    if (owner===activeAccountId) after?.();
+  }
+  function log(items) {
+    if (!items.length) return;
+    const signature = JSON.stringify([selectedDate,items]);
+    if (signature===lastAdd && Date.now()-lastTime<1800) return;
+    lastAdd = signature;
+    lastTime = Date.now();
+    const batch = items.map(e => ({...e,date:selectedDate,id:e.id || uid()}));
+    return commit(() => {
+      M.recordPlan(state,selectedDate);
+      state.nutritionEntries = M.upsert(state.nutritionEntries,batch);
+    },() => {
+      resetPicker();
+      el("copy").hidden = true;
+      scroll("top");
+    });
+  }
+  function template(items) {
+    return items.map(({id,date,...rest}) => rest);
+  }
+  function copyPreview() {
+    const items = mealEntries(el("from").value,el("from-meal").value);
+    el("copy-list").textContent = items.length ? items.map(label).join(" • ") : "No foods in this meal.";
+    el("copy").querySelector("button").disabled = !items.length || el("from").value>=selectedDate;
+    return items;
+  }
+  function click(event) {
+    const button = event.target.closest("[data-n]");
+    if (!button || pending || !isAuthenticated) return;
+    const {n,id} = button.dataset;
+    const findFood = key => all().find(f => f.id===key);
+    const old = entries(selectedDate).find(e => e.id===id);
+    const saved = data().meals.find(m => m.id===id);
+    switch(n) {
+      case "today": go(today()); break;
+      case "metric":
+        selected=+id;
+        wheel();
+        el("summary").children[selected].focus({preventScroll:true});
+        break;
+      case "ring":
+        if (M.planFor(state,selectedDate)) { selected=+id; wheel(); }
+        else el("detail").firstChild.textContent = M.meals[id]+" · "+line(M.totals(mealEntries(selectedDate,M.meals[id])));
+        break;
+      case "settings":
+        if (el("plan").hidden) $("#edit-profile").click();
+        else { el("plan").open = true; scroll("plan"); }
+        break;
+      case "auto": resetPlan(true); break;
+      case "pick":
+        if (button.closest("#n-library")) resetPicker();
+        pick(findFood(id)); scroll("picker"); break;
+      case "cancel": resetPicker(); break;
+      case "add": resetPicker(); el("meal").value=id; scroll("picker"); el("search").focus(); break;
+      case "star":
+        if (food) return commit(() => {
+          const list = data().favourites;
+          data().favourites = list.includes(food.id) ? list.filter(x=>x!==food.id) : [...list,food.id];
+          star();
+        });
+        break;
+      case "custom": el("custom").open=true; scroll("custom"); el("name").focus(); break;
+      case "edit":
+        if (old) { pick(findFood(old.food),old); scroll("picker"); }
+        break;
+      case "delete":
+        if (old && confirm("Remove this entry from "+formatDate(selectedDate)+"?")) return commit(() => {
+          state.nutritionEntries = state.nutritionEntries.filter(e => e!==old);
+          lastAdd = "";
+        },resetPicker);
+        break;
+      case "save": {
+        const items = template(mealEntries(selectedDate,id));
+        const name = prompt("Name this "+id.toLowerCase())?.trim().slice(0,64);
+        if (!name || !items.length) break;
+        if (data().meals.some(m => m.name.toLowerCase()===name.toLowerCase())) return alert("That meal name is already saved.");
+        return commit(() => data().meals.push({id:uid(),name,meal:id,items}));
+      }
+      case "reuse":
+        if (saved && confirm("Add "+saved.name+" to "+saved.meal+" on "+formatDate(selectedDate)+"?")) return log(saved.items);
+        break;
+      case "forget":
+        if (saved && confirm("Remove this saved meal? Logged foods will stay.")) return commit(() => {
+          data().meals = data().meals.filter(m => m!==saved);
+        });
+        break;
+      case "copy": {
+        el("copy").hidden = !el("copy").hidden;
+        const date = dateFromKey(selectedDate);
+        date.setDate(date.getDate()-1);
+        el("from").max = localDate(date);
+        const latest = state.nutritionEntries.filter(e=>e.type==="food" && e.date < selectedDate).sort((a,b)=>b.date.localeCompare(a.date))[0];
+        el("from").value = latest?.date || localDate(date);
+        el("from-meal").value = latest?.meal || M.meals[0];
+        copyPreview();
+        break;
+      }
+      case "prev": case "next":
+        visibleMonth = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+(n==="prev"?-1:1),1);
+        renderCalendar();
+        break;
+    }
+  }
+  function init() {
+    el("group").innerHTML = option("","All foods")+[...new Set(RiseFoods.map(f=>f.group)),"Custom"].map(g=>option(g,g)).join("");
+    el("meal").innerHTML = el("from-meal").innerHTML = M.meals.map(m => option(m,m)).join("");
+    const activity = $("#profile-activity");
+    activity.innerHTML = option("","Select activity level")+M.activities.map(([name],i)=>option(i,name)).join("");
+    $("#activity-guide").innerHTML = M.activities.map(([name,desc])=>'<div><b>'+name+'</b> · '+desc+'</div>').join("");
+    $("#nutrition-view").addEventListener("click",click);
+    $("#nutrition-date").addEventListener("change",e=>go(e.target.value));
+    el("search").addEventListener("input",results);
+    el("search").addEventListener("focus",results);
+    el("group").addEventListener("change",results);
+    el("log").addEventListener("input",e=>{
+      if (["n-portion","n-amount","n-qty"].includes(e.target.id)) calculate();
+    });
+    el("portion").addEventListener("change",calculate);
+    el("log").addEventListener("submit",e=>{
+      e.preventDefault();
+      if (!el("results").hidden) return;
+      const item = calculate();
+      if (item) log([{...item,id:editing?.id}]);
+    });
+    el("copy").addEventListener("input",copyPreview);
+    el("copy").addEventListener("submit",e=>{
+      e.preventDefault();
+      if (el("from").value < selectedDate) log(template(copyPreview()));
+    });
+    el("custom-form").addEventListener("submit",e=>{
+      e.preventDefault();
+      const name = el("name").value.trim();
+      if (!name || all().some(f=>f.name.toLowerCase()===name.toLowerCase())) return alert("Enter a unique food name.");
+      const f = {name,id:uid(),unit:el("unit").value,base:["energy","p","c","f"].map(k=>+el(k).value),
+        group:"Custom",source:"Your label",portions:[["1 serving",+el("serving").value]]};
+      commit(()=>data().foods.push(f),()=>{
+        el("custom-form").reset();
+        el("custom").open=false;
+        pick(f);
+        scroll("picker");
+      });
+    });
+    el("target-form").addEventListener("input",e=>preview(e.target.id.slice(2)));
+    el("target-form").addEventListener("submit",e=>{
+      e.preventDefault();
+      const p = planDraft();
+      if (!M.targets(p)) return;
+      commit(()=>{
+        state.profile = p;
+        data().history[today()] = M.targets(p);
+      },()=>{ renderProfile(); go(today()); });
+    });
+  }
+  return { init, render, clear, go, label };
+})();

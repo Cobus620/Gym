@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -224,32 +224,93 @@
         </section>
 
         <section class="view" id="nutrition-view">
-          <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> SIMPLE DAILY TRACKING</p>
-            <h1>Nutrition</h1>
-            <p class="subheading">Keep track of meals and snacks without logging what you ate.</p>
+          <div class="n-head view-intro">
+            <div><p class="eyebrow"><span class="status-dot"></span> DAILY FOOD LOG</p><h1>Nutrition</h1></div>
+            <div class="n-line">
+              <button class="n-link" data-n="today">Today</button>
+              <label class="field">LOG DATE<input id="nutrition-date" type="date" required></label>
+            </div>
           </div>
-          <section class="panel nutrition-panel">
-            <div class="panel-heading">
-              <div><p class="eyebrow">YOUR FOOD LOG</p><h2 id="nutrition-date-title">Today</h2></div>
-              <label class="field nutrition-date-field">DATE<input id="nutrition-date" type="date" required /></label>
+          <div class="n-stack">
+            <section class="panel n-hero" id="n-top">
+              <div class="n-head"><h2 id="nutrition-date-title"></h2><button class="n-link" id="n-settings" data-n="settings"></button></div>
+              <div class="n-dashboard">
+                <div class="n-wheel" id="n-wheel"></div>
+                <div><div id="n-summary"></div><div id="n-detail" aria-live="polite"></div></div>
+              </div>
+              <div id="n-note"></div>
+              <details id="n-plan">
+                <summary>Adjust daily targets</summary>
+                <form id="n-target-form">
+                  <div class="n-grid">
+                    <label class="field">WEIGHT GOAL<select id="n-goal"><option value="maintain">Maintain weight</option><option value="gain">Gain weight</option><option value="lose">Lose weight</option></select></label>
+                    <label class="field" id="n-gain">DAILY SURPLUS<select id="n-surplus"><option value="200">Slow · +200 kcal</option><option value="300">Moderate · +300 kcal</option><option value="500">Faster · +500 kcal</option></select></label>
+                  </div>
+                  <p id="n-estimate"></p>
+                  <div class="n-grid">
+                    <label class="field">CALORIES · KCAL<input id="n-kcal" type="number" min="1" step="1"></label>
+                    <label class="field">PROTEIN · G<input id="n-protein" type="number" min="1" step="1"></label>
+                    <label class="field">FAT · G<input id="n-fat" type="number" min="1" step="1"></label>
+                    <label class="field">CARBS · G<input id="n-carbs" type="number" min="0.25" step="0.25"></label>
+                  </div>
+                  <p>Leave fields blank for estimates. Carbs balance the remaining energy. Editing carbs changes calories. Strength training defaults to 1.8 g protein/kg and 28% fat.</p>
+                  <p id="n-preview" role="status"></p>
+                  <div class="n-line"><button class="button button-primary" id="n-apply">Apply from today</button><button type="button" class="n-link" data-n="auto">Use estimates</button></div>
+                </form>
+              </details>
+            </section>
+            <section class="panel" id="n-picker">
+              <div class="n-head"><h2 id="n-picker-title">Log food</h2><button class="n-link" data-n="custom">＋ Custom food</button></div>
+              <form id="n-log">
+                <div class="n-grid">
+                  <label class="field">SEARCH FOODS<input id="n-search" type="search" placeholder="Try eggs, pap or milk" autocomplete="off"></label>
+                  <label class="field">CATEGORY<select id="n-group"></select></label>
+                </div>
+                <div id="n-results"></div>
+                <div id="n-item" hidden>
+                  <div class="n-head"><strong id="n-food"></strong><button type="button" class="n-link" data-n="star" id="n-star"></button></div>
+                  <p id="n-source"></p>
+                  <div class="n-grid">
+                    <label class="field">PORTION<select id="n-portion"></select></label>
+                    <label class="field" hidden id="n-manual"><span></span><input id="n-amount" type="number" step="any" min="0.01" max="10000"></label>
+                    <label class="field">QUANTITY<input type="number" step="any" min="0.01" max="100" value="1" required id="n-qty"></label>
+                    <label class="field">MEAL<select id="n-meal"></select></label>
+                  </div>
+                  <div id="n-calc" aria-live="polite"></div>
+                  <div class="n-line"><button id="n-submit" class="button button-primary"></button><button class="n-link" type="button" data-n="cancel">Cancel</button></div>
+                </div>
+              </form>
+              <details id="n-custom">
+                <summary>Create a food from a label</summary>
+                <form id="n-custom-form">
+                  <div class="n-grid">
+                    <label class="field">FOOD NAME<input id="n-name" required maxlength="64" placeholder="Include brand or preparation"></label>
+                    <label class="field">LABEL BASIS<select id="n-unit"><option value="g">Per 100 g</option><option value="ml">Per 100 ml</option></select></label>
+                    <label class="field">ENERGY · KCAL<input id="n-energy" type="number" min="0" max="1000" step="any" required></label>
+                    <label class="field">PROTEIN · G<input id="n-p" type="number" min="0" max="100" step="any" required></label>
+                    <label class="field">CARBS · G<input id="n-c" type="number" min="0" max="100" step="any" required></label>
+                    <label class="field">FAT · G<input id="n-f" type="number" min="0" max="100" step="any" required></label>
+                    <label class="field">SERVING WEIGHT OR VOLUME · G / ML<input id="n-serving" type="number" step="any" min="0.01" max="10000" required value="100"></label>
+                  </div>
+                  <button class="button button-secondary">Save &amp; select food</button>
+                </form>
+              </details>
+            </section>
+            <section class="panel"><div class="n-head"><h2 id="n-meals-title">Meals</h2><button class="n-link" data-n="copy">Copy a meal</button></div>
+              <form id="n-copy" hidden><div class="n-grid"><label class="field">FROM DATE<input id="n-from" type="date" required></label><label class="field">MEAL<select id="n-from-meal"></select></label></div><p id="n-copy-list"></p><button class="button button-secondary">Copy to selected day</button></form>
+              <div id="nutrition-list"></div>
+            </section>
+            <div class="n-bottom">
+              <section class="panel calendar-panel">
+                <p class="eyebrow">NUTRITION CALENDAR</p>
+                <div class="calendar-controls"><button class="icon-button" data-n="prev" aria-label="Previous nutrition month">‹</button><strong id="n-month"></strong><button class="icon-button" data-n="next" aria-label="Next nutrition month">›</button></div>
+                <div class="calendar-weekdays" aria-hidden="true"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
+                <div class="calendar-days" id="n-days"></div>
+                <p id="n-legend"></p>
+              </section>
+              <section class="panel"><p class="eyebrow">YOUR LIBRARY</p><h2>Saved foods &amp; meals</h2><div id="n-library"></div></section>
             </div>
-            <div class="nutrition-actions">
-              <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="small">
-                <span class="nutrition-action-icon">🍽️</span><span><strong>Small meal</strong><small>Log a general meal</small></span>
-              </button>
-              <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="medium">
-                <span class="nutrition-action-icon">🍽️</span><span><strong>Medium meal</strong><small>Log a general meal</small></span>
-              </button>
-              <button class="nutrition-action" type="button" data-nutrition-type="meal" data-meal-size="large">
-                <span class="nutrition-action-icon">🍽️</span><span><strong>Large meal</strong><small>Log a general meal</small></span>
-              </button>
-              <button class="nutrition-action" type="button" data-nutrition-type="snack">
-                <span class="nutrition-action-icon">🍎</span><span><strong>Add a snack</strong><small>Log one general snack</small></span>
-              </button>
-            </div>
-            <div class="nutrition-list" id="nutrition-list"></div>
-          </section>
+          </div>
         </section>
 
         <section class="view" id="goals-view">
@@ -295,7 +356,7 @@
                 <div><span>STARTING WEIGHT</span><strong id="profile-start-weight">—</strong><small>kg</small></div>
                 <div><span>CURRENT RANK</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
               </div>
-              <button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
+              <p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
               <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
               <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
             </section>
@@ -332,6 +393,10 @@
           <label class="field field-wide">YOUR NAME<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
           <label class="field">HEIGHT <span class="unit">CM</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
           <label class="field">STARTING WEIGHT <span class="unit">KG</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
+          <label class="field">GENDER<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
+          <label class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
+          <label class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
+          <div class="field-wide" id="activity-guide"></div>
           <div class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
           <label class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
           <label class="field">PUSH-UPS<input name="pushups" type="number" min="0" max="1000" step="1" placeholder="20" required /></label>
@@ -436,6 +501,9 @@
       </div>
     </dialog>
 
-    <script src="./app.js?v=14"></script>
+    <script src="./foods.js?v=1"></script>
+    <script src="./nutrition-model.js?v=1"></script>
+    <script src="./nutrition.js?v=1"></script>
+    <script src="./app.js?v=15"></script>
   </body>
 </html>

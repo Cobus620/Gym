@@ -449,25 +449,7 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .saved-session-actions .button { min-height: 32px; padding: 0 10px; font-size: 10px; }
 .saved-sessions-empty { padding: 34px 15px; border: 1px dashed #353a30; border-radius: 7px; color: #b7bcaf; text-align: center; }
 .saved-sessions-empty p { margin: 7px 0 0; color: #858a80; font-size: 11px; }
-.nutrition-panel { max-width: 760px; }
-.nutrition-date-field { width: 170px; margin: 0; }
-.nutrition-date-field input { margin-top: 6px; }
-.nutrition-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 23px; }
-.nutrition-action { min-height: 82px; padding: 14px; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid #30352c; border-radius: 7px; color: var(--text); background: #1c1f1a; cursor: pointer; }
-.nutrition-action:hover { border-color: var(--lime); background: var(--rank-surface, #22271d); }
-.nutrition-action:disabled { cursor: wait; opacity: .7; }
-.nutrition-action-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px; color: var(--lime); background: var(--rank-surface, #272d20); font-size: 19px; }
-.nutrition-action strong, .nutrition-action small { display: block; }
-.nutrition-action strong { font-size: 12px; font-weight: 600; }
-.nutrition-action small { margin-top: 4px; color: #858a80; font-size: 10px; }
-.nutrition-list { display: grid; gap: 7px; margin-top: 20px; }
-.nutrition-entry { min-height: 42px; padding: 7px 10px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #2b2f28; color: #d7dad1; font-size: 11px; }
-.nutrition-entry-icon { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--lime); background: var(--rank-surface, #272d20); font: 10px var(--mono); }
-.nutrition-entry > span:last-of-type { margin-left: auto; color: #858a80; font-size: 10px; }
-.nutrition-empty { padding: 16px 0; color: #777d72; font-size: 11px; }
 .nutrition-day-entry { padding-left: 0; }
-.nutrition-undo { padding: 5px 8px; border: 1px solid #3a4032; border-radius: 4px; color: var(--lime); background: transparent; font-size: 10px; cursor: pointer; }
-.nutrition-undo:hover { border-color: var(--lime); background: var(--rank-surface, #22271d); }
 .goals-layout { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(320px, 1.2fr); gap: 14px; }
 .goal-form { display: grid; gap: 12px; margin-top: 18px; }
 .goal-form .modal-submit { margin-top: 2px; }
@@ -518,7 +500,6 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   .goal-banner { grid-template-columns: 42px minmax(0, 1fr) auto; padding: 12px; }
   .goal-banner-icon { width: 42px; height: 42px; }
   .max-form { grid-template-columns: 1fr 1fr; }
-  .nutrition-actions { grid-template-columns: 1fr; }
   .max-form .button { grid-column: 1 / -1; }
   .selected-day-panel { min-height: 240px; }
   .markers-grid { gap: 7px; }
@@ -576,4 +557,89 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rank-panel::before { animation: none; }
+}
+/* Nutrition */
+#activity-guide, #profile-nutrition, .n-stack p:not(.eyebrow), #n-note, #n-detail {
+  color: #b7bcb2; font: 12px/1.6 var(--font); margin: 8px 0; letter-spacing: normal;
+}
+#activity-guide { margin: 0; font-size: 11px; }
+#nutrition-view { max-width: 1120px; }
+#nutrition-view [hidden] { display: none !important; }
+#nutrition-view :is(div,section,label,form,details,input,select) { min-width: 0; }
+#nutrition-view :is(button,strong,p,div) { overflow-wrap: anywhere; }
+#nutrition-view :is(section,details) { scroll-margin-top: 84px; }
+#nutrition-view .field { color: #bbc1b4; letter-spacing: .08em; }
+#nutrition-view .field :is(input,select) { font-size: 14px; height: 43px; }
+#nutrition-view .button { min-height: 42px; padding: 9px 17px; font-size: 13px; }
+.n-head, .n-row, .n-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.n-head, .n-row { justify-content: space-between; }
+.n-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.n-hero { background-color: rgba(17,20,17,.96); }
+.n-dashboard, .n-bottom { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.12fr); gap: 20px; }
+.n-dashboard { align-items: center; margin: 18px 0; }
+.n-bottom { gap: 16px; align-items: start; }
+.n-wheel { position: relative; width: min(100%,340px); aspect-ratio: 1; justify-self: center; container-type: inline-size; }
+.n-wheel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.n-wheel g { color: var(--tone); cursor: pointer; }
+.n-wheel g:hover circle { stroke-width: 14; }
+.n-arc { filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 26%, transparent)); }
+.n-wheel > div { position: absolute; inset: 24%; display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+.n-wheel span { color: var(--tone); font: 4cqi var(--mono); }
+.n-wheel b { font: 700 9cqi/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.n-wheel small { font: 4cqi var(--mono); color: #cdd4c9; }
+#n-summary { display: grid; gap: 6px; }
+#n-summary button { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; text-align: left; border-radius: 7px; padding: 10px 12px; color: var(--text); background: #10130f88; border: 1px solid #ffffff12; cursor: pointer; }
+#n-summary button[aria-pressed=true], #n-summary button:hover { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 7%, #121512); }
+#n-summary strong, #n-summary small { font: 12px var(--mono); }
+#n-summary small { width: 100%; color: #b6bdae; font-size: 11px; }
+#n-summary span { color: var(--tone); font-weight: 600; }
+.n-dashboard i { display: inline-block; width: 8px; height: 8px; background: var(--tone); border-radius: 50%; margin-right: 7px; }
+.n-link, .n-stack summary { color: var(--lime); background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 600; padding: 8px 4px; text-align: left; }
+.n-link:hover { text-decoration: underline; }
+.n-stack details, .n-meal { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; }
+.n-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 12px; margin: 14px 0; }
+#n-results { max-height: 196px; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill,minmax(min(100%,200px),1fr)); overflow-y: auto; }
+#n-results button, #n-library > button { border: 1px solid #384035; border-radius: 6px; padding: 10px; background: #141714; color: #e0e4db; font-weight: 500; min-height: 43px; }
+#n-results button:hover, #n-library > button:hover { border-color: var(--lime); }
+#n-library > button { margin: 3px; max-width: 96%; }
+#n-library h3 { font-size: 13px; margin: 18px 0 6px; }
+#n-calc, #n-preview { font: 13px/1.7 var(--mono); color: var(--lime); margin: 14px 0; }
+.n-row { padding: 10px 0; border-top: 1px solid #ffffff0d; font-size: 13px; }
+.n-row > div:first-child { flex: 1 1 190px; }
+.n-row p:not(.eyebrow) { margin: 3px 0; font-size: 11px; }
+.n-row [data-n=delete], .n-row [data-n=forget] { color: #ffa696; }
+#nutrition-view .calendar-controls { justify-content: space-between; margin-top: 14px; }
+#nutrition-view .icon-button { width: 36px; height: 36px; }
+#n-days button { min-height: 38px; }
+.calendar-days .calendar-day.nutrition-partial::before, .calendar-days .calendar-day.has-nutrition::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px dashed #63d6c5; pointer-events: none;
+}
+.calendar-days .calendar-day.has-nutrition::before { border: 3px solid #63d6c5; }
+.calendar-days .calendar-day.has-nutrition { border: 1px solid transparent; }
+.calendar-days .calendar-day.selected:is(.nutrition-partial,.has-nutrition)::before { box-shadow: inset 0 0 0 1px #151812; }
+@media (max-width: 900px) {
+  .n-bottom { grid-template-columns: minmax(0,1fr); }
+  .n-dashboard { gap: 12px; }
+}
+@media (max-width: 740px) {
+  .n-dashboard { grid-template-columns: minmax(0,1fr); }
+  #nutrition-view .field :is(input,select) { font-size: 16px; }
+  .n-wheel { max-width: 285px; }
+  .n-link { min-height: 40px; }
+  #nutrition-view .calendar-days { gap: 2px; }
+  #nutrition-view .calendar-weekdays { font-size: 7px; letter-spacing: 0; }
+  #nutrition-view .calendar-panel { padding-inline: 9px; }
+  #n-days button { min-height: 32px; }
+  #nutrition-view .n-head > .n-line { max-width: 100%; }
+}
+#profile-form .form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#profile-form .field, #profile-form .field > select { min-width: 0; }
+.nutrition-day-entry > span { overflow-wrap: anywhere; }
+#n-days .calendar-day { max-width: 46px; width: 100%; justify-self: center; }
+@media (max-width: 400px) {
+  #nutrition-view .calendar-weekdays { font-size: 7px; }
+  #nutrition-view .n-head .field { width: 100%; }
+  #nutrition-view .n-head .n-line:has(#nutrition-date) { width: 100%; }
+  #nutrition-view .n-head .n-line:has(#nutrition-date) .field { flex: 1; }
+  #nutrition-date { padding-inline: 3px; font-size: 13px !important; }
 }

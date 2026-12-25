@@ -1,6 +1,6 @@
 # RISE
 
-RISE is a lightweight gym-session tracker that runs in your browser without a build step and can be installed as a Progressive Web App from its **Install app** button. Its futuristic wordmark sits over an original red wolf silhouette. Rank-ups change the app's color palette, emblem, and rank-card effects. Choose a mythic avatar during setup or change yours from your profile. Search the exercise list while logging workouts, choose the number of sets and adjust each set's weight and reps, and choose bodyweight or added weight for bodyweight movements. Recent exercises are starred in the workout picker. The cardio group includes running and sprinting by time, distance, or both, plus timed bag work, sparring, kickboxing, and boxing. Flutter kicks, planks, and dead hangs record duration in seconds. Save reusable workout templates from the Saved sessions tab or load them while logging; loaded workouts can be edited before they are recorded. Record one-rep or rep maxes from the Level Up tab. Use Nutrition to log small, medium, or large general meals and snacks without entering food details, undo entries, and select a calendar day to review its workouts, weight check-ins, and nutrition entries. Set dated goals with overview countdowns, plan rest days up to three days ahead, and queue changes made offline to sync when the connection returns.
+RISE is a lightweight gym-session tracker that runs in your browser without a build step and can be installed as a Progressive Web App from its **Install app** button. Its futuristic wordmark sits over an original red wolf silhouette. Rank-ups change the app's color palette, emblem, and rank-card effects. Choose a mythic avatar during setup or change yours from your profile. Search the exercise list while logging workouts, choose the number of sets and adjust each set's weight and reps, and choose bodyweight or added weight for bodyweight movements. Recent exercises are starred in the workout picker. The cardio group includes running and sprinting by time, distance, or both, plus timed bag work, sparring, kickboxing, and boxing. Flutter kicks, planks, and dead hangs record duration in seconds. Save reusable workout templates from the Saved sessions tab or load them while logging; loaded workouts can be edited before they are recorded. Record one-rep or rep maxes from the Level Up tab. Use Nutrition to track food by portion and meal, inspect the daily wheel and review date-specific totals. Set dated goals with overview countdowns, plan rest days up to three days ahead, and queue changes made offline to sync when the connection returns.
 
 The installed app icons use transparent safe-area padding around `Wolf2UP.ico` so phone launcher masks do not crop the circular wolf badge. The installed app label is **RISE**.
 
@@ -32,3 +32,30 @@ Ranks unlock at these progress scores:
 | Overlord | 300% |
 
 Body-weight check-ins are tracked separately and do not affect the strength score.
+
+## Nutrition
+
+Returning users can fill in the missing fields under **My profile → Edit profile**. Age is entered in years. Update it on birthdays. A weight check-in never replaces the starting weight. General countdown goals remain independent of the nutrition goal.
+
+Select a date, choose a food and a serving, then set the quantity and meal. The preview shows the combined weight or volume. Tap a ring or a summary row for more information. Choose **Save meal** to reuse a group of foods or **Copy a meal** to bring forward a previous meal. Legacy meals and snacks stay visible with no assumed nutritional content.
+
+### Estimates and calendar
+
+- Adult profiles use the [Mifflin–St Jeor resting energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/) with the selected activity factor. Automatic estimates use the baseline, with 1.8 g/kg protein for strength training and 28% of energy from fat. See [Morton et al.](https://pubmed.ncbi.nlm.nih.gov/28698222/) for adult resistance training research. These are estimates, not medical advice.
+- **Nutrition → Target settings** changes the plan from today. Blank fields use estimates. Protein and carbs supply 4 kcal/g and fat supplies 9 kcal/g. Adjusting carbs sets calories to the sum. The form limits fat to 20–35% of energy and rejects infeasible or extreme overrides. The automatic loss setting uses the smaller of 10% of estimated expenditure or 300 kcal. These are app settings and do not establish individual suitability.
+- For users under 18 or without complete profiles, the wheel shows the contribution of breakfast, lunch, dinner and snacks to the chosen nutrient. There are no adult targets or target scores. [Guidance for growing athletes](https://www.healthychildren.org/English/ages-stages/teen/nutrition/Pages/Protein-for-the-Teen-Athlete.aspx).
+- A dashed teal outline means food was logged. With an active plan, a solid outline requires 90–110% energy, at least 100% protein and 80–120% each for carbohydrate and fat. Water is independent. History stores dated plans, and backfills before the first known plan use the current estimate when first logged.
+
+### Food references
+
+Values in `foods.js` are per 100 g or 100 ml, in the order kcal, protein, carbohydrate and fat. The food ID for each generic entry is the USDA NDB number from [Standard Reference](https://fdc.nal.usda.gov/download-datasets/) via the [ABBREV data table](https://github.com/mikkelkrogsholm/NutrientData/tree/master/data). Nutrient facts and household weights vary with preparation, brand and size. US household measures use their listed gram equivalents. Cups of milk and other drinks are 250 ml. Bowls, scoops, tins and pieces are example portions. Use custom amounts for measured portions.
+
+- [Bokomo Weet-Bix Original](https://bokomo.co.za/our-products/weet-bix/products/weet-bix-original/) and [Clover Fresh Full Cream](https://www.clover.co.za/product/dairy/milk/clover-fresh-full-cream-milk-1l-bottle/) use label values, converting kJ to kcal by dividing by 4.184. South African labels may report glycaemic carbohydrate, while USDA reports total carbohydrate. Label energy can differ from 4/4/9 due to fibre, definitions and rounding.
+- [Woolworths Classic Beef Boerewors](https://www.fatsecret.co.za/calories-nutrition/woolworths/classic-beef-boerewors/100g) uses a third-party listing. Check your pack.
+- Pap assumes 100 g dry maize meal per 400 g final cooked weight. Pilchards use drained Pacific sardines in tomato sauce as a proxy. For a different recipe or product, save a custom food.
+
+### Storage and tests
+
+Food values are captured on each entry. Custom foods, favourites, reusable meals, dated targets and logs stay inside the existing account vault. The app still uses one Firestore document per account, so long histories are subject to [Firestore size limits](https://firebase.google.com/docs/firestore/quotas). Offline writes are queued per account. If cloud and pending revisions diverge, the pending encrypted copy is archived locally under the account's pending key with a conflict timestamp on login. It has no automatic merge or in-app restore. Keep browser data intact if a conflict is reported. Sign-in needs a connection.
+
+Run `node --test tests/nutrition.test.cjs` from the project directory. The browser app itself needs no build step.

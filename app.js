@@ -201,7 +201,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
+  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
 }
 
 function loadStoredData() {
@@ -270,66 +270,112 @@ async function deriveVaultKey(password, salt) {
   );
 }
 
-async function saveState() {
-  if (!sessionKey || !vaultRecord || !vaultRecord.salt || !activeAccountId) {
-    throw new Error("Unlock your RISE account before saving changes.");
+// Keep offline changes separate across accounts, including the previous single-slot format.
+function pendingKey(id) {
+  return PENDING_SYNC_KEY + ":" + id;
+}
+
+function pendingFor(id) {
+  if (!id) return null;
+  for (const key of [pendingKey(id), PENDING_SYNC_KEY]) {
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    let item;
+    try { item = JSON.parse(raw); } catch { continue; }
+    if (item?.accountId === id && item.vault) return item;
   }
-  const account = accounts.find((item) => item.id === activeAccountId);
+  return null;
+}
+
+function clearPending(id) {
+  localStorage.removeItem(pendingKey(id));
+  const old = localStorage.getItem(PENDING_SYNC_KEY);
+  if (old && pendingFor(id)) localStorage.removeItem(PENDING_SYNC_KEY);
+}
+
+let writingVault = false;
+async function saveState() {
+  if (writingVault) throw new Error("A save is in progress. Please try again in a moment.");
+  writingVault = true;
+  try {
+    return await writeVault();
+  } finally {
+    writingVault = false;
+  }
+}
+
+async function writeVault() {
+  const id = activeAccountId;
+  const key = sessionKey;
+  const salt = vaultRecord?.salt;
+  if (!key || !salt || !id) throw new Error("Unlock your RISE account before saving changes.");
+  const account = accounts.find(item => item.id === id);
   if (!account) throw new Error("The active RISE account could not be found.");
+  const existing = pendingFor(id);
+  if (existing && existing.vault.ciphertext !== vaultRecord.ciphertext) {
+    throw new Error("Another tab has unsynced edits. Reopen this account before saving.");
+  }
   const iv = window.crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await window.crypto.subtle.encrypt(
-    { name: "AES-GCM", iv },
-    sessionKey,
-    new TextEncoder().encode(JSON.stringify(state))
+    { name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(state))
   );
   const nextVault = {
-    vaultVersion: VAULT_VERSION,
-    salt: vaultRecord.salt,
-    iv: encodeBytes(iv),
+    vaultVersion: VAULT_VERSION, salt, iv: encodeBytes(iv),
     ciphertext: encodeBytes(new Uint8Array(ciphertext))
   };
-  vaultRecord = nextVault;
-  account.vault = nextVault;
-  account.label = state.profile?.name || "Athlete";
-  persistAccounts();
+  if (id !== activeAccountId || key !== sessionKey) throw new Error("This account was locked.");
+  let synced = false;
   try {
     if (!navigator.onLine) throw new Error("Offline");
-    cloudRevision = await saveCloudVault(activeAccountId, nextVault, cloudRevision);
-    localStorage.removeItem(PENDING_SYNC_KEY);
+    cloudRevision = await saveCloudVault(id, nextVault, cloudRevision);
+    clearPending(id);
+    synced = true;
   } catch (error) {
-    if (!navigator.onLine || error?.message === "Offline" || ["unavailable", "network-request-failed"].includes(error?.code)) {
-      localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify({ accountId: activeAccountId, vault: nextVault }));
-      updateSyncStatus();
-      return false;
-    }
-    throw error;
+    if (navigator.onLine && error.message !== "Offline" && !["unavailable","network-request-failed"].includes(error.code)) throw error;
+    localStorage.setItem(pendingKey(id), JSON.stringify({accountId:id, revision:cloudRevision, vault:nextVault}));
+  }
+  account.vault = vaultRecord = nextVault;
+  account.label = state.profile?.name || "Athlete";
+  try { persistAccounts(); } catch (error) {
+    console.warn("Encrypted save succeeded but the local cache is full.", error);
   }
   updateSyncStatus();
-  return true;
+  return synced;
 }
 
 async function syncPendingVault() {
-  if (!activeAccountId || !isAuthenticated) return;
-  let pending;
+  const id = activeAccountId;
+  if (!id || !isAuthenticated || writingVault || !navigator.onLine) return;
+  const pending = pendingFor(id);
+  if (!pending || pending.vault.ciphertext !== vaultRecord?.ciphertext) return;
+  writingVault = true;
   try {
-    pending = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "null");
+    cloudRevision = await saveCloudVault(id, pending.vault, pending.revision);
+    if (pendingFor(id)?.vault.ciphertext === pending.vault.ciphertext) clearPending(id);
   } catch (error) {
-    localStorage.removeItem(PENDING_SYNC_KEY);
-    return;
+    console.warn("Pending changes remain on this device.", error);
+  } finally {
+    writingVault = false;
+    updateSyncStatus();
   }
-  if (!pending?.vault || pending.accountId !== activeAccountId) return;
-  try {
-    const latest = await loadCloudVault(activeAccountId);
-    cloudRevision = await saveCloudVault(activeAccountId, pending.vault, latest.revision);
-    vaultRecord = pending.vault;
-    const account = accounts.find((item) => item.id === activeAccountId);
-    if (account) account.vault = pending.vault;
-    persistAccounts();
-    localStorage.removeItem(PENDING_SYNC_KEY);
-  } catch (error) {
-    console.error("Could not sync the pending RISE changes.", error);
+}
+
+async function loadForLogin(id) {
+  const saved = await loadCloudVault(id);
+  const pending = pendingFor(id);
+  if (!pending) return saved;
+  if (pending.vault.ciphertext === saved.vault.ciphertext) {
+    clearPending(id);
+    return saved;
   }
-  updateSyncStatus();
+  if (pending.revision !== saved.revision) {
+    // Preserve both versions. Never replay a pre-upgrade or conflicting vault over cloud data.
+    localStorage.setItem(pendingKey(id) + ":conflict:" + Date.now(), JSON.stringify(pending));
+    clearPending(id);
+    window.alert("Cloud data and offline changes could not be safely combined. The offline copy is preserved encrypted on this browser. RISE will open the cloud version.");
+    return saved;
+  }
+  return pending;
 }
 
 async function saveCloudVault(userId, vault, expectedRevision) {
@@ -554,7 +600,7 @@ async function restoreRememberedLogin() {
     if (!user || user.uid !== accountId) throw new Error("The remembered cloud account is no longer signed in.");
     const key = await loadRememberedKey(accountId);
     if (!key) throw new Error("The remembered encryption key is unavailable.");
-    const saved = await loadCloudVault(accountId);
+    const saved = await loadForLogin(accountId);
     const decryptedAccount = await decryptVaultWithKey(key, saved.vault);
     cloudRevision = saved.revision;
     activeAccountId = user.uid;
@@ -571,6 +617,7 @@ async function restoreRememberedLogin() {
     hydrateState(decryptedAccount);
     isAuthenticated = true;
     render();
+    syncPendingVault();
   } catch (error) {
     console.error("Could not restore the remembered RISE login.", error);
     try {
@@ -651,6 +698,8 @@ function registerServiceWorker() {
 }
 
 function hydrateState(account) {
+  Nutrition.clear();
+  state.nutrition = NutritionModel.settings(account.nutrition);
   state.profile = account.profile || null;
   state.sessions = Array.isArray(account.sessions) ? account.sessions : [];
   state.weighIns = Array.isArray(account.weighIns) ? account.weighIns : [];
@@ -665,7 +714,7 @@ function hydrateState(account) {
 function updateSyncStatus() {
   const status = $("#sync-status");
   if (!status) return;
-  const pending = Boolean(localStorage.getItem(PENDING_SYNC_KEY));
+  const pending = Boolean(pendingFor(activeAccountId));
   status.hidden = navigator.onLine && !pending;
   status.className = `sync-status ${pending ? "sync-pending" : "sync-online"}`;
   status.textContent = pending ? "Offline changes waiting to sync" : navigator.onLine ? "Synced" : "Offline";
@@ -950,6 +999,7 @@ function currentWeight() {
 }
 
 function render() {
+  updateSyncStatus();
   if (!isAuthenticated) {
     $("#profile-modal").close();
     showAuthModal("login");
@@ -1096,16 +1146,13 @@ function renderCalendar() {
   const start = new Date(year, month, 1 - offset);
   const workoutDays = new Set(state.sessions.map((session) => session.date));
   const restDays = new Set(state.restDays || []);
-  const mediumMealDays = new Set();
-  const mediumMealCounts = new Map();
-  (state.nutritionEntries || []).forEach((entry) => {
-    if (entry.type === "meal" && entry.size === "medium") {
-      mediumMealCounts.set(entry.date, (mediumMealCounts.get(entry.date) || 0) + 1);
-    }
-  });
-  mediumMealCounts.forEach((count, date) => {
-    if (count >= 3) mediumMealDays.add(date);
-  });
+  const days = new Map();
+  for (const entry of state.nutritionEntries) {
+    if (!days.has(entry.date)) days.set(entry.date, []);
+    days.get(entry.date).push(entry);
+  }
+  $("#n-month").textContent = $("#calendar-month").textContent;
+  $("#n-days").replaceChildren();
   const today = localDate(new Date());
   const calendar = $("#calendar-days");
   calendar.innerHTML = "";
@@ -1120,12 +1167,13 @@ function renderCalendar() {
     if (key === today) button.classList.add("today");
     if (key === selectedDate) button.classList.add("selected");
     if (workoutDays.has(key)) button.classList.add("has-session");
-    if (mediumMealDays.has(key)) button.classList.add("has-nutrition");
+    const status = NutritionModel.status(days.get(key) || [], NutritionModel.planFor(state,key));
+    if (status) button.classList.add(status === "complete" ? "has-nutrition" : "nutrition-partial");
     if (restDays.has(key)) button.classList.add("has-rest");
     button.textContent = String(date.getDate());
     const labels = [
       workoutDays.has(key) ? "training logged" : "",
-      mediumMealDays.has(key) ? "three medium meals logged" : "",
+      status === "complete" ? "nutrition targets met" : status ? "food logged" : "",
       restDays.has(key) ? "rest day" : ""
     ].filter(Boolean);
     button.setAttribute("aria-label", `${formatDate(key)}${labels.length ? `, ${labels.join(", ")}` : ""}`);
@@ -1139,6 +1187,12 @@ function renderCalendar() {
       renderSelectedDay();
     });
     calendar.appendChild(button);
+    const nutritionDay = button.cloneNode(true);
+    nutritionDay.classList.remove("has-session","has-rest");
+    nutritionDay.setAttribute("aria-label", formatDate(key) + ", " +
+      (status === "complete" ? "nutrition targets met" : status ? "food logged" : "no food logged"));
+    nutritionDay.addEventListener("click", () => Nutrition.go(key));
+    $("#n-days").appendChild(nutritionDay);
   }
   const count = state.sessions.filter((session) => {
     const date = dateFromKey(session.date);
@@ -1182,31 +1236,24 @@ function renderSelectedDay() {
   }).join("");
   const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span><span>Logged</span></div>`).join("");
   const nutritionSection = nutritionMarkup
-    ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}</article>`
+    ? `<article class="day-session"><div class="day-session-head"><strong>Nutrition</strong><span>${nutritionEntries.length} ${nutritionEntries.length === 1 ? "entry" : "entries"}</span></div>${nutritionMarkup}<button class="n-link" id="open-day-food">View nutrition &amp; edit</button></article>`
     : "";
   content.innerHTML = `${restMarkup}${weightMarkup}${sessionMarkup}${nutritionSection}`;
+  $("#open-day-food")?.addEventListener("click", () => {
+    showView("nutrition");
+    $("#n-top").scrollIntoView({block:"start"});
+  });
 }
 
 function nutritionEntryLabel(entry) {
+  if (entry.type === "food") return entry.meal + " · " + Nutrition.label(entry);
   if (entry.type !== "meal") return "Snack";
   const size = ["small", "medium", "large"].includes(entry.size) ? entry.size : null;
   return size ? `${size[0].toUpperCase()}${size.slice(1)} meal` : "Meal";
 }
 
 function renderNutrition() {
-  const dateInput = $("#nutrition-date");
-  if (!dateInput) return;
-  dateInput.value = selectedDate;
-  const isToday = selectedDate === localDate(new Date());
-  $("#nutrition-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
-  const entries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
-  $("#nutrition-list").innerHTML = entries.length
-    ? entries.map((entry) => {
-      const label = nutritionEntryLabel(entry);
-      const icon = entry.type === "meal" ? "🍽️" : "🍎";
-      return `<div class="nutrition-entry"><span class="nutrition-entry-icon">${icon}</span><strong>${escapeHtml(label)}</strong><span>Logged</span><button class="nutrition-undo" type="button" data-undo-nutrition="${escapeHtml(entry.id)}" aria-label="Undo ${escapeHtml(label.toLowerCase())}">Undo</button></div>`;
-    }).join("")
-    : `<div class="nutrition-empty">No meals or snacks logged for this day yet.</div>`;
+  Nutrition.render();
 }
 
 function renderRecent(sessions) {
@@ -1476,6 +1523,9 @@ function renderProfile() {
   $("#profile-rank-name").textContent = rank.current.name;
   $("#member-since").textContent = formatDate(profile.createdAt || localDate(new Date()), { month: "short", year: "numeric" });
   $("#profile-height").textContent = String(profile.height);
+  $("#profile-nutrition").textContent = profile.age ? [profile.gender, profile.age + " years",
+    NutritionModel.activities[profile.activity]?.[0],profile.age >= 18 ? "Nutrition goal · " + (profile.goal || "maintain") : ""].filter(Boolean).join(" · ")
+    : "Edit profile to complete your nutrition details.";
   $("#profile-start-weight").textContent = Number(profile.weight).toFixed(Number(profile.weight) % 1 ? 1 : 0);
   $("#profile-rank").textContent = rank.current.name;
   $("#profile-progress").textContent = `${Math.round(rank.score)}% progress`;
@@ -1765,7 +1815,10 @@ function showView(viewName) {
   if (viewName === "progress") renderProgress();
   if (viewName === "level-up") renderLevelUp();
   if (viewName === "saved-sessions") renderSavedSessions();
-  if (viewName === "nutrition") renderNutrition();
+  if (viewName === "nutrition") {
+    visibleMonth = dateFromKey(selectedDate);
+    renderNutrition();
+  }
   if (viewName === "goals") renderGoals();
   if (viewName === "profile") renderProfile();
 }
@@ -1809,68 +1862,7 @@ $("#next-month").addEventListener("click", () => {
   visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
   renderCalendar();
 });
-$("#nutrition-date").addEventListener("change", () => {
-  if (!$("#nutrition-date").value) return;
-  selectedDate = $("#nutrition-date").value;
-  const parsedDate = dateFromKey(selectedDate);
-  visibleMonth = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1);
-  renderCalendar();
-  renderSelectedDay();
-  renderNutrition();
-});
-$("#nutrition-view").addEventListener("click", async (event) => {
-  const undoButton = event.target.closest("[data-undo-nutrition]");
-  if (undoButton) {
-    const entryId = undoButton.dataset.undoNutrition;
-    const previousEntries = state.nutritionEntries;
-    state.nutritionEntries = state.nutritionEntries.filter((entry) => entry.id !== entryId);
-    if (state.nutritionEntries.length === previousEntries.length) return;
-    $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = true; });
-    try {
-      await saveState();
-    } catch (error) {
-      state.nutritionEntries = previousEntries;
-      console.error("Could not undo the nutrition entry.", error);
-      window.alert(error.message || "The nutrition entry could not be undone.");
-      return;
-    } finally {
-      $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = false; });
-    }
-    renderNutrition();
-    renderCalendar();
-    renderSelectedDay();
-    return;
-  }
-  const button = event.target.closest("[data-nutrition-type]");
-  if (!button) return;
-  const type = button.dataset.nutritionType;
-  const size = button.dataset.mealSize;
-  const date = $("#nutrition-date").value;
-  if (!["meal", "snack"].includes(type) || !date) return;
-  if (type === "meal" && !["small", "medium", "large"].includes(size)) return;
-  const entry = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    date,
-    type,
-    createdAt: new Date().toISOString()
-  };
-  if (type === "meal") entry.size = size;
-  state.nutritionEntries.push(entry);
-  $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = true; });
-  try {
-    await saveState();
-  } catch (error) {
-    state.nutritionEntries = state.nutritionEntries.filter((savedEntry) => savedEntry.id !== entry.id);
-    console.error("Could not save the nutrition entry.", error);
-    window.alert(error.message || "The nutrition entry could not be saved.");
-    return;
-  } finally {
-    $$("#nutrition-view [data-nutrition-type], #nutrition-view [data-undo-nutrition]").forEach((action) => { action.disabled = false; });
-  }
-  renderNutrition();
-  renderCalendar();
-  renderSelectedDay();
-});
+Nutrition.init();
 $("#toggle-rest-day").addEventListener("click", async () => {
   const today = dateFromKey(localDate(new Date()));
   const selected = dateFromKey(selectedDate);
@@ -1963,6 +1955,7 @@ $("#auth-create-account").addEventListener("click", () => {
 });
 $("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
 $("#lock-account").addEventListener("click", async () => {
+  if (writingVault) return window.alert("Please wait for the save to finish before locking.");
   const accountId = activeAccountId;
   if (!accountId) return;
   let lockError = null;
@@ -1986,6 +1979,7 @@ $("#lock-account").addEventListener("click", async () => {
   cloudRevision = 0;
   hydrateState(emptyState());
   render();
+  $("#profile-nutrition").textContent = "";
   if (lockError) window.alert(lockError.message || "RISE could not fully clear the remembered login.");
 });
 $("#reset-account").addEventListener("click", async () => {
@@ -1993,6 +1987,7 @@ $("#reset-account").addEventListener("click", async () => {
   const resetState = emptyState();
   const previousState = { ...state };
   Object.assign(state, resetState);
+  Nutrition.clear();
   try {
     await saveState();
   } catch (error) {
@@ -2020,6 +2015,9 @@ $("#edit-profile").addEventListener("click", () => {
   setPasswordSetupVisible(false);
   form.elements.name.value = profile.name;
   form.elements.height.value = profile.height;
+  form.elements.gender.value = profile.gender || "";
+  form.elements.age.value = profile.age || "";
+  form.elements.activity.value = profile.activity ?? "";
   form.elements.weight.value = profile.weight;
   form.elements.pullups.value = profile.pullups;
   form.elements.pushups.value = profile.pushups;
@@ -2090,7 +2088,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
     } else {
       const credential = await cloud.signInWithEmailAndPassword(cloud.auth, email, password);
       signedInUser = credential.user;
-      const saved = await loadCloudVault(signedInUser.uid);
+      const saved = await loadForLogin(signedInUser.uid);
       let unlocked;
       try {
         unlocked = await unlockVault(password, saved.vault);
@@ -2124,6 +2122,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
     $("#auth-modal").close();
     $("#auth-form").reset();
     render();
+    syncPendingVault();
     if (rememberError) window.alert(`You are logged in, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
     console.warn("RISE account unlock or migration did not complete.", error);
@@ -2151,7 +2150,14 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const password = String(formData.get("password") || "");
   const passwordConfirm = String(formData.get("passwordConfirm") || "");
   const rememberDevice = formData.get("rememberNewDevice") === "on";
+  const oldProfile = state.profile;
+  const oldHistory = {...state.nutrition.history};
+  const oldWeights = state.weighIns.slice();
   const nextProfile = {
+    ...oldProfile,
+    age: Number(formData.get("age")),
+    gender: formData.get("gender"),
+    activity: Number(formData.get("activity")),
     name: String(formData.get("name")).trim(),
     height: Number(formData.get("height")),
     weight: Number(formData.get("weight")),
@@ -2188,7 +2194,20 @@ $("#profile-form").addEventListener("submit", async (event) => {
     $("#profile-error").textContent = "Your passwords do not match.";
     return;
   }
+  if (!Number.isInteger(nextProfile.age) || nextProfile.age < 1 || nextProfile.age > 120 ||
+      !["Male","Female"].includes(nextProfile.gender) || !formData.get("activity") ||
+      !NutritionModel.activities[nextProfile.activity]) {
+    $("#profile-error").textContent = "Check your age, gender and activity level.";
+    return;
+  }
+  if (nextProfile.age < 18) {
+    for (const key of ["goal","surplus","customKcal","customProtein","customFat"]) delete nextProfile[key];
+  } else if (!NutritionModel.targets(nextProfile) && (nextProfile.customKcal || nextProfile.customProtein || nextProfile.customFat)) {
+    if (!confirm("Your custom targets no longer fit this profile. Switch to automatic estimates?")) return;
+    for (const key of ["customKcal","customProtein","customFat"]) delete nextProfile[key];
+  }
   state.profile = nextProfile;
+  state.nutrition.history[localDate(new Date())] = NutritionModel.targets(nextProfile);
   if (!state.weighIns.length) state.weighIns.push({ date: nextProfile.createdAt, weight: nextProfile.weight });
   const submitButton = $("#profile-form button[type=\"submit\"]");
   let rememberError = null;
@@ -2226,6 +2245,9 @@ $("#profile-form").addEventListener("submit", async (event) => {
     render();
     if (rememberError) window.alert(`Your account was created, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
+    state.profile = oldProfile;
+    state.weighIns = oldWeights;
+    state.nutrition.history = oldHistory;
     console.error("Could not save the RISE account.", error);
     $("#profile-error").textContent = firebaseErrorMessage(error);
   } finally {
