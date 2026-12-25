@@ -26,33 +26,35 @@ const Nutrition = (() => {
     const day = entries(selectedDate);
     const total = M.totals(day);
     const target = M.planFor(state,selectedDate);
-    const ratios = total.map((v,i) => target ? v/target[i] : 0);
-    const focus = selected;
-    // Without targets, arcs show each meal's contribution to the selected nutrient.
-    const arcs = target ? ratios : M.meals.map(meal =>
-      total[focus] ? M.totals(day.filter(e => e.meal === meal))[focus]/total[focus] : 0);
+    const energy = M.energyFor(state,selectedDate);
+    // A growth estimate has one daily reference. Meal shares are never daily progress.
+    const goals = target || (energy ? [energy] : []);
+    const ratios = goals.map((goal,i) => total[i]/goal);
+    const focus = target ? selected : 0;
+    const arcs = ratios.length ? ratios : [0];
     const rings = arcs.map((r,i) => {
       const base = 'cx="150" cy="150" r="'+(136-i*18)+'" fill="none" stroke-width="12"';
       const style = 'style="--tone:'+colours[i]+'"';
       return '<g '+style+' data-n="ring" data-id="'+i+'"><circle '+base+' stroke="currentColor" opacity=".14"/>'+
-        '<circle '+base+' class="n-arc" stroke="currentColor" pathLength="100" stroke-linecap="round" stroke-dasharray="'+
+        '<circle '+base+' class="n-arc" stroke="currentColor" pathLength="100" stroke-linecap="butt" stroke-dasharray="'+
         Math.min(100,r*100)+' 100" opacity="'+(r ? 1 : 0)+'"/></g>';
     }).join("");
     el("wheel").innerHTML = '<svg viewBox="0 0 300 300" aria-hidden="true">'+rings+'</svg>'+
       '<div style="--tone:'+colours[focus]+'"><span>'+names[focus]+'</span><b>'+format(total[focus])+'</b>'+
-      '<small>'+unit(focus)+(target ? ' · '+format(ratios[focus]*100)+'%' : ' logged')+'</small></div>';
+      '<small>'+unit(focus)+(goals.length ? ' · '+format(ratios[focus]*100)+'%' : ' logged')+'</small></div>';
     el("summary").innerHTML = names.map((name,i) => {
       const delta = target ? target[i]-total[i] : 0;
-      return '<button data-n="metric" data-id="'+i+'" aria-pressed="'+(focus===i)+'" style="--tone:'+colours[i]+'">'+
-        '<span><i></i>'+name+'</span><strong>'+format(total[i])+(target?' / '+format(target[i]):'')+' '+unit(i)+'</strong>'+
+      return '<button data-n="metric" data-id="'+i+'" aria-pressed="'+(selected===i)+'" style="--tone:'+colours[i]+'">'+
+        '<span><i></i>'+name+'</span><strong>'+format(total[i])+(goals[i]?' / '+format(goals[i]):'')+' '+unit(i)+'</strong>'+
         (target ? '<small>'+format(ratios[i]*100)+'% · '+format(Math.abs(delta))+' '+unit(i)+(delta<0?' over':' left')+'</small>' : '')+'</button>';
     }).join("");
-    el("detail").textContent = tips[focus];
+    el("detail").textContent = tips[selected];
     if (!target) {
-      el("detail").innerHTML += '<div class="n-breakdown">'+M.meals.map((m,i) =>
-        '<button class="n-link" data-n="ring" data-id="'+i+'" style="--tone:'+colours[i]+'"><i></i>'+m+' '+format(arcs[i]*100)+'%</button>').join("")+'</div>';
+      el("detail").innerHTML += '<div class="n-breakdown">'+M.meals.map((m,i) => {
+        const amount = M.totals(day.filter(e => e.meal===m))[selected];
+        return '<button class="n-link" data-n="meal-info" data-id="'+i+'" style="--tone:'+colours[i]+'"><i></i>'+m+' '+format(amount)+' '+unit(selected)+'</button>';
+      }).join("")+'</div>';
     }
-    const energy = M.energyFor(state,selectedDate);
     const adult = !!M.estimate(state.profile);
     const complete = M.dayStatus(state,selectedDate,day) === "complete";
     el("settings").textContent = adult ? "Target settings" : "Edit profile";
@@ -65,8 +67,8 @@ const Nutrition = (() => {
       : "";
     el("note").textContent = target
       ? "Your plan uses your height, baseline weight, age, gender and activity, plus any personal adjustments. Energy needs are estimates."
-      : energy ? "This growth estimate is a guide. Needs vary from day to day and it is fine to eat more. The rings show each meal’s share of the nutrient you select."
-      : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. The rings show each meal’s share."
+      : energy ? "This growth estimate is a guide. Needs vary from day to day and it is fine to eat more. The ring shows calories logged against that estimate. Select a nutrient for amounts by meal."
+      : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. Select a nutrient for amounts by meal."
       : "Complete your height, starting weight, age, gender and activity in Edit profile for a daily estimate.";
     el("legend").textContent = target
       ? "The solid ring marks energy at 90–110%, protein at least 100%, and carbs and fat at 80–120%."
@@ -431,14 +433,14 @@ const Nutrition = (() => {
         },()=>{ if (el("recipe").dataset.id===id) closeRecipe(); });
         break;
       case "today": go(today()); break;
+      case "ring":
       case "metric":
         selected=+id;
         wheel();
         el("summary").children[selected].focus({preventScroll:true});
         break;
-      case "ring":
-        if (M.planFor(state,selectedDate)) { selected=+id; wheel(); }
-        else el("detail").firstChild.textContent = M.meals[id]+" · "+line(M.totals(mealEntries(selectedDate,M.meals[id])));
+      case "meal-info":
+        el("detail").firstChild.textContent = M.meals[id]+" · "+line(M.totals(mealEntries(selectedDate,M.meals[id])));
         break;
       case "settings":
         if (el("plan").hidden) $("#edit-profile").click();
