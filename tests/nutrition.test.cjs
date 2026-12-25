@@ -135,3 +135,23 @@ test("a logged workout or planned rest never changes nutrition completion", () =
     assert.notEqual(M.energyFor(state,"2026-03-03"),plan[0]);
   }
 });
+
+test("all rank palettes update the wheel and both calendar keys", () => {
+  const css = read("styles.css");
+  const ranks = [...read("app.js").split("const RANKS = [")[1].split("];")[0].matchAll(/id: "([^"]+)"/g)];
+  assert.equal(ranks.length,10);
+  const palettes = new Set();
+  for (const [,id] of ranks) {
+    const block = css.split('html[data-rank="'+id+'"] {')[1].split("}")[0];
+    const colors = ["lime","fed","rest","fat"].map(token=>{
+      assert.ok(read("nutrition.js").includes("var(--"+token+")"));
+      return block.split("--"+token+": #")[1].split(";")[0];
+    });
+    assert.equal(new Set(colors).size,4);
+    palettes.add(colors.join());
+  }
+  assert.equal(palettes.size,ranks.length);
+  for (const [key,token] of [["train","lime"],["rest","rest"],["done","fed"],["log","fed"]]) {
+    assert.ok(css.split(".key-"+key+" {")[1].split("}")[0].includes("var(--"+token+")"));
+  }
+});

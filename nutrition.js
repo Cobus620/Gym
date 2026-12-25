@@ -2,7 +2,7 @@
 const Nutrition = (() => {
   const M = NutritionModel;
   const names = ["Calories","Protein","Carbohydrates","Fat"];
-  const colours = ["var(--lime)","#63d6c5","#ffbc72","#b8a0ff"];
+  const colours = ["var(--lime)","var(--fed)","var(--rest)","var(--fat)"];
   const tips = [
     "Food labels give energy in kcal or kJ. To convert kJ to kcal, divide by 4.184.",
     "Protein supports muscle repair and growth. One gram provides 4 kcal.",
