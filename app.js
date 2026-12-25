@@ -2145,23 +2145,33 @@ function renderSavedSessions() {
   }).join("");
 }
 
-// Remap the red highlights of one fixed texture. Each row sums to one
-// so neutral shadows and highlights keep their original intensity.
-const backgroundTints = {
-  overview:         "1 0 0 0 0   0 1 0 0 0   0 0 1 0 0",
-  progress:         "0 0 1 0 0   .2 .8 0 0 0   1 0 0 0 0",
-  "level-up":       "1 0 0 0 0   .65 .35 0 0 0   0 0 1 0 0",
-  "saved-sessions": ".68 0 .32 0 0   0 1 0 0 0   1 0 0 0 0",
-  nutrition:        "0 1 0 0 0   1 0 0 0 0   .36 0 .64 0 0",
-  goals:            "0 0 1 0 0   .8 .2 0 0 0   1 0 0 0 0",
-  gems:             ".25 .75 0 0 0   1 0 0 0 0   .78 0 .22 0 0",
-  friends:          "1 0 0 0 0   .32 .68 0 0 0   .08 0 .92 0 0",
-  profile:          "1 0 0 0 0   0 1 0 0 0   .5 0 .5 0 0"
+// All seven images share a fixed crop. Keep the current image
+// visible while a newly requested file loads on a slow first visit.
+const backdrop = $(".wolf-backdrop");
+const backgrounds = $$(".wolf-art");
+const tabColors = {
+  "overview": "Red",
+  "progress": "Sapphire",
+  "level-up": "Gold",
+  "saved-sessions": "Violet",
+  "nutrition": "Emerald",
+  "goals": "Cyan",
+  "profile": "Fuchsia"
 };
+function paintBackdrop(view) {
+  const src = "backgrounds/" + (tabColors[view] || "Red") + "-Clean.webp";
+  const target = backgrounds.find(img => img.getAttribute("src") === src);
+  backdrop.dataset.view = view;
+  const reveal = () => {
+    if (backdrop.dataset.view !== view) return;
+    backgrounds.forEach(img => img.hidden = img !== target);
+  };
+  if (target.complete && target.naturalWidth) reveal();
+  else target.onload = reveal;
+}
 
 function showView(viewName) {
-  const tint = backgroundTints[viewName] || backgroundTints.overview;
-  $("#background-tint").setAttribute("values", tint + "  0 0 0 1 0");
+  paintBackdrop(viewName);
   const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Gems", friends: "Friends", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));

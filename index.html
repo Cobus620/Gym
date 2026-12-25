@@ -14,19 +14,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=13" />
+    <link rel="stylesheet" href="styles.css?v=14" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
       <svg width="0" height="0" focusable="false">
         <defs>
-          <filter id="background-sharpen" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-            <feConvolveMatrix order="3" kernelMatrix="0 -1 0 -1 7 -1 0 -1 0" divisor="3" edgeMode="duplicate" preserveAlpha="true" />
-            <feColorMatrix id="background-tint" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+          <filter id="gem-tint" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values=".25 .75 0 0 0  1 0 0 0 0  .78 0 .22 0 0  0 0 0 1 0" />
+          </filter>
+          <filter id="friend-tint" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="1 0 0 0 0  .32 .68 0 0 0  .08 0 .92 0 0  0 0 0 1 0" />
           </filter>
         </defs>
       </svg>
-      <img class="wolf-art" src="Background1.4.webp" alt="" />
+      <img class="wolf-art" src="backgrounds/Red-Clean.webp" alt="" fetchpriority="high" />
+      <img class="wolf-art" src="backgrounds/Sapphire-Clean.webp" alt="" hidden />
+      <img class="wolf-art" src="backgrounds/Gold-Clean.webp" alt="" hidden />
+      <img class="wolf-art" src="backgrounds/Violet-Clean.webp" alt="" hidden />
+      <img class="wolf-art" src="backgrounds/Emerald-Clean.webp" alt="" hidden />
+      <img class="wolf-art" src="backgrounds/Cyan-Clean.webp" alt="" hidden />
+      <img class="wolf-art" src="backgrounds/Fuchsia-Clean.webp" alt="" hidden />
       <span></span>
     </div>
     <div class="app-shell">
@@ -564,7 +572,7 @@
     <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=2"></script>
     <script src="./nutrition.js?v=4"></script>
-    <script src="./friends.js?v=1"></script>
-    <script src="./app.js?v=24"></script>
+    <script src="./friends.js?v=2"></script>
+    <script src="./app.js?v=25"></script>
   </body>
 </html>

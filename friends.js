@@ -3,7 +3,7 @@ const Friends = (() => {
   let epoch = 0, stopChat, stopLink, active = false;
   const node = id => document.getElementById(id);
   const note = text => { node("social-note").textContent = text; };
-  const setup = "Friends is waiting for the RISE Firebase rules to be published. Other tabs work normally.";
+  const setup = "Friends could not load. Refresh or sign back in to retry.";
   const offline = "Connect to the internet to use Friends.";
   function hideDetail() {
     stopChat?.(); stopLink?.();
