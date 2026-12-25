@@ -1,4 +1,4 @@
-const CACHE_NAME = "rise-app-shell-v27";
+const CACHE_NAME = "rise-app-shell-v28";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -13,13 +13,13 @@ const APP_SHELL = [
   "./manifest.webmanifest?v=7",
   "./icon-192.png?v=7",
   "./icon-512.png?v=7",
-  "./tab-overview.png",
-  "./tab-progress.png",
-  "./tab-level-up.png",
-  "./tab-saved-sessions.png",
-  "./tab-nutrition.png",
-  "./tab-my-profile.png",
-  "./Goals.png"
+  "./tab-overview.webp",
+  "./tab-progress.webp",
+  "./tab-level-up.webp",
+  "./tab-saved-sessions.webp",
+  "./tab-nutrition.webp",
+  "./tab-my-profile.webp",
+  "./tab-goals.webp"
 ];
 
 self.addEventListener("install", (event) => {
