@@ -105,16 +105,15 @@ const RANKS = [
   { id: "mythic", name: "Mythic", threshold: 230, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
   { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
+// Row-major order of the 4 × 3 portrait sheet. Profile IDs stay stable.
 const AVATARS = [
-  { id: "dragon", name: "Dragon", symbol: "🐉" },
-  { id: "phoenix", name: "Phoenix", symbol: "🔥" },
-  { id: "griffin", name: "Griffin", symbol: "🦅" },
-  { id: "cerberus", name: "Cerberus", symbol: "🐺" },
-  { id: "valkyrie", name: "Valkyrie", symbol: "⚔️" },
-  { id: "titan", name: "Titan", symbol: "⚡" },
-  { id: "kitsune", name: "Kitsune", symbol: "🦊" },
-  { id: "minotaur", name: "Minotaur", symbol: "🐂" }
-];
+  "Dragon", "Phoenix", "Griffin", "Cerberus",
+  "Valkyrie", "Titan", "Kitsune", "Minotaur",
+  "Frostwolf", "Ninja", "Panther", "Spartan"
+].map((name, index) => ({
+  id: name.toLowerCase(), name,
+  position: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 50}%`
+}));
 const LEGACY_AVATARS = {
   wolf: "cerberus",
   tiger: "minotaur",
@@ -1171,7 +1170,7 @@ function renderProfileBits() {
   document.documentElement.dataset.rank = progress.current.id;
   $("#welcome-title").textContent = `Show up, ${name.split(/\s+/)[0]}.`;
   $("#sidebar-name").textContent = name;
-  $("#sidebar-avatar").textContent = getAvatar(state.profile.avatar).symbol;
+  $("#sidebar-avatar").innerHTML = avatarPortrait(getAvatar(state.profile.avatar));
   $("#sidebar-rank").textContent = progress.current.name;
   $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 }
@@ -1181,13 +1180,19 @@ function getAvatar(id) {
   return AVATARS.find((avatar) => avatar.id === resolvedId) || AVATARS[0];
 }
 
+function avatarPortrait(avatar) {
+  return `<span class="avatar-glyph" aria-hidden="true" style="background-position: ${avatar.position}"></span>`;
+}
+
 function renderAvatarPicker() {
   const picker = $("#avatar-picker");
   if (!picker) return;
-  picker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}" aria-label="${avatar.name} avatar"><span class="avatar-glyph" aria-hidden="true">${avatar.symbol}</span><span class="avatar-name">${avatar.name}</span></button>`).join("");
+  picker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}" aria-label="${avatar.name} avatar">${avatarPortrait(avatar)}<span class="avatar-name">${avatar.name}</span></button>`).join("");
   picker.querySelectorAll("[data-avatar]").forEach((button) => button.addEventListener("click", () => {
     selectedAvatar = button.dataset.avatar;
-    renderAvatarPicker();
+    picker.querySelectorAll("[data-avatar]").forEach(option => {
+      option.setAttribute("aria-pressed", String(option === button));
+    });
   }));
 }
 
@@ -1646,7 +1651,7 @@ function renderProfile() {
   const name = profile.name || "Athlete";
   const rank = getProgress();
   document.documentElement.dataset.rank = rank.current.id;
-  $("#profile-avatar").textContent = getAvatar(profile.avatar).symbol;
+  $("#profile-avatar").innerHTML = avatarPortrait(getAvatar(profile.avatar));
   $("#profile-avatar").setAttribute("aria-label", `${getAvatar(profile.avatar).name} avatar`);
   $("#profile-name-display").textContent = name;
   $("#profile-rank-symbol").textContent = rank.current.symbol;
