@@ -1937,25 +1937,21 @@ function renderSavedSessions() {
   }).join("");
 }
 
-const viewBackgrounds = {
-  "progress": "backgrounds/Sapphire.webp",
-  "level-up": "backgrounds/Gold.webp",
-  "saved-sessions": "backgrounds/Violet.webp",
-  "nutrition": "backgrounds/Emerald.webp",
-  "goals": "backgrounds/Cyan.webp",
-  "profile": "backgrounds/Fuchsia.webp",
-  "overview": "Background1.4.webp"
+// Remap the red highlights of one fixed texture. Each row sums to one
+// so neutral shadows and highlights keep their original intensity.
+const backgroundTints = {
+  overview:         "1 0 0 0 0   0 1 0 0 0   0 0 1 0 0",
+  progress:         "0 0 1 0 0   .2 .8 0 0 0   1 0 0 0 0",
+  "level-up":       "1 0 0 0 0   .65 .35 0 0 0   0 0 1 0 0",
+  "saved-sessions": ".68 0 .32 0 0   0 1 0 0 0   1 0 0 0 0",
+  nutrition:        "0 1 0 0 0   1 0 0 0 0   .36 0 .64 0 0",
+  goals:            "0 0 1 0 0   .8 .2 0 0 0   1 0 0 0 0",
+  profile:          "1 0 0 0 0   0 1 0 0 0   .5 0 .5 0 0"
 };
-const backdropImage = $(".wolf-art");
-backdropImage.addEventListener("error", () => {
-  if (backdropImage.getAttribute("src") !== viewBackgrounds.overview) {
-    backdropImage.src = viewBackgrounds.overview;
-  }
-});
 
 function showView(viewName) {
-  const background = viewBackgrounds[viewName] || viewBackgrounds.overview;
-  if (backdropImage.getAttribute("src") !== background) backdropImage.src = background;
+  const tint = backgroundTints[viewName] || backgroundTints.overview;
+  $("#background-tint").setAttribute("values", tint + "  0 0 0 1 0");
   const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
