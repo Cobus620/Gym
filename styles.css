@@ -415,7 +415,7 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .avatar-picker-heading span { color: #73796e; font: 11px var(--font); }
 .avatar-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .avatar-option { min-width: 0; min-height: 64px; padding: 7px 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid #30352d; border-radius: 7px; color: #8b9085; background: #1c1f1a; cursor: pointer; transition: .18s ease; }
-.avatar-option:hover { border-color: #596548; background: #23271f; transform: translateY(-1px); }
+.avatar-option:enabled:hover { border-color: #596548; background: #23271f; transform: translateY(-1px); }
 .avatar-option[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); background: var(--rank-glow, #252a20); box-shadow: inset 0 0 0 1px var(--rank-line, transparent), 0 0 13px var(--rank-glow, transparent); }
 .avatar-glyph {
   display: block;
@@ -428,10 +428,17 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .avatar-option .avatar-glyph { width: clamp(40px, 12vw, 58px); height: auto; aspect-ratio: 1; border-radius: 20%; }
 .avatar-option[aria-pressed="true"] .avatar-glyph { outline: 2px solid var(--lime); }
 .avatar-option:focus-visible { outline: 2px solid white; }
-@media (max-width: 380px) {
+.avatar-option .avatar-name { font: 700 12px var(--font); overflow-wrap: anywhere; }
+.avatar-glyph[data-sheet="1"] { background-image: url("./avatars-2.webp"); }
+.avatar-picker { max-height: min(45vh, 360px); overflow-y: auto; padding: 3px; }
+.avatar-option:disabled { cursor: not-allowed; color: #c2c6be; opacity: 1; }
+.avatar-option:disabled .avatar-glyph { filter: grayscale(.8) brightness(.55); }
+.avatar-lock, .rank-rewards { display: block; color: #bed0de; font: 600 11px var(--font); overflow-wrap: anywhere; }
+.rank-rewards { color: var(--tier-color); margin-top: 6px; }
+#avatar-count { color: #c9cec5; }
+@media (max-width: 440px) {
   .avatar-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.avatar-option .avatar-name { font: 11px var(--mono); letter-spacing: .02em; }
 .field-wide { grid-column: 1 / -1; }
 .field .unit { float: right; color: #686e62; font-size: 11px; }
 .field input, .field select { display: block; }

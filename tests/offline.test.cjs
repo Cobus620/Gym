@@ -47,7 +47,7 @@ function fixture() {
       setTimeout:(fn,delay)=>{timers.set(fn,delay);return fn;},clearTimeout:fn=>timers.delete(fn),
       cloudClient:async()=>{cloud.calls++;return cloud;}, loadRememberedKey:async id=>keys.get(id),
       NutritionModel:{settings:()=>({})}, $:id=>id==="#sync-status"?status:{},
-      render:()=>{}, keys
+      earnedAvatarRank:()=>0, render:()=>{}, keys
     });
     const run = code=>vm.runInContext(code,context);
     run(persistence+'\nfunction hydrateState(data){Object.assign(state,data)}; authMode="login";');

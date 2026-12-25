@@ -156,15 +156,18 @@ const RANKS = [
   { id: "mythic", name: "Mythic", threshold: 230, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
   { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
-// Row-major order of the 4 × 3 portrait sheet. Profile IDs stay stable.
+// Rows follow the two portrait sheets. The last number is the RANKS index.
 const AVATARS = [
-  "Dragon", "Phoenix", "Griffin", "Cerberus",
-  "Valkyrie", "Titan", "Kitsune", "Minotaur",
-  "Frostwolf", "Ninja", "Panther", "Spartan"
-].map((name, index) => ({
-  id: name.toLowerCase(), name,
-  position: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 50}%`
-}));
+  ["dragon","Dragon",7], ["phoenix","Phoenix",6], ["griffin","Eagle",0], ["cerberus","Cerberus",4],
+  ["valkyrie","Valkyrie",2], ["titan","Titan",5], ["kitsune","Kitsune",0], ["minotaur","Minotaur",3],
+  ["frostwolf","Frostwolf",1], ["ninja","Ninja",0], ["panther","Panther",0], ["spartan","Spartan",2],
+  ["raven","Raven",0], ["lynx","Lynx",0], ["barn-owl","Owl",0], ["cobra","Cobra",0],
+  ["springbok","Springbok",0], ["badger","Badger",0], ["fire-tiger","Tiger",1], ["oni","Oni",3],
+  ["lion","Sun Lion",4], ["ice-king","Ice King",6], ["leviathan","Leviathan",8], ["emperor","Emperor",9]
+].map(([id, name, rank], index) => ({
+  id, name, rank, sheet: Math.floor(index / 12),
+  position: `${(index % 4) * 100 / 3}% ${Math.floor((index % 12) / 4) * 50}%`
+})).sort((a,b) => a.rank - b.rank);
 const LEGACY_AVATARS = {
   wolf: "cerberus",
   tiger: "minotaur",
@@ -255,7 +258,8 @@ let visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let draftExercises = [];
 let sessionMode = "log";
 let editingTemplateId = null;
-let selectedAvatar = getAvatar(state.profile?.avatar).id;
+let avatarChanged = false;
+let selectedAvatar = equippedAvatar(state.profile).id;
 let selectedProgressionExercise = null;
 
 const $ = (selector) => document.querySelector(selector);
@@ -384,8 +388,14 @@ function cacheSyncedAccount(account, vault, revision) {
 async function saveState() {
   if (writingVault) throw new Error("A save is in progress. Please try again in a moment.");
   writingVault = true;
+  const profile = state.profile;
+  const previousRank = profile?.avatarRank;
   try {
+    if (profile) profile.avatarRank = earnedAvatarRank();
     return await writeVault();
+  } catch (error) {
+    if (profile) profile.avatarRank = previousRank;
+    throw error;
   } finally {
     writingVault = false;
     scheduleSync();
@@ -887,6 +897,8 @@ function hydrateState(account) {
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
   state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
   state.goals = Array.isArray(account.goals) ? account.goals : [];
+  // Credit existing accounts before a profile or workout edit can lower their rank.
+  if (state.profile) state.profile.avatarRank = earnedAvatarRank();
 }
 
 function updateSyncStatus() {
@@ -1190,7 +1202,7 @@ function render() {
   }
   $("#auth-modal").close();
   if (!state.profile) {
-    selectedAvatar = "dragon";
+    selectedAvatar = AVATARS[0].id;
     renderAvatarPicker();
     $("#profile-modal").showModal();
     $(".close-modal").hidden = true;
@@ -1221,7 +1233,7 @@ function renderProfileBits() {
   document.documentElement.dataset.rank = progress.current.id;
   $("#welcome-title").textContent = `Show up, ${name.split(/\s+/)[0]}.`;
   $("#sidebar-name").textContent = name;
-  $("#sidebar-avatar").innerHTML = avatarPortrait(getAvatar(state.profile.avatar));
+  $("#sidebar-avatar").innerHTML = avatarPortrait(equippedAvatar(state.profile));
   $("#sidebar-rank").textContent = progress.current.name;
   $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 }
@@ -1231,15 +1243,40 @@ function getAvatar(id) {
   return AVATARS.find((avatar) => avatar.id === resolvedId) || AVATARS[0];
 }
 
+function earnedAvatarRank() {
+  if (!state.profile) return 0;
+  const saved = state.profile.avatarRank;
+  return Math.max(Number.isInteger(saved) && RANKS[saved] ? saved : 0, getProgress().rankIndex);
+}
+
+function equippedAvatar(profile) {
+  const avatar = getAvatar(profile?.avatar);
+  return avatar.rank <= (profile?.avatarRank || 0) ? avatar : AVATARS[0];
+}
+
 function avatarPortrait(avatar) {
-  return `<span class="avatar-glyph" aria-hidden="true" style="background-position: ${avatar.position}"></span>`;
+  return `<span class="avatar-glyph" data-sheet="${avatar.sheet}" aria-hidden="true" style="background-position: ${avatar.position}"></span>`;
 }
 
 function renderAvatarPicker() {
+  avatarChanged = false;
   const picker = $("#avatar-picker");
   if (!picker) return;
-  picker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}" aria-label="${avatar.name} avatar">${avatarPortrait(avatar)}<span class="avatar-name">${avatar.name}</span></button>`).join("");
+  const earned = earnedAvatarRank();
+  const unlocked = AVATARS.filter(a => a.rank <= earned);
+  $("#avatar-count").textContent = `${unlocked.length} / ${AVATARS.length} unlocked`;
+  picker.innerHTML = AVATARS.map(avatar => {
+    const locked = avatar.rank > earned;
+    const rank = RANKS[avatar.rank].name;
+    const label = locked ? `${avatar.name} · Unlock at ${rank}` : `${avatar.name} avatar`;
+    return `<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}"
+      aria-label="${label}" ${locked ? "disabled" : ""}>${avatarPortrait(avatar)}
+      <span class="avatar-name">${avatar.name}</span>
+      ${locked ? `<span class="avatar-lock">${rank}</span>` : ""}</button>`;
+  }).join("");
   picker.querySelectorAll("[data-avatar]").forEach((button) => button.addEventListener("click", () => {
+    if (!unlocked.some(a => a.id === button.dataset.avatar)) return;
+    avatarChanged = true;
     selectedAvatar = button.dataset.avatar;
     picker.querySelectorAll("[data-avatar]").forEach(option => {
       option.setAttribute("aria-pressed", String(option === button));
@@ -1486,7 +1523,9 @@ function renderProgress() {
   $("#rank-ladder").innerHTML = RANKS.map((rank, index) => {
     const active = index <= progress.rankIndex;
     const current = index === progress.rankIndex;
-    return `<div class="ladder-level${active ? " active" : ""}${current ? " current" : ""}" data-rank="${rank.id}"${current ? ' aria-current="true"' : ""}><strong><span class="ladder-sigil" aria-hidden="true">${rank.symbol}</span>${rank.name}</strong><span>${rank.threshold}% ${current ? "· YOU" : "gain"}</span></div>`;
+    const rewards = AVATARS.filter(a => a.rank === index);
+    const rewardText = index ? rewards.map(a => a.name).join(" · ") : "10 starters";
+    return `<div class="ladder-level${active ? " active" : ""}${current ? " current" : ""}" data-rank="${rank.id}"${current ? ' aria-current="true"' : ""}><strong><span class="ladder-sigil" aria-hidden="true">${rank.symbol}</span>${rank.name}</strong><span>${rank.threshold}% ${current ? "· YOU" : "gain"}</span><small class="rank-rewards">${rewardText}</small></div>`;
   }).join("");
   $("#strength-markers").innerHTML = progress.markers.map((marker) => {
     const gain = markerGain(marker);
@@ -1702,8 +1741,8 @@ function renderProfile() {
   const name = profile.name || "Athlete";
   const rank = getProgress();
   document.documentElement.dataset.rank = rank.current.id;
-  $("#profile-avatar").innerHTML = avatarPortrait(getAvatar(profile.avatar));
-  $("#profile-avatar").setAttribute("aria-label", `${getAvatar(profile.avatar).name} avatar`);
+  $("#profile-avatar").innerHTML = avatarPortrait(equippedAvatar(profile));
+  $("#profile-avatar").setAttribute("aria-label", `${equippedAvatar(profile).name} avatar`);
   $("#profile-name-display").textContent = name;
   $("#profile-rank-symbol").textContent = rank.current.symbol;
   $("#profile-rank-name").textContent = rank.current.name;
@@ -2141,7 +2180,7 @@ $("#auth-create-account").addEventListener("click", () => {
   $("#auth-modal").close();
   $("#auth-form").reset();
   hydrateState(emptyState());
-  selectedAvatar = "dragon";
+  selectedAvatar = AVATARS[0].id;
   $("#profile-form").reset();
   $("#profile-modal-title").textContent = "Start your story.";
   $("#profile-submit-label").textContent = "Create my account";
@@ -2202,7 +2241,7 @@ $("#reset-account").addEventListener("click", async () => {
   }
   render();
   $("#profile-form").reset();
-  selectedAvatar = "dragon";
+  selectedAvatar = AVATARS[0].id;
   setPasswordSetupVisible(false);
   $("#profile-modal-title").textContent = "Reset your starting profile.";
   $("#profile-submit-label").textContent = "Save reset profile";
@@ -2216,7 +2255,7 @@ $("#reset-account").addEventListener("click", async () => {
 $("#edit-profile").addEventListener("click", () => {
   const form = $("#profile-form");
   const profile = state.profile;
-  selectedAvatar = getAvatar(profile.avatar).id;
+  selectedAvatar = equippedAvatar(profile).id;
   setPasswordSetupVisible(false);
   form.elements.name.value = profile.name;
   form.elements.height.value = profile.height;
@@ -2242,7 +2281,7 @@ $("#edit-profile").addEventListener("click", () => {
 $("#change-avatar").addEventListener("click", () => $("#edit-profile").click());
 $("#profile-modal").addEventListener("close", () => {
   if (state.profile) {
-    selectedAvatar = getAvatar(state.profile.avatar).id;
+    selectedAvatar = equippedAvatar(state.profile).id;
     renderAvatarPicker();
     $("#profile-modal-title").textContent = "Start your story.";
     $("#profile-submit-label").textContent = "Create my account";
@@ -2373,6 +2412,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     benchPressMax: Number(formData.get("benchPressMax")),
     bicepCurlMax: Number(formData.get("bicepCurlMax")),
     squatMax: Number(formData.get("squatMax")),
+    avatarRank: creatingAccount ? 0 : earnedAvatarRank(),
     avatar: selectedAvatar,
     createdAt: state.profile?.createdAt || localDate(new Date())
   };
@@ -2411,6 +2451,15 @@ $("#profile-form").addEventListener("submit", async (event) => {
   } else if (!NutritionModel.targets(nextProfile) && (nextProfile.customKcal || nextProfile.customProtein || nextProfile.customFat)) {
     if (!confirm("Your custom targets no longer fit this profile. Switch to automatic estimates?")) return;
     for (const key of ["customKcal","customProtein","customFat"]) delete nextProfile[key];
+  }
+  if (getAvatar(selectedAvatar).rank > nextProfile.avatarRank) {
+    $("#profile-error").textContent = "Choose an unlocked avatar.";
+    return;
+  }
+  // Keep a previously equipped, now gated portrait on file until the user picks a replacement.
+  if (oldProfile && selectedAvatar === equippedAvatar(oldProfile).id &&
+      getAvatar(oldProfile.avatar).rank > nextProfile.avatarRank && !avatarChanged) {
+    nextProfile.avatar = oldProfile.avatar;
   }
   state.profile = nextProfile;
   state.nutrition.history[localDate(new Date())] = NutritionModel.snapshot(nextProfile);
