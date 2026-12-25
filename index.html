@@ -266,6 +266,20 @@
                 </form>
               </details>
             </section>
+            <section class="panel" id="n-recipes" style="overflow-wrap:anywhere">
+              <div class="n-head"><h2>My recipes</h2><button type="button" class="n-link" data-n="new-recipe">＋ New recipe</button></div>
+              <form id="n-recipe" hidden>
+                <div class="n-grid">
+                  <label class="field">RECIPE NAME<input required maxlength="64" id="n-recipe-name" placeholder="e.g. Morning smoothie"></label>
+                  <label class="field">DEFAULT MEAL<select id="n-recipe-meal"></select></label>
+                </div>
+                <div id="n-ingredients"></div>
+                <button type="button" class="n-link" data-n="ingredient">＋ Add ingredient</button>
+                <p id="n-recipe-total" aria-live="polite"></p>
+                <div class="n-line"><button class="button button-primary">Save recipe</button><button type="button" class="n-link" data-n="cancel-recipe">Cancel</button></div>
+              </form>
+              <div id="n-recipe-list"></div>
+            </section>
             <section class="panel" id="n-picker">
               <div class="n-head"><h2 id="n-picker-title">Log food</h2><button class="n-link" data-n="custom">＋ Custom food</button></div>
               <form id="n-log">
@@ -463,7 +477,7 @@
         <div class="modal-top"><span class="modal-kicker">TRAINING LOG</span><button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button></div>
         <p class="eyebrow"><span class="status-dot"></span> MAKE IT COUNT</p>
         <h2>Log a session.</h2>
-        <p class="modal-intro">Choose an exercise and log your sets. Cardio duration is in minutes; running and sprinting can also be logged by distance alone. Flutter kicks, planks, and dead hangs use seconds.</p>
+        <p class="modal-intro">Choose an exercise and log your sets. Cardio duration is in minutes; distance activities can also be logged by kilometres alone. Flutter kicks, planks, side planks and dead hangs use seconds.</p>
         <label class="field date-field" id="session-template-picker-field">LOAD A SAVED SESSION
           <select id="session-template-picker" name="savedSession">
             <option value="">Start with a blank session</option>
@@ -515,9 +529,9 @@
       </div>
     </dialog>
 
-    <script src="./foods.js?v=1"></script>
+    <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=2"></script>
-    <script src="./nutrition.js?v=3"></script>
-    <script src="./app.js?v=21"></script>
+    <script src="./nutrition.js?v=4"></script>
+    <script src="./app.js?v=22"></script>
   </body>
 </html>

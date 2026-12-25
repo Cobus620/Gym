@@ -25,7 +25,32 @@ const WEIGHTED_EXERCISES = [
   "Hitler Salutes",
   "Skull crushers",
   "Barbell squats",
-  "Deadlift"
+  "Deadlift",
+  "Cable flyes",
+  "Decline bench press",
+  "Pec deck",
+  "Lat pulldowns",
+  "Seated cable rows",
+  "Single-arm dumbbell rows",
+  "T-bar rows",
+  "Front raises",
+  "Reverse flyes",
+  "Face pulls",
+  "Arnold press",
+  "Preacher curls",
+  "Concentration curls",
+  "Incline dumbbell curls",
+  "Tricep pushdowns",
+  "Overhead tricep extensions",
+  "Leg press",
+  "Leg extensions",
+  "Leg curls",
+  "Romanian deadlifts",
+  "Weighted lunges",
+  "Hip thrusts",
+  "Weighted calf raises",
+  "Reverse wrist curls",
+  "Farmer’s carries"
 ];
 const BODYWEIGHT_EXERCISES = [
   "Push-ups",
@@ -48,15 +73,36 @@ const BODYWEIGHT_EXERCISES = [
   "Squats",
   "Bulgarian split squats",
   "Calf raises",
-  "Inverted rows"
+  "Inverted rows",
+  "Pike push-ups",
+  "Crunches",
+  "Reverse crunches",
+  "Russian twists",
+  "Bicycle crunches",
+  "Side plank",
+  "Mountain climbers",
+  "Glute bridges",
+  "Step-ups",
+  "Bird dogs"
 ];
-const CARDIO_DISTANCE_EXERCISES = ["Running", "Sprinting"];
+const CARDIO_DISTANCE_EXERCISES = [
+  "Running",
+  "Sprinting",
+  "Walking",
+  "Cycling",
+  "Swimming",
+  "Rowing machine",
+  "Hiking"
+];
 const CARDIO_DURATION_EXERCISES = [
   "Heavy bag work",
   "Heavy bag sprints",
   "Sparring",
   "General kickboxing",
-  "General boxing"
+  "General boxing",
+  "Skipping rope",
+  "Elliptical",
+  "Stair climber"
 ];
 const CARDIO_EXERCISES = [...CARDIO_DISTANCE_EXERCISES, ...CARDIO_DURATION_EXERCISES];
 const EXERCISE_GROUPS = [
@@ -67,7 +113,12 @@ const EXERCISE_GROUPS = [
 const MAX_EXERCISE_GROUPS = EXERCISE_GROUPS.slice(0, 2);
 const EXERCISES = EXERCISE_GROUPS.flatMap((group) => group.exercises);
 const MAX_EXERCISES = MAX_EXERCISE_GROUPS.flatMap((group) => group.exercises);
-const TIMED_EXERCISES = ["Flutter kicks", "Plank", "Dead hangs"];
+const TIMED_EXERCISES = [
+  "Flutter kicks",
+  "Plank",
+  "Dead hangs",
+  "Side plank"
+];
 const RECENT_EXERCISE_DAYS = 30;
 const LEGACY_EXERCISE_NAMES = { "Leg raises": "Lying leg raises" };
 const PROFILE_MAX_LIFTS = [
@@ -2521,7 +2572,7 @@ $("#session-form").addEventListener("submit", async (event) => {
       if (isCardioExercise(group.name)) {
         if (!isValidCardioEntry(group.name, set.duration, set.distance)) {
           $("#session-error").textContent = isCardioDistanceExercise(group.name)
-            ? "Enter a distance, a duration, or both for running and sprinting."
+            ? "Enter a distance, a duration, or both for distance activities."
             : "Each cardio activity needs a duration.";
           return;
         }

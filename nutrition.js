@@ -126,7 +126,7 @@ const Nutrition = (() => {
     results();
   }
   function results() {
-    const normal = s => s.toLowerCase().replace(/[-’']/g,"").replace(/s$/, "");
+    const normal = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-’']/g,"").replace(/s$/, "");
     const q = normal(el("search").value.trim());
     const group = el("group").value;
     const matches = all().filter(f => (!group || f.group === group ||
@@ -174,7 +174,7 @@ const Nutrition = (() => {
   }
   function label(item) {
     const f = all().find(f => f.id===item.food);
-    return (f?.name || "Food")+" · "+format(item.qty)+" × "+item.portion+" ("+format(item.amount*item.qty)+" "+(f?.unit || "g")+")";
+    return (item.recipeName ? item.recipeName+" · " : "")+(f?.name || "Food")+" · "+format(item.qty)+" × "+item.portion+" ("+format(item.amount*item.qty)+" "+(f?.unit || "g")+")";
   }
   function mealEntries(date,meal) {
     return entries(date).filter(e => e.type==="food" && e.meal===meal);
@@ -194,11 +194,100 @@ const Nutrition = (() => {
           (legacy ? "" : action("edit","Edit",e.id))+action("delete","Remove",e.id)+'</div></div>').join("")+'</div>';
     }).join("");
   }
+  // Recipes share the saved-meal storage and the same offline save transaction.
+  function closeRecipe() {
+    el("recipe").hidden = true;
+    el("recipe").reset();
+    delete el("recipe").dataset.id;
+    el("ingredients").replaceChildren();
+    el("recipe-total").textContent = "";
+  }
+  function ingredient(item) {
+    const row = document.createElement("div");
+    row.className = "n-grid";
+    const foods = all().sort((a,b)=>a.name.localeCompare(b.name));
+    row.innerHTML = '<label class="field">FOOD<select required>'+option("","Choose food")+
+      foods.map(f=>option(f.id,f.name)).join("")+'</select></label>'+
+      '<label class="field"><span>AMOUNT</span><input type="number" required min="0.01" max="10000" step="any"></label>'+
+      action("remove-ingredient","Remove");
+    const select = row.querySelector("select");
+    const amount = row.querySelector("input");
+    function update() {
+      const f = foods.find(f=>f.id===select.value);
+      row.querySelector("span").textContent = f ? "AMOUNT · "+f.unit.toUpperCase() : "AMOUNT";
+      amount.disabled = !f;
+      amount.value = f ? f.portions[0][1] : "";
+    }
+    select.onchange = () => { update(); previewRecipe(); };
+    if (item) select.value = item.food;
+    update();
+    if (item) amount.value = +(item.amount*item.qty).toFixed(5);
+    el("ingredients").append(row);
+  }
+  function previewRecipe() {
+    const items = [];
+    for (const row of el("ingredients").children) {
+      const f = all().find(f=>f.id===row.querySelector("select").value);
+      const amount = row.querySelector("input").valueAsNumber;
+      if (f && amount>=0.01 && amount<=10000) {
+        items.push({type:"food",food:f.id,amount,qty:1,base:f.base,portion:"Custom",meal:el("recipe-meal").value});
+      }
+      row.querySelector("button").disabled = el("ingredients").childElementCount<=2;
+    }
+    el("recipe-total").textContent = items.length ? "Recipe total · "+line(M.totals(items)) : "Choose at least two foods.";
+    return items;
+  }
+  function openRecipe(saved) {
+    if (!el("recipe").hidden && !confirm("Discard unsaved recipe changes?")) return;
+    closeRecipe();
+    el("recipe").hidden = false;
+    if (saved) {
+      el("recipe").dataset.id = saved.id;
+      el("recipe-name").value = saved.name;
+      el("recipe-meal").value = saved.meal;
+      saved.items.forEach(ingredient);
+    } else {
+      ingredient();
+      ingredient();
+    }
+    previewRecipe();
+    scroll("recipes");
+    el("recipe-name").focus();
+  }
+  function saveRecipe(event) {
+    event.preventDefault();
+    const id = el("recipe").dataset.id || uid();
+    const name = el("recipe-name").value.trim();
+    const items = previewRecipe();
+    if (!name || data().meals.some(m=>m.id!==id && m.name.toLowerCase()===name.toLowerCase()))
+      return alert("Choose a unique recipe name.");
+    if (items.length<2 || items.length!==el("ingredients").childElementCount)
+      return alert("Check each ingredient and amount.");
+    const recipe = {id,name,recipe:true,meal:el("recipe-meal").value,items};
+    return commit(()=> {
+      data().meals = [...data().meals.filter(m=>m.id!==id),recipe];
+    },closeRecipe);
+  }
+  function recipeList() {
+    el("recipe-list").innerHTML = data().meals.filter(m=>m.recipe).map(m=>
+      '<div class="n-row"><div><strong>'+escapeHtml(m.name)+'</strong><p>'+
+      escapeHtml(m.items.map(i=>{
+        const f = all().find(f=>f.id===i.food);
+        return format(i.amount*i.qty)+" "+(f?.unit||"g")+" "+(f?.name||"Food");
+      }).join(" • "))+'</p><p>'+line(M.totals(m.items))+'</p></div>'+
+      '<div class="n-line"><label class="field">MEAL<select>'+
+      M.meals.map(x=>'<option'+(x===m.meal?" selected":"")+'>'+x+'</option>').join("")+
+      '</select></label>'+action("log-recipe","Log recipe",m.id)+action("edit-recipe","Edit",m.id)+
+      action("delete-recipe","Delete",m.id)+'</div></div>').join("") ||
+      '<p>Combine foods and save them under a name to log together later.</p>';
+  }
+
   function library() {
+    recipeList();
     const favs = all().filter(f => data().favourites.includes(f.id) || f.group==="Custom");
     el("library").innerHTML = '<h3>Favourites &amp; custom foods</h3>'+
       (favs.map(f => action("pick",(data().favourites.includes(f.id)?"★ ":"")+f.name,f.id)).join("") || '<p>Select a food and tap the star to keep it here.</p>')+
-      '<h3>Saved meals</h3>'+(data().meals.map(m => '<div class="n-row"><div>'+escapeHtml(m.name)+'<p>'+m.meal+' · '+line(M.totals(m.items))+'</p></div><div class="n-line">'+action("reuse","Log meal",m.id)+action("forget","Remove",m.id)+'</div></div>').join("") || '<p>Use Save meal beside any meal you’ve logged.</p>');
+      '<h3>Saved meals</h3>'+(data().meals.filter(m=>!m.recipe).map(m => '<div class="n-row"><div>'+escapeHtml(m.name)+'<p>'+m.meal+' · '+line(M.totals(m.items))+'</p></div><div class="n-line">'+action("reuse","Log meal",m.id)+action("forget","Remove",m.id)+'</div></div>').join("") || '<p>Use Save meal beside any meal you’ve logged.</p>');
   }
 
   function draw() {
@@ -218,6 +307,8 @@ const Nutrition = (() => {
     draw();
   }
   function clear() {
+    closeRecipe();
+    el("recipe-list").replaceChildren();
     selected = 0;
     lastAdd = "";
     food = editing = null;
@@ -306,6 +397,22 @@ const Nutrition = (() => {
     const old = entries(selectedDate).find(e => e.id===id);
     const saved = data().meals.find(m => m.id===id);
     switch(n) {
+      case "new-recipe": openRecipe(); break;
+      case "edit-recipe": openRecipe(saved); break;
+      case "cancel-recipe": closeRecipe(); break;
+      case "ingredient": ingredient(); previewRecipe(); break;
+      case "remove-ingredient": button.closest(".n-grid").remove(); previewRecipe(); break;
+      case "log-recipe": {
+        const meal = button.closest(".n-row").querySelector("select").value;
+        if (saved && confirm("Log "+saved.name+" for "+meal+" on "+formatDate(selectedDate)+"?"))
+          return log(saved.items.map(item=>({...item,meal,recipeName:saved.name})));
+        break;
+      }
+      case "delete-recipe":
+        if (saved && confirm("Delete "+saved.name+"? Logged foods will stay.")) return commit(()=>{
+          data().meals = data().meals.filter(m=>m!==saved);
+        },()=>{ if (el("recipe").dataset.id===id) closeRecipe(); });
+        break;
       case "today": go(today()); break;
       case "metric":
         selected=+id;
@@ -376,6 +483,9 @@ const Nutrition = (() => {
     }
   }
   function init() {
+    el("recipe-meal").innerHTML = M.meals.map(m=>option(m,m)).join("");
+    el("recipe").addEventListener("submit",saveRecipe);
+    el("recipe").addEventListener("input",previewRecipe);
     el("group").innerHTML = option("","All foods")+[...new Set(RiseFoods.map(f=>f.group)),"Custom"].map(g=>option(g,g)).join("");
     el("meal").innerHTML = el("from-meal").innerHTML = M.meals.map(m => option(m,m)).join("");
     const activity = $("#profile-activity");
