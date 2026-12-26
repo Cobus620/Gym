@@ -200,13 +200,22 @@ const MuscleMap = (() => {
       return;
     }
     const stats=score(sessions,today);
+    // Preserve unseen upgrades when the map is rebuilt behind another tab.
+    // Clearing the map on sign-out also clears this comparison.
+    const upgrades=new Set();
+    for (const button of root.querySelectorAll(".mm-list button[data-tier]")) {
+      const key=button.dataset.muscle;
+      const change=tier(stats[key].points)-Number(button.dataset.tier);
+      if (change>0 || (change===0 && button.classList.contains("mm-upgrade"))) upgrades.add(key);
+    }
     root.innerHTML=`<div class="mm-head"><div><p class="eyebrow">TRAINING HISTORY</p><h2>Muscle levels</h2></div>
       <div class="mm-key">${stages.map(([name,min,color])=>`<span style="--metal:${color}">${name} · ${min}</span>`).join("")}</div></div>
       <div class="mm-body"><div class="mm-map">${["Front","Back"].map((side,i)=>`<figure>${figure(i,profile.gender==="Female",stats)}<figcaption>${side}</figcaption></figure>`).join("")}</div>
       <div class="mm-info"><div class="mm-readout" aria-live="polite"></div>
       <div class="mm-list">${Object.entries(labels).map(([key,name])=>{
-        const [material,,color]=stages[tier(stats[key].points)];
-        return `<button type="button" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
+        const level=tier(stats[key].points);
+        const [material,,color]=stages[level];
+        return `<button type="button" data-tier="${level}" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
       }).join("")}</div></div></div>
       <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each logged set gives 2 points to primary muscles and 1 to supporting muscles. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
       <p>These levels track exercise history. They don’t measure muscle size or strength and never affect your rank.</p></details>`;
@@ -234,6 +243,13 @@ const MuscleMap = (() => {
       const hit=event.target.closest("[data-muscle]");
       if (hit) select(hit.dataset.muscle);
     };
+    if (!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      for (const node of root.querySelectorAll("[data-muscle]")) {
+        if (!upgrades.has(node.dataset.muscle)) continue;
+        node.classList.add("mm-upgrade");
+        node.addEventListener("animationend",()=>node.classList.remove("mm-upgrade"),{once:true});
+      }
+    }
     select(selected);
   }
   return {render,score,tier,labels,moves};

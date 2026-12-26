@@ -26,12 +26,16 @@ const Nutrition = (() => {
     const day = entries(selectedDate);
     const {total,goals,ratios,plan:target,energy} = M.wheelProgress(state,selectedDate,day);
     const percent = r => format(r < 1 ? Math.min(99.99,r*100) : r*100)+"%";
+    const previous = el("wheel").querySelectorAll(".n-arc");
     const rings = ratios.map((r,i) => {
+      const start = previous[i]?.getAttribute("stroke-dasharray") || "0 100";
+      const end = Math.min(100,r*100)+" 100";
+      const motion = start === end ? "" : ' style="--arc-start:'+start+'"';
       const base = 'cx="150" cy="150" r="'+(136-i*18)+'" fill="none" stroke-width="12"';
       const style = 'style="--tone:'+colours[i]+'"';
       return '<g '+style+' data-n="ring" data-id="'+i+'"><circle '+base+' stroke="currentColor" opacity=".14"/>'+
         '<circle '+base+' class="n-arc" stroke="currentColor" pathLength="100" stroke-linecap="butt" stroke-dasharray="'+
-        Math.min(100,r*100)+' 100" opacity="'+(r ? 1 : 0)+'"/></g>';
+        end+'" opacity="'+(r ? 1 : 0)+'"'+motion+'/></g>';
     }).join("");
     el("wheel").innerHTML = '<svg viewBox="0 0 300 300" aria-hidden="true">'+rings+'</svg>'+
       '<div style="--tone:'+colours[selected]+'"><span>'+names[selected]+'</span><b>'+format(total[selected])+'</b>'+

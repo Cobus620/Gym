@@ -1276,7 +1276,7 @@ function renderProfileBits() {
   const name = state.profile.name || "Athlete";
   const progress = getProgress();
   document.documentElement.dataset.rank = progress.current.id;
-  $("#welcome-title").textContent = `Show up, ${name.split(/\s+/)[0]}.`;
+  $("#welcome-title").textContent = `Welcome, ${name.split(/\s+/)[0]}`;
   $("#sidebar-name").textContent = name;
   $("#sidebar-avatar").innerHTML = avatarPortrait(equippedAvatar(state.profile));
   $("#sidebar-rank").textContent = progress.current.name;

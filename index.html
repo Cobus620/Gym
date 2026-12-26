@@ -11,10 +11,11 @@
     <link rel="manifest" href="manifest.webmanifest?v=7" />
     <link rel="icon" href="Wolf2UP.ico?v=2" sizes="any" />
     <link rel="apple-touch-icon" href="icon-192.png?v=7" />
+    <link rel="preload" href="./Inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=20" />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="styles.css?v=21" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -92,28 +93,26 @@
         <section class="view active" id="overview-view">
           <div class="welcome-row">
             <div>
-              <p class="eyebrow"><span class="status-dot"></span> YOUR TRAINING SPACE</p>
-              <h1 id="welcome-title">Show up. Get stronger.</h1>
-              <p class="subheading">Every rep counts. Your next level is built one session at a time.</p>
+              <h1 id="welcome-title">Training overview</h1>
             </div>
             <div class="streak-pill" title="Consecutive training and rest days"><span>✦</span><span><strong id="streak-value">0</strong> day streak</span></div>
           </div>
 
           <div class="stats-grid">
             <article class="stat-card">
-              <div class="stat-top"><span>CURRENT RANK</span><span class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
+              <div class="stat-top"><span>Current rank</span><span class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
               <div class="stat-value" id="stat-rank">Novice</div>
               <div class="stat-foot"><span class="rank-mini-track"><span id="rank-mini-fill"></span></span><span id="rank-next-label">10% to Contender</span></div>
             </article>
             <article class="stat-card">
-              <div class="stat-top"><span>SESSIONS LOGGED</span><span class="stat-icon">▤</span></div>
-              <div class="stat-value"><span id="stat-sessions">0</span><small>sessions</small></div>
-              <div class="stat-foot"><span class="accent-text" id="sessions-this-month">0 this month</span><span>all time</span></div>
+              <div class="stat-top"><span>Total sessions</span></div>
+              <div class="stat-value"><span id="stat-sessions">0</span></div>
+              <div class="stat-foot"><span class="accent-text" id="sessions-this-month">0 this month</span></div>
             </article>
             <article class="stat-card">
-              <div class="stat-top"><span>BODY WEIGHT</span><span class="stat-icon">↗</span></div>
+              <div class="stat-top"><span>Body weight</span></div>
               <div class="stat-value"><span id="stat-weight">—</span><small>kg</small></div>
-              <div class="stat-foot"><span id="weight-change" class="accent-text">Add your starting weight</span><span>latest check-in</span></div>
+              <div class="stat-foot"><span id="weight-change" class="accent-text">Add your starting weight</span></div>
             </article>
           </div>
 
@@ -129,7 +128,7 @@
           <div class="dashboard-grid">
             <section class="panel calendar-panel">
               <div class="panel-heading">
-                <div><p class="eyebrow">YOUR ACTIVITY</p><h2>Training calendar</h2></div>
+                <div><h2>Training calendar</h2></div>
                 <div class="calendar-controls">
                   <button class="icon-button" id="prev-month" aria-label="Previous month">‹</button>
                   <strong id="calendar-month"></strong>
@@ -150,7 +149,7 @@
 
             <section class="panel selected-day-panel">
               <div class="panel-heading selected-day-heading">
-                <div><p class="eyebrow">DAY AT A GLANCE</p><h2 id="selected-date-title">Today</h2></div>
+                <div><h2 id="selected-date-title">Today</h2></div>
                 <span class="date-badge" id="selected-date-badge"></span>
               </div>
               <div class="selected-day-content" id="selected-day-content"></div>
@@ -162,7 +161,7 @@
 
           <section class="panel recent-panel">
             <div class="panel-heading">
-              <div><p class="eyebrow">KEEP THE MOMENTUM</p><h2>Recent sessions</h2></div>
+              <div><h2>Recent sessions</h2></div>
               <button class="text-button" id="view-progress">View progress <span>↗</span></button>
             </div>
             <div class="recent-list" id="recent-list"></div>
@@ -459,7 +458,7 @@
               <div class="profile-stats">
                 <div><span>HEIGHT</span><strong id="profile-height">—</strong><small>cm</small></div>
                 <div><span>STARTING WEIGHT</span><strong id="profile-start-weight">—</strong><small>kg</small></div>
-                <div><span>CURRENT RANK</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
+                <div><span>Current rank</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
               </div>
               <p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
               <p id="offline-access" role="status"></p>
@@ -618,9 +617,9 @@
 
     <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./nutrition.js?v=8"></script>
+    <script src="./nutrition.js?v=9"></script>
     <script src="./friends.js?v=2"></script>
-    <script src="./muscles.js?v=9"></script>
-    <script src="./app.js?v=34"></script>
+    <script src="./muscles.js?v=10"></script>
+    <script src="./app.js?v=35"></script>
   </body>
 </html>
