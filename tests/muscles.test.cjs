@@ -22,7 +22,7 @@ test("supporting sets, same-day cap, invalid and future logs",()=>{
   assert.equal(result.calves.points,2);
 });
 test("upgrades reverse when a set is removed and other muscles retain their levels",()=>{
-  assert.deepEqual([0,29,30,99,100,249,250,500].map(M.tier),[0,0,1,1,2,2,3,3]);
+  assert.deepEqual([0,29,30,99,100,249,250,499,500,999,1000,1100].map(M.tier),[0,0,1,1,2,2,3,3,4,4,5,5]);
   const logs=[1,2,3].map(day=>workout("2026-12-0"+day,5));
   assert.equal(M.tier(M.score(logs,today).chest.points),1);
   logs[2].exercises.pop();
@@ -30,4 +30,12 @@ test("upgrades reverse when a set is removed and other muscles retain their leve
   assert.equal(stats.chest.points,28);
   assert.equal(M.tier(stats.chest.points),0);
   assert.equal(stats.lats.points,0);
+});
+
+test("one muscle reaches Diamond while its supporting muscle reaches Gold",()=>{
+  const logs=Array.from({length:100},(_,i)=>workout(new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),5));
+  const stats=M.score(logs,today);
+  assert.equal(M.tier(stats.chest.points),5);
+  assert.equal(M.tier(stats.triceps.points),4);
+  assert.equal(M.tier(stats.calves.points),0);
 });

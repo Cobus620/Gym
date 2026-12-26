@@ -8,7 +8,7 @@ const MuscleMap = (() => {
     glutes:"Glutes", hips:"Hip abductors", inner:"Inner thighs",
     quads:"Quads", hams:"Hamstrings", calves:"Calves", shins:"Shins"
   };
-  const stages = [["Wood",0,"#dfa368"],["Copper",30,"#ff8754"],["Iron",100,"#a1b4c8"],["Steel",250,"#b5f5ff"]];
+  const stages = [["Wood",0,"#dfa368"],["Copper",30,"#ff8754"],["Iron",100,"#a1b4c8"],["Steel",250,"#e0efff"],["Gold",500,"#ffce34"],["Diamond",1000,"#58ebff"]];
   const moves = new Map();
   function assign(names,main,support="") {
     const points = {};
@@ -79,55 +79,88 @@ const MuscleMap = (() => {
     const id=back?"posterior":"anterior";
     const panels=[];
     const add=(key,d)=>panels.push([key,d]);
-    const upper=female?'scale(.86 1)':'';
-    const upperOutline=`M0 5 Q18 4 18 24 L16 38 11 46 12 53 45 65 Q64 64 66 95 L73 126 74 139 Q86 155 88 184 L96 198 94 212 89 219 80 214 76 199 73 184 Q59 166 58 143 L47 113 35 137 30 159 36 179 L0 205Z`;
-    const legOutline=`Q46 213 38 249 L31 286 Q32 302 35 317 L28 369 39 388 38 395 13 394 10 383 13 367 6 320 10 298 6 262 0 220Z`;
-    add("traps","M4 39 L13 50 Q24 59 45 64 L28 78 12 72 3 58Z");
-    add("side","M42 66 Q64 61 66 94 L56 101 48 84Z");
-    add(back?"rear":"front","M33 69 Q48 58 57 90 L48 99 40 90Z");
-    add(back?"triceps":"biceps","M48 100 L58 91 65 99 Q71 117 62 134 Q51 128 48 100Z");
-    add(back?"biceps":"triceps","M65 94 Q74 118 73 132 L65 137 62 134 Q70 118 65 94Z");
-    add("forearms","M62 136 L72 133 Q83 141 87 180 L81 184 72 164Z M60 141 Q57 156 75 183 L80 184Z");
+    const upper=female?'scale(.87 1)':'scale(1.025 1)';
+    const upperOutline="M0 34H12L13 51Q24 59 45 62Q67 61 68 93Q76 111 74 132Q86 144 87 178L95 192 94 202 89 210 80 208 76 201 76 193 73 186 73 179Q56 154 58 136Q49 122 46 106Q30 143 32 165L0 176Z";
+    const legOutline="Q46 210 39 246L31 286Q32 300 35 310Q37 327 28 361L29 372 39 383 39 391 34 395 13 395 10 390 13 366Q12 348 8 331Q4 313 10 292L6 255Q3 222 0 214Z";
+    add("traps","M3 42L12 49Q16 56 42 63L30 69 13 67Z");
+    add("side","M41 64Q64 57 68 93Q64 91 57 99Q57 78 41 64Z");
+    add(back?"rear":"front","M33 70Q42 60 50 73Q58 83 56 96L46 99Q45 86 33 70Z");
+    add(back?"triceps":"biceps","M47 100Q57 99 62 94Q70 113 61 131Q48 124 47 100Z");
+    add(back?"biceps":"triceps","M63 93L68 94Q77 112 72 130L64 134Q70 109 63 93Z");
+    add("forearms","M62 135L72 131Q84 141 87 176L81 179Q77 157 62 135Z M59 137Q55 151 74 181L80 180Q74 153 59 137Z");
     if (back) {
-      add("traps","M2 53 L13 60 39 67 24 79 3 111Z");
-      add("mid","M31 74 L46 100 30 110 11 104Z");
-      add("lats","M46 101 Q43 125 31 141 L12 152 8 112 14 106 29 112Z");
-      add("lower","M3 108 L9 118 13 151 29 144 27 163 4 177Z");
+      add("traps","M2 49Q12 65 35 68Q18 76 3 112Z");
+      add("mid","M34 69Q44 81 46 97L29 108 11 101Q21 78 34 69Z");
+      add("lats","M46 99Q43 121 31 137L13 151 7 112 11 104Q27 116 46 99Z");
+      add("lower","M2 108Q9 118 12 153L30 141 29 155 3 178Z");
     } else {
-      add("chest","M2 75 Q14 68 34 72 L46 99 Q31 113 4 105 L2 101Z");
-      add("obliques","M20 111 L42 106 37 122 22 132Z M21 135 L35 125 30 157 15 172Z");
-      add("abs","M2 109 L18 111 18 127 2 125Z M2 128 L18 130 16 145 2 144Z M2 147 L16 148 13 163 2 166Z M2 169 L13 166 10 181 2 187Z");
+      add("chest",female?"M2 75Q17 67 32 70Q43 82 45 96Q41 111 19 108Q4 107 2 100Z":"M2 74Q14 67 32 70Q43 80 46 99Q37 109 10 107Q2 106 2 99Z");
+      add("obliques","M20 111Q35 110 43 104L39 116 21 126Z M21 129L38 119 33 132 19 143Z M18 146L32 135 30 154 14 166Z");
+      add("abs","M2 112Q8 108 18 111L19 125Q12 122 2 125Z M2 128Q10 124 18 128L16 141Q8 139 2 142Z M2 145Q8 142 16 144L13 157 2 161Z M2 164L12 160 9 175 2 178Z");
     }
-    const part=([key,d])=>`<path data-muscle="${key}" fill="url(#${id}${tier(stats[key].points)})" d="${d}"><title>${labels[key]} · ${stats[key].points} pts</title></path>`;
+    const part=([key,d])=>{
+      const level=tier(stats[key].points);
+      const texture=level===0?"grain":level===5?"cut":"brush";
+      return `<path data-muscle="${key}" fill="url(#${id}${level})" d="${d}"><title>${labels[key]} · ${stats[key].points} pts</title></path>
+        <path pointer-events="none" fill="url(#${id}${texture})" d="${d}" stroke="#ffffff" stroke-opacity=".24" stroke-width=".48"/>`;
+    };
     const torso=panels.map(part).join("");
     panels.length=0;
-    add("hips","M29 161 Q40 174 40 199 L30 189 22 175Z");
+    add("hips","M30 159Q41 174 40 202L33 191 22 176Z");
     if(back){
-      add("glutes","M3 182 L22 173 Q44 194 33 212 L14 217 3 210Z");
-      add("hams","M16 219 L34 214 Q40 240 28 283 L20 258Z M5 216 L14 220 19 260 12 286 Q6 253 5 216Z");
-      add("calves","M13 301 Q24 307 20 347 L16 360 Q3 320 13 301Z M25 299 Q43 315 25 353 L22 336Z");
+      add("glutes","M3 181L21 171Q43 186 35 210Q17 220 3 210Z");
+      add("hams","M16 218Q28 217 36 212Q43 240 28 282L21 258Z M4 213L14 218 19 260 12 283Q4 250 4 213Z");
+      add("calves","M12 298Q27 304 18 344L15 353Q2 317 12 298Z M24 298Q44 311 26 352L22 337Z");
     } else {
-      add("flexors","M13 175 L25 164 32 188 15 202Z");
-      add("inner","M3 207 L16 201 12 248 7 239Z");
-      add("quads","M18 199 L28 190 30 238 21 270 15 241Z M31 192 Q49 224 29 278 L24 274 32 238Z M13 243 L20 273 16 286 Q5 281 13 243Z");
-      add("calves","M12 301 Q3 320 16 350 L18 317Z M29 300 Q39 312 30 341 L27 316Z");
-      add("shins","M19 302 L27 303 24 362 19 365Z");
+      add("flexors","M13 175L24 164 32 189 15 202Z");
+      add("inner","M3 208L16 201 11 252Q5 241 3 208Z");
+      add("quads","M18 200L29 190Q34 224 21 269Q10 245 18 200Z M31 190Q53 225 29 279L24 274Q34 231 31 190Z M13 244Q18 262 20 274L16 285Q4 280 13 244Z");
+      add("calves","M12 299Q3 320 16 350L18 317Z M29 298Q40 313 30 342L27 316Z");
+      add("shins","M17 301L27 302Q30 320 24 361L19 364Q20 331 17 301Z");
     }
     const legs=panels.map(part).join("");
-    const half=`<g transform="${upper}"><path d="${upperOutline}"/>${torso}</g>
-      <g transform="scale(${female?1.11:1} 1)"><path d="M0 156 L${female?23:29} 155 36 179${legOutline}"/>${legs}
-      <path d="M12 291 L21 284 31 290 26 298 16 298Z M13 370 L28 369 38 390 14 388Z" fill="#405061"/></g>`;
-    const palettes=[["774329","e3ae71","874524"],["a13f1a","ffbe80","bd5026"],["3e4a60","a3b6c9","53627a"],["4e859d","eeffff","74c8eb"]];
+    const trim="#8da6bf";
+    const half=`<g transform="${upper}"><path d="${upperOutline}"/>${torso}
+      <g pointer-events="none">
+        <path d="M73 181L87 177 88 183 75 187Z M77 190L87 186 93 193 87 200 79 199Z" fill="#485b71"/>
+        <path d="M80 201L82 207M85 202L86 209M90 200L90 205M73 181L86 177" stroke="${trim}" fill="none" stroke-width=".85"/>
+      </g></g>
+      <g transform="scale(${female?1.09:1} 1)"><path d="M0 170L${female?24:31} 154 36 179${legOutline}"/>
+      <path d="M0 165L${female?24:31} 152 32 161 0 175Z" fill="#3d5064"/>${legs}
+      <g pointer-events="none">
+        <path d="M0 168L9 166 7 176 0 179Z M12 289L21 282 31 289 26 298 16 298Z M13 368L28 364 29 373 38 385 34 388 13 386Z" fill="#445c72"/>
+        <path d="M15 290L21 287 28 290M15 374L27 372M16 378L30 376M18 382L32 380M12 389L37 391" fill="none" stroke="${trim}" stroke-width="1.1"/>
+      </g></g>`;
+    const palettes=[
+      ["61301e","ce8c48","e9b977","a05c2b","61301e"],
+      ["782514","f26832","ffd6a0","d94c24","812d19"],
+      ["273145","657892","b1bdcc","53687c","313e52"],
+      ["51697f","dceeff","ffffff","92afcc","5b7893"],
+      ["99510a","ffbc0c","fffac0","ffc713","ba6602"],
+      ["364fc5","04dbff","ffffff","52ecff","476ef1"]
+    ];
     return `<svg viewBox="-102 0 204 400" aria-hidden="true">
-      <defs>${palettes.map(([a,b,c],i)=>`<pattern id="${id}${i}" width="40" height="36" patternUnits="userSpaceOnUse" patternTransform="rotate(${i?35:9})">
-      <linearGradient id="${id}g${i}"><stop stop-color="#${a}"/><stop offset=".44" stop-color="#${b}"/><stop offset=".67" stop-color="#${c}"/><stop offset="1" stop-color="#${a}"/></linearGradient>
-      <rect width="40" height="36" fill="url(#${id}g${i})"/>
-      <path d="${i?'M5 0V36 M16 0V36 M19 0V36 M30 0V36':'M5 0Q12 9 5 20T5 36 M15 0Q25 12 15 22T15 36 M27 0Q34 22 27 36 M12 17Q4 26 12 31Q19 26 12 17'}" stroke="#151116" opacity=".24" fill="none" stroke-width=".85"/>
-      </pattern>`).join("")}</defs>
-      <g fill="#273444" stroke="#080e15" stroke-width="1.55" stroke-linejoin="round">
+      <defs>${palettes.map((stops,i)=>`<linearGradient id="${id}${i}" x2="100%" y2="32%">
+        ${stops.map((c,n)=>`<stop offset="${[0,.26,.42,.72,1][n]}" stop-color="#${c}"/>`).join("")}
+      </linearGradient>`).join("")}
+      <pattern id="${id}grain" width="17" height="33" patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
+        <path d="M1 0Q8 12 2 21T1 33 M7 0Q14 12 8 23T7 33 M13 13Q7 24 14 28Q18 21 13 13Z" fill="none" stroke="#42170b" stroke-opacity=".39" stroke-width=".72"/>
+      </pattern>
+      <pattern id="${id}brush" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+        <path d="M2 0V4" stroke="white" opacity=".25" stroke-width=".55"/>
+      </pattern>
+      <pattern id="${id}cut" width="24" height="22" patternUnits="userSpaceOnUse">
+        <path d="M0 0L13 13 0 19Z M13 13L24 0V6Z M13 13L24 22H9Z" fill="white" opacity=".56"/>
+        <path d="M0 0H17L13 13Z M13 13L24 6V22Z" fill="#3932b7" opacity=".35"/>
+        <path d="M0 19L13 13 17 0M0 0L13 13 24 6" stroke="white" fill="none" stroke-width=".6"/>
+      </pattern>
+      <linearGradient id="${id}visor"><stop stop-color="#263448"/><stop offset=".48" stop-color="#819bb4"/><stop offset="1" stop-color="#283648"/></linearGradient>
+      </defs>
+      <g fill="#202e41" stroke="#070e18" stroke-width="1.35" stroke-linejoin="round">
         <g>${half}</g><g transform="scale(-1 1)">${half}</g>
-        <path d="M-17 18Q-16 4 0 4Q16 4 17 18L15 36 7 47H-7L-15 36Z" fill="#435163"/>
-        ${back?'<path d="M-13 30H13L8 42H-8Z"/>':'<path d="M-17 21L0 25 17 21 13 31 0 35 -13 31Z" fill="#0a111b"/><path d="M-11 27L0 29 11 27" stroke="#acddd8" fill="none"/>'}
+        <path d="M-17 19Q-16 4 0 4Q16 4 17 19L15 36 7 47H-7L-15 36Z" fill="url(#${id}visor)"/>
+        <path d="M-11 10L-6 19H6L11 10 M-16 31L-9 37 -6 45H6L9 37 16 31" stroke="#142030" fill="none"/>
+        ${back?'<path d="M-13 29L0 34 13 29 9 39H-9Z"/>':'<path d="M-17 19L0 24 17 19 14 31 0 37 -14 31Z" fill="#06111c"/><path d="M-13 25L-2 28M13 25L2 28" stroke="#91f9ff" stroke-width="2"/>'}
       </g></svg>`;
   }
 
@@ -168,7 +201,7 @@ const MuscleMap = (() => {
         <div class="mm-head"><h3>${labels[key]}</h3><strong>${name}</strong></div>
         <p>${points} pts · ${sets} ${sets===1?"set":"sets"} · ${days.size} training ${days.size===1?"day":"days"}</p>
         <div class="mm-bar"><div style="width:${percent}%"></div></div>
-        <b>${next?(next[1]-points)+" pts to "+next[0]:"Steel reached · Highest level"}</b>
+        <b>${next?(next[1]-points)+" pts to "+next[0]:name+" reached · Highest level"}</b>
         <details><summary>Exercises that count</summary>${examples.map(([move,credits])=>`<div class="mm-move"><span>${move}</span><strong>+${credits[key]}</strong></div>`).join("")}</details></div>`;
     }
     root.onclick=event=>{
