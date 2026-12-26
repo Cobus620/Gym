@@ -173,10 +173,9 @@ const MuscleMap = (() => {
       panels.push(`<path data-muscle="${key}" fill="url(#${id}${colour})" d="${d}"><title>${labels[key]} · ${points} pts</title></path>`);
     }
     const half=female ? femaleFigure(back,add,panels) : maleFigure(back,add,panels);
-    const head=`<g fill="#f3f2f8" stroke="none" transform="scale(${female?".92 1":".83 .94"})">
-      <path d="M-20 31Q-28 24 -24 37L-19 41Q-17 48 -11 52L-11 60Q0 66 11 60L11 52Q17 48 19 41L24 37Q28 24 20 31Q22 7 0 7T-20 31Z"/>
-      <path fill="#c6c6d3" d="${back?"M-21 34Q-29 4 0 6Q30 4 21 34L16 42 11 49Q0 44 -11 49L-17 42Z":"M-20 34Q-26 12 -13 9L-16 6Q-8 8 1 5L13 2L11 6Q25 8 20 34L15 23Q0 22 -12 19L-17 24Z"}"/>
-      ${female?'<ellipse cy="9" rx="13" ry="9" fill="#c6c6d3"/>':""}
+    const head=`<g stroke="none">
+      <path fill="#d5d5e1" d="M-10 42H10V59Q0 65 -10 59Z"/>
+      <ellipse cy="29" rx="${female?18:19}" ry="24" fill="#f3f2f8"/>
     </g>`;
     const palettes=[
       ["bc8758","e4b578"],["cf673f","ff9971"],["778699","abb7c6"],
