@@ -11,11 +11,11 @@ function setup() {
     "function getProgress(){return {rankIndex}};this.all=AVATARS;",context);
   return context;
 }
-test("65 distinct portraits, ten starter options and rewards at each rank",()=>{
+test("89 distinct portraits, ten starter options and rewards at each rank",()=>{
   const c=setup();
-  assert.equal(c.all.length,65);
-  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,65);
-  assert.equal(new Set(c.all.map(a=>a.id)).size,65);
+  assert.equal(c.all.length,89);
+  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,89);
+  assert.equal(new Set(c.all.map(a=>a.id)).size,89);
   for(const a of c.all) assert.equal(c.getAvatar(a.id),a);
   for(const name of ["Eagle","Ninja","Kitsune","Panther"]) assert.equal(c.all.find(a=>a.name===name).rank,0);
   [10,11,12,13,14,15,16,17,18,19].forEach((count,rank)=>{
@@ -39,10 +39,10 @@ test("equipment gating, retained rewards, legacy choices and account separation"
   assert.equal(c.earnedAvatarRank(),0);
 });
 
-test("42 shop avatars require purchase even at maximum rank",()=>{
+test("60 shop avatars require purchase even at maximum rank",()=>{
   const c=setup();
   const special=c.all.filter(a=>a.price);
-  assert.equal(special.length,42);
+  assert.equal(special.length,60);
   for(const a of special) {
     assert.equal(c.canEquip(a,{avatarRank:9}),false);
     assert.equal(c.canEquip(a,{purchases:[a.id]}),true);
@@ -107,17 +107,17 @@ test("all shop backgrounds, badges and portrait sheets work offline",()=>{
   const walls=vm.runInContext("WALLPAPERS",setup());
   const page=fs.readFileSync(require.resolve("../index.html"),"utf8");
   const worker=fs.readFileSync(require.resolve("../service-worker.js"),"utf8");
-  assert.equal(new Set(walls.map(w=>w.id)).size,22);
+  assert.equal(new Set(walls.map(w=>w.id)).size,30);
   for (const wall of walls) {
     assert.ok(page.includes('src="shop/'+wall.id+'.webp"'));
     assert.ok(worker.includes('"./shop/'+wall.id+'.webp"'));
   }
-  for(const file of ["avatars-4","avatars-5","medals"]) assert.ok(worker.includes('"./shop/'+file+'.webp"'));
+  for(const file of ["avatars-4","avatars-5","medals","marks","badges-2"]) assert.ok(worker.includes('"./shop/'+file+'.webp"'));
 });
 
 function milestones() {
   const c=setup();
-  vm.runInContext(section("function wallet(","function renderGems(")+";this.badges=BADGES;this.walls=WALLPAPERS;",c);
+  vm.runInContext(section("const WEIGHTED_EXERCISES", "const EXERCISE_GROUPS")+section("function wallet(","function renderGems(")+";this.badges=BADGES;this.walls=WALLPAPERS;",c);
   return c;
 }
 test("daily bonus once across split workouts, backdates and removal",()=>{
@@ -157,13 +157,30 @@ test("collector counts unique bought avatars only and awards an exclusive portra
   a.profile.purchases.push(ids[4]);
   c.awardBadges(a,"2026-12-26");
   assert.ok(c.canEquip(tusker,a.profile));
-  assert.equal(new Set(c.badges.map(b=>b.icon)).size,36);
-  assert.equal(new Set(c.badges.map(b=>b.id)).size,36);
+  assert.equal(new Set(c.badges.map(b=>b.icon)).size,60);
+  assert.equal(new Set(c.badges.map(b=>b.id)).size,60);
   const rewards=c.badges.filter(b=>b.reward);
-  assert.equal(new Set(rewards.map(b=>b.reward)).size,8);
+  assert.equal(new Set(rewards.map(b=>b.reward)).size,16);
   for(const b of rewards) {
     const item=[...c.all,...c.walls].find(x=>x.id===b.reward);
     assert.equal(item.price,0);
     assert.equal(item.badge,b);
   }
+});
+
+test("training weeks, mixed days and exercise variety exclude duplicates and future sessions",()=>{
+  const c=milestones();
+  const log=(date,name)=>({date,exercises:[{name,reps:5}]});
+  const a={profile:{},savedSessions:[],restDays:[],sessions:[
+    log("2026-11-29","Running"),log("2026-11-29","Running"),log("2026-11-29","Push-ups"),
+    log("2026-11-30","Swimming"),log("2026-12-01","Rows"),log("2026-12-01","Walking"),
+    log("2026-12-07","Hiking"),log("2026-12-14","Bench press"),log("2026-12-21","Cycling")
+  ]};
+  const stats=c.achievementStats(a,"2026-12-14");
+  assert.deepEqual([stats.weeks,stats.months,stats.cardioDays,stats.cardioMoves,stats.weightedDays,stats.bodyDays,stats.mixedDays],[4,2,4,4,2,1,2]);
+  assert.ok(c.awardBadges(a,"2026-12-14").some(b=>b.reward==="chameleon"));
+  assert.equal(c.canEquip(c.getAvatar("chameleon"),a.profile),true);
+  assert.equal(c.canEquip(c.getAvatar("manta"),a.profile),false);
+  assert.equal(new Set(c.badges.map(c.badgeImage)).size,60);
+  assert.equal(c.all.filter(a=>a.sheet===5).length,24);
 });

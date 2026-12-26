@@ -196,7 +196,31 @@ const BADGES = [
   ["wings","Wings of gold","rank",5,"rank promotions"],
   ["ace","Ace","rank",7,"rank promotions"],
   ["crest","Crowned","rank",9,"rank promotions"],
-  ["legacy","Legacy","sessions",100,"workouts logged"]
+  ["legacy","Legacy","sessions",100,"workouts logged"],
+  ["roots","Roots","weeks",2,"different weeks with a workout"],
+  ["evergreen","Evergreen","weeks",4,"different weeks with a workout","chameleon"],
+  ["compass","True north","weeks",12,"different weeks with a workout"],
+  ["season","Season pass","months",3,"different months with a workout"],
+  ["solstice","Solstice","months",6,"different months with a workout","moonlit"],
+  ["annual","Full circle","months",12,"different months with a workout"],
+  ["stride","Stride","cardioDays",3,"days with cardio"],
+  ["pace","Set the pace","cardioDays",10,"days with cardio","manta"],
+  ["voltage","Voltage","cardioDays",25,"days with cardio","thunder"],
+  ["engine","Endurance","cardioDays",50,"days with cardio"],
+  ["switchback","Switchback","cardioMoves",3,"different cardio activities"],
+  ["finish","Across the line","cardioMoves",6,"different cardio activities","scorpion"],
+  ["forge","In the forge","weightedDays",5,"days with weighted exercises"],
+  ["foundry","Foundry","weightedDays",25,"days with weighted exercises","bison"],
+  ["control","Body control","bodyDays",5,"days with bodyweight exercises"],
+  ["gravity","Defy gravity","bodyDays",25,"days with bodyweight exercises","bat"],
+  ["versatile","Versatile","mixedDays",3,"days with both cardio and strength work"],
+  ["hybrid","Hybrid","mixedDays",10,"days with both cardio and strength work"],
+  ["equinox","Equinox","mixedDays",25,"days with both cardio and strength work"],
+  ["galaxy","Galaxy","moves",60,"different exercises logged"],
+  ["constellation","Constellation","templates",5,"saved workout templates"],
+  ["facet","Many facets","avatars",15,"avatars bought with gems","unicorn"],
+  ["exhibit","Exhibition","walls",10,"backgrounds bought with gems"],
+  ["royal","Royal reserve","earnings",5000,"lifetime gems earned"]
 ].map(([id,name,metric,target,description,reward],icon)=>({id,name,metric,target,description,reward,icon}));
 const badgeFor = id => BADGES.find(b=>b.reward===id);
 function ownsItem(profile,item) {
@@ -209,9 +233,21 @@ const GEM_PRICES = {
   shogun:720, crimson:480, vega:660, snowcat:360, zola:720, mantis:300,
   rhino:420, tempest:780, plague:540, orca:360, blaze:600, amethyst:720, nitro:420,
   kingfisher:60, ram:180, diver:360, buzz:120, mystic:540, wilddog:240,
-  polarBear:420, redpanda:180, powder:300, dart:120, engineer:480, peacock:600
+  polarBear:420, redpanda:180, powder:300, dart:120, engineer:480, peacock:600,
+  emberfox:120, hare:60, rooster:180, sailfish:240,
+  octo:300, turtle:180, reef:360, penguin:120, croc:300,
+  hornbill:240, giraffe:180, beetle:120, roo:240, coyote:420,
+  flamingo:180, sablecat:120, lunaMoth:300, butterfly:240
 };
 const WALLPAPERS = [
+  {id:"mainspring", name:"Mainspring", price:360},
+  {id:"lanes", name:"Trackside", price:180},
+  {id:"kelp", name:"Kelp Forest", price:240},
+  {id:"thunder", name:"Highveld Storm", price:0},
+  {id:"swell", name:"Breakwater", price:300},
+  {id:"form", name:"Form Study", price:120},
+  {id:"bamboo", name:"Firefly Grove", price:420},
+  {id:"moonlit", name:"Moonlit Pines", price:0},
   {id:"highveld", name:"Highveld", price:240},
   {id:"redline", name:"Redline", price:300},
   {id:"undertow", name:"Undertow", price:360},
@@ -252,12 +288,17 @@ const AVATARS = [
   ["kingfisher","Kingfisher"], ["ram","Ram"], ["diver","Diver"], ["buzz","Buzz"],
   ["mystic","Mystic"], ["wilddog","Wild Dog"], ["polarBear","Polar Bear"], ["redpanda","Red Panda"],
   ["powder","Powder"], ["dart","Dart"], ["engineer","Engineer"], ["peacock","Peacock"],
-  ["solara","Solara"], ["warden","Void Warden"], ["stag","Astral Stag"], ["tusker","Tusker"]
+  ["solara","Solara"], ["warden","Void Warden"], ["stag","Astral Stag"], ["tusker","Tusker"],
+  ["emberfox","Ember Fox"], ["hare","Hare"], ["rooster","Rooster"], ["scorpion","Scorpion"], ["sailfish","Sailfish"], ["bison","Bison"],
+  ["octo","Octopus"], ["turtle","Turtle"], ["reef","Reef Shark"], ["penguin","Penguin"], ["manta","Manta"], ["croc","Croc"],
+  ["hornbill","Hornbill"], ["giraffe","Giraffe"], ["beetle","Beetle"], ["roo","Kangaroo"], ["coyote","Coyote"], ["chameleon","Chameleon"],
+  ["bat","Bat"], ["flamingo","Flamingo"], ["sablecat","Sable Cat"], ["lunaMoth","Luna Moth"], ["unicorn","Unicorn"], ["butterfly","Butterfly"]
 ].map(([id,name,rank],index)=>{
-  const sheet=index>=49?4:index>=36?3:Math.floor(index/12);
-  const cell=index-[0,12,24,36,49][sheet];
+  const sheet=index>=65?5:index>=49?4:index>=36?3:Math.floor(index/12);
+  const cell=index-[0,12,24,36,49,65][sheet];
+  const columns=sheet===5?6:4;
   return {id,name,rank:GEM_PRICES[id]?null:rank,price:GEM_PRICES[id]||0,badge:badgeFor(id),sheet,
-    position:`${cell%4*100/3}% ${Math.floor(cell/4)*100/(sheet>=3?3:2)}%`};
+    position:`${cell%columns*100/(columns-1)}% ${Math.floor(cell/columns)*100/(sheet>=3?3:2)}%`};
 }).sort((a,b)=>(a.rank ?? (a.badge?.id ? .75 : .5))-(b.rank ?? (b.badge?.id ? .75 : .5)));
 const LEGACY_AVATARS = {
   wolf: "cerberus",
@@ -1527,18 +1568,35 @@ function longestRun(dates) {
 function achievementStats(account,today) {
   const {sessions,profile,restDays,savedSessions}=account;
   const dates=new Set(), moves=new Set(), purchased=new Set(profile.purchases);
+  const weeks=new Set(), months=new Set(), cardio=new Set(), weighted=new Set(), body=new Set(), cardioMoves=new Set();
   let sets=0, workouts=0;
   for(const session of sessions) {
     if(!sessionGems(session,today)) continue;
     dates.add(session.date);
+    // Monday starts a new week. Use UTC calendar days to avoid local DST shifts.
+    const day=Date.parse(session.date+"T00:00:00Z")/86400000;
+    if(Number.isInteger(day)) {
+      weeks.add(Math.floor((day+3)/7));
+      months.add(session.date.slice(0,7));
+    }
     workouts++;
     for(const set of session.exercises.filter(validRewardSet)) {
       sets++;
       moves.add(set.name.trim().toLowerCase());
+      if(CARDIO_EXERCISES.includes(set.name)) {
+        cardio.add(session.date);
+        cardioMoves.add(set.name);
+      } else if(BODYWEIGHT_EXERCISES.includes(set.name)) {
+        body.add(session.date);
+        if(set.weight>0) weighted.add(session.date);
+      } else if(WEIGHTED_EXERCISES.includes(set.name)) weighted.add(session.date);
     }
   }
   const routine=new Set([...dates,...restDays.filter(d=>d<=today)]);
   return {trainingRun:longestRun(dates),routine:longestRun(routine),sets,days:dates.size,
+    weeks:weeks.size, months:months.size, cardioDays:cardio.size, cardioMoves:cardioMoves.size,
+    weightedDays:weighted.size, bodyDays:body.size,
+    mixedDays:[...cardio].filter(d=>body.has(d)||weighted.has(d)).length,
     avatars:AVATARS.filter(a=>a.price && purchased.has(a.id)).length,
     walls:WALLPAPERS.filter(w=>w.price && purchased.has(w.id)).length,
     earnings:wallet(sessions,profile,today).earned,moves:moves.size,templates:savedSessions.length,
@@ -1554,7 +1612,9 @@ function awardBadges(account,today=localDate(new Date())) {
 }
 
 function badgeImage(b) {
-  return `<span class="badge-art" aria-hidden="true" style="background-position:${b.icon%6*20}% ${Math.floor(b.icon/6)*20}%"></span>`;
+  const second=b.icon>=36;
+  const cell=second?b.icon-36:b.icon;
+  return `<span class="badge-art${second?" badge-series-two":""}" aria-hidden="true" style="background-position:${cell%6*20}% ${Math.floor(cell/6)*100/(second?3:5)}%"></span>`;
 }
 function badgeReward(b) {
   if(!b.reward) return "";
@@ -1566,7 +1626,7 @@ function renderBadges(today) {
   const owned=new Set(state.profile.achievements);
   const count=BADGES.filter(b=>owned.has(b.id)).length;
   $("#see-badges").textContent=`Achievements · ${count}/${BADGES.length}`;
-  $("#badge-grid").innerHTML=BADGES.map(b=>{
+  $("#badge-grid").innerHTML=[...BADGES.slice(36),...BADGES.slice(0,36)].map(b=>{
     const done=owned.has(b.id);
     const progress=done?b.target:Math.min(stats[b.metric],b.target);
     const reward=badgeReward(b);
@@ -1618,7 +1678,7 @@ function renderGems() {
     (spent > earned ? ` · Next ${spent-earned} gems offset removed logs` : "");
   $("#gem-history").innerHTML = amounts.slice(0,10).map(([date,n]) =>
     `<div class="earn-row"><span>${formatDate(date)}</span><strong>+ ${n} ◆</strong></div>`).join("") || "Log an exercise to start earning.";
-  const avatars = AVATARS.filter(a => a.price || a.badge).sort((a,b) => (a.price || Infinity)-(b.price || Infinity));
+  const avatars = AVATARS.filter(a => a.price || a.badge).sort((a,b) => b.sheet-a.sheet || (a.price || Infinity)-(b.price || Infinity));
   const collection = inCollection();
   const ownedItems = [...avatars,...WALLPAPERS].filter(item=>ownsItem(state.profile,item));
   $("#see-portraits").textContent = "Avatars · " + avatars.length;

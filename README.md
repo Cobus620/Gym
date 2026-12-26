@@ -70,9 +70,9 @@ Run `node --test tests/*.test.cjs` from the project directory. The browser app i
 
 Upper and lower chest progress separately from saved workouts. Flat bench awards two points to each per set. Incline awards two upper and one lower, and decline reverses that split. The ten-point daily limit applies independently to each region.
 
-The 65 avatars include 10 starters, 42 gem purchases, nine rank rewards and four achievement rewards. The 22 backgrounds include 18 purchases and four achievement rewards. Equip backgrounds per tab or across the app.
+The 89 avatars include 10 starters, 60 gem purchases, nine rank rewards and ten achievement rewards. The 30 backgrounds include 24 purchases and six achievement rewards. Equip backgrounds per tab or across the app.
 
-Each logged set earns four gems. A training day earns 12 additional gems once it reaches three sets, even across sessions. History counts and future dates don't. Deleting logs recalculates earnings. Purchases keep their original receipts. Progress through 36 achievements appears in Shop → Achievements. The two consistency badges include rest days. Training streaks count distinct workout days only, and the avatar collection milestones count gem purchases only. Unlocks are kept in the encrypted profile, separate from purchases. History qualifies silently on sign-in. New badges are announced after a successful save.
+Each logged set earns four gems. A training day earns 12 additional gems once it reaches three sets, even across sessions. History counts and future dates don't. Deleting logs recalculates earnings. Purchases keep their original receipts. Progress through 60 achievements appears in Shop → Achievements. Active weeks start on Monday. A mixed day includes both cardio and strength work, even in separate sessions. The two consistency badges include rest days. Training streaks count distinct workout days only, and the avatar collection milestones count gem purchases only. Unlocks are kept in the encrypted profile, separate from purchases. History qualifies silently on sign-in. New badges are announced after a successful save.
 
 Rest days count towards streaks once reached. In Overview select a date to manage entries. In Nutrition select a date and expand Manage logs. Removing the last set removes its session. Deleting a check-in leaves the profile baseline intact.
 
