@@ -2678,7 +2678,7 @@ function updateExerciseLoadControls(reset = false) {
   const mode = $("#exercise-load-mode");
   if (reset) {
     mode.value = isBodyweight ? "bodyweight" : "weighted";
-    $("#exercise-weight").value = "0";
+    $("#exercise-weight").value = "";
     $("#exercise-duration").value = "";
     $("#exercise-distance").value = "";
   }
@@ -2694,11 +2694,11 @@ function updateExerciseLoadControls(reset = false) {
   $("#exercise-sets-field").hidden = isCardio;
   const bodyweightOnly = isTimed || (isBodyweight && mode.value === "bodyweight");
   $("#exercise-weight-field").hidden = bodyweightOnly || isCardio;
-  $("#exercise-weight").required = !bodyweightOnly && !isCardio;
+  // Validate weight on Add exercise. A blank editor must not block saving a template.
   for (const field of ["weight", "reps", "sets", "duration", "distance"]) {
     $("#exercise-" + field).disabled = $("#exercise-" + field + "-field").hidden;
   }
-  if (bodyweightOnly || isCardio) $("#exercise-weight").value = "0";
+  if (bodyweightOnly || isCardio) $("#exercise-weight").value = "";
 }
 
 function updateMaxFields() {
@@ -2736,6 +2736,7 @@ function openSession(date = selectedDate, template = null, mode = "log") {
   editingTemplateId = mode === "edit-template" && template ? template.id : null;
   draftExercises = [];
   $("#session-form").reset();
+  $("#exercise-sets").classList.remove("edited");
   $("#exercise-search").value = "";
   renderExerciseOptions($("#exercise-name"));
   updateExerciseLoadControls(true);
@@ -2854,6 +2855,76 @@ function paintBackdrop(view) {
   else target.onload = reveal;
 }
 
+// Keep each stop tied to a real control so the tour follows the user's theme and layout.
+const TOUR_STEPS = [
+  ["overview", ".welcome-row", "Welcome to RISE", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all nine tabs. You can skip it and replay it from My profile."],
+  ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. Type cable to see cable moves. A star marks recent exercises. Faint examples disappear when you type."],
+  ["overview", "#open-session", "Make each set count", "Choose bodyweight or additional weight where available. Cardio uses time and, for some activities, distance. Add each exercise, adjust individual sets, then choose Log session to save the workout."],
+  ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
+  ["overview", ".selected-day-panel", "Manage a day", "Log a workout or food for the selected date. You can remove exercise, food and weight records here. Plan a rest day for today or up to three days ahead."],
+  ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
+  ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Logged sets give credit to main and supporting muscles. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
+  ["progress", "#rank-panel", "Follow your rank", "Your strength markers compare personal bests with starting results. Use the rank ladder to see what comes next and Strength Progression to review a lift over time. Ranking up changes your theme and unlocks avatars."],
+  ["level-up", ".max-log-panel", "Record a personal best", "Select a lift and enter a one-rep max in kilograms, or select a bodyweight exercise and enter your best rep count. Save new max updates your progress. Use Log session for everyday sets."],
+  ["nutrition", "#n-wheel", "Read the nutrition wheel", "Choose a date and tap a ring to explore calories, protein, carbs or fat. Each ring tracks the day’s total. Where a target is available, a full ring means you reached it. Estimates depend on your profile."],
+  ["nutrition", "#n-picker", "Add a food", "Search or browse a category, choose a food, then set the meal, portion and quantity. Check the preview before logging. Edit meals, save favourites or copy a previous day. The nutrition calendar lets you revisit any date."],
+  ["nutrition", "#n-recipes", "Save recipes and scan labels", "Combine ingredients under a recipe name to log them together. Scan a barcode to look up a product, check it against the label and save it. You can also enter a custom food manually."],
+  ["goals", "#goal-form", "Set a countdown", "Describe a milestone and choose its date. Your nearest goal appears on Overview. Return here to manage all your countdowns."],
+  ["gems", ".gem-summary", "Earn gems from training", "Each logged set earns " + GEMS_PER_SET + " gems. Your third set of the day adds a " + DAILY_BONUS + "-gem bonus. Recent earnings shows what you earned. Deleting sets adjusts your balance."],
+  ["gems", "#shop-panel", "Make RISE yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
+  ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
+  ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. You can replay this tour here anytime."],
+  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Check sync status before signing out. Reset account clears your data and restarts setup."]
+];
+
+const tour = $("#app-tour");
+let tourIndex = 0;
+let tourTarget;
+let tourReturn = "overview";
+
+function showTourStep(index) {
+  const [view, selector, title, copy] = TOUR_STEPS[index];
+  tourIndex = index;
+  tourTarget?.classList.remove("tour-focus");
+  if ($(".view.active")?.id !== view + "-view") showView(view);
+  tourTarget = $(selector);
+  tourTarget.classList.add("tour-focus");
+  const nav = $('.nav-link[data-view="' + view + '"]');
+  $("#tour-icon").src = nav.querySelector("img").getAttribute("src");
+  $("#tour-step").textContent = nav.textContent.trim() + " · " + (index+1) + " / " + TOUR_STEPS.length;
+  $("#tour-title").textContent = title;
+  $("#tour-copy").textContent = copy;
+  $("#tour-bar").style.width = (index+1)*100/TOUR_STEPS.length + "%";
+  $("#tour-back").disabled = index === 0;
+  $("#tour-next").textContent = index === TOUR_STEPS.length-1 ? "Finish" : "Next →";
+  tour.scrollTop = 0;
+  tourTarget.scrollIntoView({block:"start",behavior:"instant"});
+}
+
+function startTour(returnView) {
+  tourReturn = returnView;
+  document.body.classList.add("touring");
+  tour.showModal();
+  showTourStep(0);
+  $("#tour-next").focus({preventScroll:true});
+}
+
+function finishTour() {
+  tourTarget?.classList.remove("tour-focus");
+  document.body.classList.remove("touring");
+  tour.close();
+  showView(tourReturn);
+  const destination = tourReturn === "profile" ? $("#replay-tour") : $("#open-session");
+  destination.focus({preventScroll:true});
+  (tourReturn === "profile" ? destination : $(".app-shell")).scrollIntoView({block:tourReturn === "profile" ? "center" : "start"});
+}
+
+$("#replay-tour").addEventListener("click", () => startTour("profile"));
+$("#tour-next").addEventListener("click", () => tourIndex+1 < TOUR_STEPS.length ? showTourStep(tourIndex+1) : finishTour());
+$("#tour-back").addEventListener("click", () => { if (tourIndex) showTourStep(tourIndex-1); });
+$("#tour-skip").addEventListener("click", finishTour);
+tour.addEventListener("cancel", event => { event.preventDefault(); finishTour(); });
+
 function showView(viewName) {
   paintBackdrop(viewName);
   const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Shop", friends: "Friends", profile: "My profile" };
@@ -2870,7 +2941,7 @@ function showView(viewName) {
   if (viewName === "goals") renderGoals();
   if (viewName === "profile") renderProfile();
   if (viewName === "gems") renderGems();
-  if (viewName === "friends") Friends.open();
+  if (viewName === "friends" && !tour.open) Friends.open();
   else Friends.close();
 }
 
@@ -3318,9 +3389,11 @@ $("#profile-form").addEventListener("submit", async (event) => {
     state.nutrition.history = oldHistory;
     console.error("Could not save the RISE account.", error);
     $("#profile-error").textContent = firebaseErrorMessage(error);
+    return;
   } finally {
     submitButton.disabled = false;
   }
+  if (creatingAccount || !oldProfile) startTour("overview");
 });
 
 // Number inputs can discard a decimal comma before the add button is clicked.
@@ -3381,6 +3454,7 @@ $("#add-exercise").addEventListener("click", () => {
       ? [{ weight: 0, duration, distance }]
       : Array.from({ length: setCount }, () => isTimed ? { weight: 0, duration } : { weight, reps })
   });
+  $("#exercise-weight").value = "";
   $("#exercise-reps").value = "";
   $("#exercise-duration").value = "";
   $("#exercise-distance").value = "";
@@ -3413,6 +3487,7 @@ $("#session-exercises").addEventListener("click", (event) => {
   renderDraftExercises();
 });
 
+$("#exercise-sets").addEventListener("input", event => event.target.classList.add("edited"));
 $("#exercise-search").addEventListener("input", () => {
   renderExerciseOptions($("#exercise-name"), $("#exercise-search").value);
   updateExerciseLoadControls(true);

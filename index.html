@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=25" />
+    <link rel="stylesheet" href="styles.css?v=26" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -497,6 +497,7 @@
                 <div><span>Current rank</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
               </div>
               <p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
+              <button id="replay-tour" class="button button-secondary full-button" type="button">Replay tutorial</button>
               <p id="offline-access" role="status"></p>
               <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
               <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
@@ -526,6 +527,23 @@
       <img src="tab-gems.svg" width="46" height="46" alt="">
       <div><small>WORKOUT SAVED</small><strong id="gem-message"></strong></div>
     </div>
+    <dialog id="app-tour" class="modal" aria-labelledby="tour-title" aria-describedby="tour-copy">
+      <div class="tour-track"><div id="tour-bar"></div></div>
+      <div class="tour-heading">
+        <img id="tour-icon" width="26" height="26" alt="" />
+        <span id="tour-step"></span>
+        <button id="tour-skip" type="button">Skip tour</button>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        <h2 id="tour-title"></h2>
+        <p id="tour-copy"></p>
+      </div>
+      <div class="tour-actions">
+        <button id="tour-back" class="button button-secondary" type="button">← Back</button>
+        <button id="tour-next" class="button button-primary" type="button" autofocus>Next →</button>
+      </div>
+    </dialog>
+
     <dialog class="modal" id="profile-modal">
       <form class="modal-form" id="profile-form">
         <div class="modal-top">
@@ -647,7 +665,7 @@
                 <option value="weighted">Additional weight</option>
               </select>
             </label>
-            <label class="field" id="exercise-weight-field">WEIGHT <span class="unit">KG</span><input id="exercise-weight" name="weight" type="text" inputmode="decimal" value="0" /></label>
+            <label class="field" id="exercise-weight-field">WEIGHT <span class="unit">KG</span><input id="exercise-weight" name="weight" type="text" inputmode="decimal" placeholder="10" /></label>
             <label class="field" id="exercise-reps-field">REPS<input id="exercise-reps" name="reps" type="number" min="1" max="1000" step="1" placeholder="10" /></label>
             <label class="field" id="exercise-duration-field" hidden>DURATION <span class="unit" id="exercise-duration-unit">SECONDS</span><input id="exercise-duration" name="duration" type="number" min="1" max="36000" step="1" placeholder="e.g. 60" /></label>
             <label class="field" id="exercise-distance-field" hidden>DISTANCE <span class="unit">KM</span><input id="exercise-distance" name="distance" type="number" min="0.01" max="1000" step="0.01" placeholder="e.g. 5" /></label>
@@ -682,6 +700,6 @@
     <script src="./nutrition.js?v=11"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=38"></script>
+    <script src="./app.js?v=39"></script>
   </body>
 </html>

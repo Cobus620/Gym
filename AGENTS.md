@@ -1,0 +1,1 @@
+When adding or substantially changing a user-facing feature, assess whether a new user needs guidance to discover or use it. Update TOUR_STEPS in app.js for important workflows, changed controls, privacy choices or rewards. Keep the tour concise, use real targets and verify signup, reset, skip and replay. Minor cosmetic changes and new catalogue items generally need no new step.
