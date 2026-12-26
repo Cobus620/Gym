@@ -900,6 +900,8 @@ function registerServiceWorker() {
 
 function hydrateState(account) {
   Friends.close();
+  $("#muscle-map").replaceChildren();
+  $("#muscle-map").onclick=null;
   $("#n-day-records").replaceChildren();
   $("#gem-history").replaceChildren();
   $("#gem-shop").replaceChildren();
@@ -1795,6 +1797,7 @@ function renderRecent(sessions) {
 }
 
 function renderProgress() {
+  MuscleMap.render(state.profile,state.sessions,localDate(new Date()));
   const progress = getProgress();
   const score = Math.round(progress.score);
   const rank = progress.current;

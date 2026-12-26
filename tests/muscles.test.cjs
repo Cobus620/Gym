@@ -1,0 +1,33 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const read = file => require("node:fs").readFileSync(require("node:path").join(__dirname,"..",file),"utf8");
+const M = Function(read("muscles.js")+";return MuscleMap")();
+const app = read("app.js");
+const exercises = Function(app.slice(0,app.indexOf("const MAX_EXERCISES"))+"return EXERCISES")();
+const today = "2026-12-26";
+const workout = (date,n) => ({date,exercises:Array.from({length:n},()=>({name:"Bench press",reps:6}))});
+
+test("all catalogue exercises award points and every map section is reachable",()=>{
+  for(const name of exercises) assert.ok(M.moves.has(name),name);
+  const keys = new Set([...M.moves.values()].flatMap(Object.keys));
+  assert.deepEqual(keys,new Set(Object.keys(M.labels)));
+});
+test("supporting sets, same-day cap, invalid and future logs",()=>{
+  const result=M.score([workout(today,4),workout(today,3),workout("2026-12-27",5),
+    {date:today,exercises:[{name:"Bicep curls",reps:0},{name:"Plank",duration:10},{name:"Running",distance:3}]}],today);
+  assert.equal(result.chest.points,10);
+  assert.equal(result.triceps.points,7);
+  assert.equal(result.biceps.points,0);
+  assert.equal(result.abs.points,2);
+  assert.equal(result.calves.points,2);
+});
+test("upgrades reverse when a set is removed and other muscles retain their levels",()=>{
+  assert.deepEqual([0,29,30,99,100,249,250,500].map(M.tier),[0,0,1,1,2,2,3,3]);
+  const logs=[1,2,3].map(day=>workout("2026-12-0"+day,5));
+  assert.equal(M.tier(M.score(logs,today).chest.points),1);
+  logs[2].exercises.pop();
+  const stats=M.score(logs,today);
+  assert.equal(stats.chest.points,28);
+  assert.equal(M.tier(stats.chest.points),0);
+  assert.equal(stats.lats.points,0);
+});
