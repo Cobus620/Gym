@@ -29,6 +29,7 @@ function fixture() {
     onAuthStateChanged(_,next){ next({uid:cloud.uid}); return ()=>{}; },
     doc:(_,collection,id)=>id,
     serverTimestamp:()=>0,
+    getDocFromServer:id=>cloud.getDoc(id),
     getDoc:async id=>({exists:()=>users.has(id),data:()=>users.get(id)}),
     async runTransaction(_,action) {
       if (cloud.fail) throw new Error("Network unavailable");
@@ -196,7 +197,7 @@ test("remembered device and previous password recovery respect concurrent revisi
   await f.start();
   const page=f.boot(true);
   await page.run('var saved;loadForLogin("one").then(s=>saved=s)');
-  await assert.rejects(page.run('recoverHistory("one",saved,"new-password","",null)'),/recovery code/);
+  await assert.rejects(page.run('recoverHistory("one",saved,"new-password","",null)'),/No backup code/);
   f.users.get("one").revision++;
   await assert.rejects(page.run('recoverHistory("one",saved,"new-password","",keys.get("one"))'),{code:"revision-conflict"});
   await page.run('loadForLogin("one").then(s=>saved=s)');
@@ -230,4 +231,20 @@ test("app updates wait for consent, block while saving and reload only on activa
   assert.equal(reloads,0);
   workers.controllerchange();
   assert.equal(reloads,1);
+});
+
+test("a reset interrupted before profile completion can reopen without a backup code",async()=>{
+  const f=fixture();
+  await f.start();
+  const page=f.boot(true);
+  await page.run("restoreRememberedLogin()");
+  await page.run("Object.assign(state,emptyState());saveState()");
+  await page.flush();
+  const login=f.boot(true);
+  const saved=await login.run('loadForLogin("one").then(s=>unlockVault("fixture-password",s.vault))');
+  assert.equal(saved.account.profile,null);
+  await login.run("restoreRememberedLogin()");
+  assert.equal(login.run("isAuthenticated && !state.profile"),true);
+  await assert.rejects(login.run('unlockVault("wrong",vaultRecord)'),{code:"history-locked"});
+  await assert.rejects(login.run('unlockVault("fixture-password",{...vaultRecord,iv:"Zg=="})'),/incomplete/);
 });

@@ -671,7 +671,10 @@
         <label class="field" for="auth-email">EMAIL ADDRESS<input id="auth-email" name="email" type="email" maxlength="254" autocomplete="username" required /></label>
         <label class="field" for="auth-password">PASSWORD<input id="auth-password" name="password" type="password" minlength="6" maxlength="128" autocomplete="current-password" required /></label>
         <button type="button" class="text-button" id="forgot-password">Reset password</button>
-        <label class="field" id="unlock-field" for="unlock-secret" hidden>PREVIOUS PASSWORD OR SAVED RISE RECOVERY CODE<input id="unlock-secret" type="password" autocomplete="off" maxlength="256"></label>
+        <details id="unlock-options" class="fold" hidden>
+          <summary>Already changed your password?</summary>
+          <label class="field" id="unlock-field" for="unlock-secret"><span id="unlock-label">UNLOCK HISTORY</span><input id="unlock-secret" type="password" autocomplete="off" maxlength="256"></label>
+        </details>
         <label class="remember-device" id="remember-login-field"><input id="remember-login" name="rememberLogin" type="checkbox" /><span>Keep me logged in for offline access on this device</span></label>
         <label class="field auth-confirm-field" id="auth-confirm-field" for="auth-password-confirm" hidden>CONFIRM NEW PASSWORD<input id="auth-password-confirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" /></label>
         <div class="modal-error" id="auth-error" role="alert"></div>
@@ -774,6 +777,6 @@
     <script src="./nutrition.js?v=11"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=44"></script>
+    <script src="./app.js?v=45"></script>
   </body>
 </html>

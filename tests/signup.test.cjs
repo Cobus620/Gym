@@ -53,7 +53,7 @@ test("login shows both credentials and keeps migration separate", () => {
   assert.equal($("#auth-submit-label").textContent,"Log in");
   assert.equal($("#auth-confirm-field").hidden,true);
   assert.equal($("#forgot-password").hidden,false);
-  assert.equal($("#unlock-field").hidden,true);
+  assert.equal($("#unlock-options").hidden,true);
   const html = fs.readFileSync(require.resolve("../index.html"),"utf8");
   for (const field of ["email","password"]) {
     const label = html.match(new RegExp('<label [^>]*for="auth-'+field+'"[^>]*>.*?</label>'))[0];

@@ -944,7 +944,9 @@ async function saveCloudVault(userId, vault, expectedRevision, attempts = [], ca
 
 async function loadCloudVault(userId) {
   const cloud = await cloudClient();
-  const snapshot = await cloud.getDoc(cloud.doc(cloud.db, "users", userId));
+  // Never diagnose a password mismatch from a stale Firestore cache.
+  // Remembered offline sessions use their own encrypted local copy.
+  const snapshot = await cloud.getDocFromServer(cloud.doc(cloud.db, "users", userId));
   if (!snapshot.exists()) throw new Error("No RISE data was found for this account.");
   const data = snapshot.data();
   if (!data.vault || !Number.isInteger(Number(data.revision))) {
@@ -1040,13 +1042,22 @@ async function decryptVaultWithKey(key, accountVault) {
   if (!accountVault || !accountVault.iv || !accountVault.ciphertext) {
     throw new Error("The encrypted account data is incomplete.");
   }
-  const plaintext = await window.crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decodeBytes(accountVault.iv) },
-    key,
-    decodeBytes(accountVault.ciphertext)
-  );
+  const iv = decodeBytes(accountVault.iv);
+  const payload = decodeBytes(accountVault.ciphertext);
+  if (iv.length !== 12 || payload.length < 16) throw new Error("The saved account data is incomplete.");
+  let plaintext;
+  try {
+    plaintext = await window.crypto.subtle.decrypt({name:"AES-GCM",iv},key,payload);
+  } catch (error) {
+    if (error.name !== "OperationError") throw error;
+    throw Object.assign(new Error("Could not unlock the encrypted history."), {code:"history-locked"});
+  }
   const account = JSON.parse(new TextDecoder().decode(plaintext));
-  if (!account.profile) throw new Error("The encrypted account has no profile.");
+  // Reset account saves an empty profile before the user fills in the form.
+  // This snapshot has already authenticated and must resume setup, not recovery.
+  const resetting = account?.profile === null && Array.isArray(account.sessions) &&
+    Array.isArray(account.weighIns) && Array.isArray(account.nutritionEntries);
+  if (!resetting && !account?.profile) throw new Error("The saved profile is incomplete. Your data has not been changed.");
   return account;
 }
 
@@ -1086,9 +1097,14 @@ async function recoverHistory(id, saved, password, proof, deviceKey, resetConfir
         ? await recoveryKey(proof,saved.vault)
         : await deriveVaultKey(proof,decodeBytes(saved.vault.salt));
       account = await decryptVaultWithKey(previous,saved.vault);
-    } catch { throw new Error("That recovery code or previous password could not unlock this history. No data was changed."); }
+    } catch { throw new Error("That entry could not unlock your history. No data was changed."); }
   }
-  if (!account) throw new Error("Your login works. To unlock your history once, use your previous password or saved RISE recovery code, or sign in on a remembered device.");
+  if (!account) {
+    const help = saved.vault.recovery
+      ? "You can use the backup code you saved in My profile, or the password used before a reset."
+      : "No backup code is set up. If you never changed your password, keep any signed-in device open. Do not clear app data or reset your account.";
+    throw new Error("Password accepted. RISE couldn't open your saved data. " + help);
+  }
   if (!resetConfirmed && !window.confirm("Protect your existing history with your new password? This replaces the old recovery code. Save a new code in My profile after login.")) {
     throw new Error("Password update cancelled. Your history is unchanged.");
   }
@@ -1238,7 +1254,7 @@ async function restoreRememberedLogin() {
   activeAccountId = id;
   vaultRecord = saved.vault;
   sessionKey = key;
-  if (!cached) accounts.push({id,label:decrypted.profile.name,vault:saved.vault,revision:cloudRevision});
+  if (!cached) accounts.push({id,label:decrypted.profile?.name || "Finish profile",vault:saved.vault,revision:cloudRevision});
   if (!pendingFor(id)) cacheSyncedAccount(cached || accounts.at(-1),saved.vault,cloudRevision);
   hydrateState(decrypted);
   isAuthenticated = true;
@@ -1459,7 +1475,8 @@ function showAuthModal(mode) {
   $("#auth-password-confirm").required = migrating;
   $("#auth-password").minLength = migrating ? 8 : 6;
   $("#forgot-password").hidden = migrating;
-  $("#unlock-field").hidden = true;
+  $("#unlock-options").hidden = true;
+  $("#unlock-options").open = false;
   $("#unlock-secret").value = "";
   $("#auth-submit").disabled = false;
 
@@ -1732,10 +1749,7 @@ function render() {
   }
   $("#auth-modal").close();
   if (!state.profile) {
-    selectedAvatar = AVATARS[0].id;
-    renderAvatarPicker();
-    $("#profile-modal").showModal();
-    $("#profile-modal .close-modal").hidden = true;
+    if (!$("#profile-modal").open) resumeProfileSetup();
     return;
   }
   $("#profile-modal").close();
@@ -1747,6 +1761,20 @@ function render() {
   renderNutrition();
   renderGoals();
   renderGems();
+}
+
+function resumeProfileSetup() {
+  $("#profile-form").reset();
+  selectedAvatar = AVATARS[0].id;
+  setPasswordSetupVisible(false);
+  $("#profile-modal-title").textContent = "Finish your profile.";
+  $("#profile-submit-label").textContent = "Save profile";
+  $("#profile-error").textContent = "";
+  renderAvatarPicker();
+  $("#profile-modal .close-modal").hidden = true;
+  $(".account-switch-prompt").hidden = true;
+  $("#profile-modal .privacy-note").hidden = true;
+  $("#profile-modal").showModal();
 }
 
 function setPasswordSetupVisible(visible) {
@@ -3421,17 +3449,6 @@ $("#reset-account").addEventListener("click", async () => {
     return;
   }
   render();
-  $("#profile-form").reset();
-  selectedAvatar = AVATARS[0].id;
-  setPasswordSetupVisible(false);
-  $("#profile-modal-title").textContent = "Reset your starting profile.";
-  $("#profile-submit-label").textContent = "Save reset profile";
-  $("#profile-error").textContent = "";
-  renderAvatarPicker();
-  $("#profile-modal .close-modal").hidden = false;
-  $(".account-switch-prompt").hidden = true;
-  $("#profile-modal .privacy-note").hidden = true;
-  $("#profile-modal").showModal();
 });
 $("#edit-profile").addEventListener("click", () => {
   const form = $("#profile-form");
@@ -3473,7 +3490,7 @@ $("#profile-modal").addEventListener("close", () => {
   }
 });
 $("#profile-modal").addEventListener("cancel", (event) => {
-  if (!isAuthenticated) event.preventDefault();
+  if (!isAuthenticated || !state.profile) event.preventDefault();
 });
 $("#auth-modal").addEventListener("cancel", (event) => event.preventDefault());
 
@@ -3691,7 +3708,8 @@ function resumeLogin(email, password = "") {
 
 $("#auth-email").addEventListener("input", () => {
   $("#unlock-secret").value = "";
-  $("#unlock-field").hidden = true;
+  $("#unlock-options").hidden = true;
+  $("#unlock-options").open = false;
   $("#auth-error").textContent = "";
 });
 
@@ -3736,6 +3754,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
       try {
         unlocked = await unlockVault(password, saved.vault);
       } catch (error) {
+        if (error.code !== "history-locked") throw error;
         const id = signedInUser.uid;
         let deviceKey = recoverySession?.id === id ? recoverySession.key : null;
         if (!deviceKey && localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === id) {
@@ -3744,7 +3763,11 @@ $("#auth-form").addEventListener("submit", async (event) => {
         try {
           unlocked = await recoverHistory(id,saved,password,$("#unlock-secret").value,deviceKey,afterReset);
         } catch (failure) {
-          $("#unlock-field").hidden = false;
+          $("#unlock-label").textContent = saved.vault.recovery
+            ? "SAVED RISE BACKUP CODE OR PREVIOUS PASSWORD"
+            : "ONLY IF YOU CHANGED YOUR PASSWORD · PREVIOUS PASSWORD";
+          $("#unlock-options").hidden = false;
+          $("#unlock-options").open = Boolean(afterReset || saved.vault.recovery || $("#unlock-secret").value);
           throw failure;
         }
       }
@@ -3757,9 +3780,9 @@ $("#auth-form").addEventListener("submit", async (event) => {
       if (cachedAccount) {
         cachedAccount.vault = saved.vault;
         cachedAccount.revision = saved.revision;
-        cachedAccount.label = state.profile.name;
+        cachedAccount.label = state.profile?.name || "Finish profile";
       } else {
-        accounts.push({ id: signedInUser.uid, label: state.profile.name, vault: saved.vault, revision: saved.revision });
+        accounts.push({ id: signedInUser.uid, label: state.profile?.name || "Finish profile", vault: saved.vault, revision: saved.revision });
       }
       persistAccounts();
       recoverySession = null;
