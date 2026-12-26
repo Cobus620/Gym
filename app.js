@@ -1447,6 +1447,8 @@ function renderGems() {
   const avatars = AVATARS.filter(a => a.price).sort((a,b) => a.price-b.price);
   const collection = inCollection();
   const ownedItems = [...avatars,...WALLPAPERS].filter(item=>state.profile.purchases?.includes(item.id));
+  $("#see-portraits").textContent = "Avatars · " + avatars.length;
+  $("#see-walls").textContent = "Backgrounds · " + WALLPAPERS.length;
   $("#see-owned").textContent = "My items · " + ownedItems.length;
   $("#collection-info").textContent = ownedItems.length
     ? "Unequip any item and keep it here. Removing an avatar switches back to Eagle."
