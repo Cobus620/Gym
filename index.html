@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=21" />
+    <link rel="stylesheet" href="styles.css?v=22" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -289,7 +289,7 @@
               </details>
             </section>
             <section class="panel" id="n-recipes" style="overflow-wrap:anywhere">
-              <div class="n-head"><h2>My recipes</h2><button type="button" class="n-link" data-n="new-recipe">＋ New recipe</button></div>
+              <div class="n-head"><h2>My recipes</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-recipe"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan ingredient</button><button type="button" class="n-link" data-n="new-recipe">＋ New recipe</button></div>
               <form id="n-recipe" hidden>
                 <div class="n-grid">
                   <label class="field">RECIPE NAME<input required maxlength="64" id="n-recipe-name" placeholder="e.g. Morning smoothie"></label>
@@ -304,7 +304,7 @@
             </section>
             <div id="n-picker-home" hidden></div>
             <section class="panel" id="n-picker">
-              <div class="n-head"><h2 id="n-picker-title">Log food</h2><button class="n-link" data-n="custom">＋ Custom food</button></div>
+              <div class="n-head"><h2 id="n-picker-title">Log food</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-food"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan barcode</button><button class="n-link" data-n="custom">＋ Custom food</button></div>
               <form id="n-log">
                 <div class="n-grid">
                   <label class="field">SEARCH FOODS<input id="n-search" type="search" placeholder="Try eggs, pap or milk" autocomplete="off"></label>
@@ -553,6 +553,30 @@
       </form>
     </dialog>
 
+    <dialog id="n-scan" class="modal" aria-labelledby="n-scan-title">
+      <div class="n-head"><h2 id="n-scan-title">Scan barcode</h2><button type="button" class="icon-button" id="n-scan-close" aria-label="Close scanner">×</button></div>
+      <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. RISE sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
+      <div id="n-camera" hidden><video id="n-video" muted playsinline></video></div>
+      <form id="n-lookup" class="n-line">
+        <label class="field">Barcode number<input required id="n-code" type="text" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Type the digits"></label>
+        <button class="button button-secondary">Look up</button>
+      </form>
+      <button type="button" class="n-link" id="n-camera-toggle">Start camera</button>
+      <p role="status" id="n-scan-status"></p>
+      <form id="n-review" hidden>
+        <div class="n-grid">
+          <label class="field">Product name<input id="n-product" maxlength="96" required></label>
+          <label class="field">Brand<input id="n-brand" maxlength="64"></label>
+          <label class="field">Label values per<select id="n-basis" required><option value="">Choose unit</option><option value="g">100 g</option><option value="ml">100 ml</option></select></label>
+          <label class="field">One serving (g or ml)<input id="n-size" required type="number" min="0.01" max="10000" step="any"></label>
+          <label class="field">Calories (kcal)<input id="n-scan-kcal" required type="number" min="0" max="1000" step="any"></label>
+          <label class="field">Protein (g)<input id="n-scan-protein" required type="number" min="0" max="100" step="any"></label>
+          <label class="field">Carbs (g)<input id="n-scan-carbs" required type="number" min="0" max="100" step="any"></label>
+          <label class="field">Fat (g)<input id="n-scan-fat" required type="number" min="0" max="100" step="any"></label>
+        </div>
+        <button class="button button-primary" id="n-use-product">Save &amp; select</button>
+      </form>
+    </dialog>
     <dialog class="modal" id="n-day-dialog" aria-labelledby="n-day-heading">
       <div class="n-head"><h2 id="n-day-heading"></h2>
         <button type="button" class="icon-button" id="n-day-close" aria-label="Close food log">×</button>
@@ -617,7 +641,8 @@
 
     <script src="./foods.js?v=2"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./nutrition.js?v=9"></script>
+    <script src="./barcode.js?v=1"></script>
+    <script src="./nutrition.js?v=10"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=10"></script>
     <script src="./app.js?v=35"></script>

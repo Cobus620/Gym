@@ -1023,3 +1023,22 @@ body :is(.button,.icon-button,.shop-switch button[aria-pressed="true"]):enabled:
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }
+
+/* Product lookup shares the food picker and the recipe editor. */
+#n-scan { padding:var(--inset); width:min(94vw,540px); }
+#n-scan [hidden] { display:none !important; }
+#n-scan h2 { margin:0; font-size:1.3rem; }
+#n-scan p { margin:12px 0; color:var(--muted-copy); line-height:1.5; font-size:.9375rem; }
+#n-scan a, #n-scan #n-scan-status { color:var(--lime); }
+#n-scan input, #n-scan select { width:100%; min-width:0; margin-top:6px; }
+#n-lookup { align-items:end; margin-top:12px; }
+#n-lookup label { flex:1 1 175px; }
+#n-code { letter-spacing:.06em; }
+#n-camera { position:relative; background:black; overflow:hidden; border-radius:12px; }
+#n-video { display:block; width:100%; max-height:30vh; object-fit:contain; }
+#n-camera::after { content:""; position:absolute; inset:50% 8% auto; height:2px; background:var(--lime); box-shadow:0 0 9px var(--lime); }
+#n-scan-close { width:36px; height:36px; }
+#n-use-product { width:100%; }
+@media (max-width:540px) {
+  .n-head > .scan-trigger { order:3; width:100%; }
+}

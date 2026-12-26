@@ -133,7 +133,7 @@ const Nutrition = (() => {
     const group = el("group").value;
     const matches = all().filter(f => (!group || f.group === group ||
       (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
-      (group==="Other" && f.id==="16098")) && normal(f.name).includes(q));
+      (group==="Other" && f.id==="16098")) && (normal(f.name).includes(q) || f.barcode?.includes(q)));
     el("results").innerHTML = matches.map(f => action("pick", f.name, f.id)).join("") ||
        "<p>No matches. Try another search or create a custom food.</p>";
     el("results").hidden = false;
@@ -215,7 +215,7 @@ const Nutrition = (() => {
     const select = row.querySelector("select");
     const amount = row.querySelector("input");
     function update() {
-      const f = foods.find(f=>f.id===select.value);
+      const f = all().find(f=>f.id===select.value);
       row.querySelector("span").textContent = f ? "AMOUNT · "+f.unit.toUpperCase() : "AMOUNT";
       amount.disabled = !f;
       amount.value = f ? f.portions[0][1] : "";
@@ -287,8 +287,8 @@ const Nutrition = (() => {
   function library() {
     recipeList();
     const favs = all().filter(f => data().favourites.includes(f.id) || f.group==="Custom");
-    el("library").innerHTML = '<h3>Favourites &amp; custom foods</h3>'+
-      (favs.map(f => action("pick",(data().favourites.includes(f.id)?"★ ":"")+f.name,f.id)).join("") || '<p>Select a food and tap the star to keep it here.</p>')+
+    el("library").innerHTML = '<h3>My Foods</h3>'+
+      (favs.map(f => action("pick",(data().favourites.includes(f.id)?"★ ":"")+f.name,f.id)).join("") || '<p>Scanned products, custom foods and favourites appear here.</p>')+
       '<h3>Saved meals</h3>'+(data().meals.filter(m=>!m.recipe).map(m => '<div class="n-row"><div>'+escapeHtml(m.name)+'<p>'+m.meal+' · '+line(M.totals(m.items))+'</p></div><div class="n-line">'+action("reuse","Log meal",m.id)+action("forget","Remove",m.id)+'</div></div>').join("") || '<p>Use Save meal beside any meal you’ve logged.</p>');
   }
 
@@ -309,6 +309,7 @@ const Nutrition = (() => {
     draw();
   }
   function clear() {
+    endScan();
     if (el("day-dialog").open) el("day-dialog").close();
     returnPicker();
     closeRecipe();
@@ -424,6 +425,8 @@ const Nutrition = (() => {
     const old = entries(selectedDate).find(e => e.id===id);
     const saved = data().meals.find(m => m.id===id);
     switch(n) {
+      case "scan-food": openScan(false); break;
+      case "scan-recipe": openScan(true); break;
       case "new-recipe": openRecipe(); break;
       case "edit-recipe": openRecipe(saved); break;
       case "cancel-recipe": closeRecipe(); break;
@@ -509,7 +512,154 @@ const Nutrition = (() => {
         break;
     }
   }
+  let camera, request, scanOwner, recipeMode, reviewed;
+  const nutrients=["scan-kcal","scan-protein","scan-carbs","scan-fat"];
+  function stopCamera() {
+    camera?.abort();
+    camera=null;
+    el("camera").hidden=true;
+    el("camera-toggle").textContent="Start camera";
+  }
+  function resetScan() {
+    request?.abort();
+    request=null;
+    reviewed=null;
+    el("review").hidden=true;
+    el("scan-status").textContent="";
+  }
+  function endScan() {
+    stopCamera();
+    resetScan();
+    scanOwner=null;
+    el("code").value="";
+    el("review").reset();
+    if (el("scan").open) el("scan").close();
+  }
+  async function startCamera() {
+    resetScan();
+    camera=new AbortController();
+    const signal=camera.signal;
+    el("camera-toggle").textContent="Stop camera";
+    el("scan-status").textContent="Waiting for the camera…";
+    try {
+      el("camera").hidden=false;
+      await RiseBarcode.camera(el("video"),signal,code=>{
+        el("code").value=code;
+        lookupCode();
+      });
+      if (!signal.aborted) el("scan-status").textContent="Scanning… You can also type the digits below the barcode.";
+    } catch {
+      if (signal.aborted) return;
+      stopCamera();
+      el("scan-status").textContent="Camera unavailable. Type the barcode or allow camera access and retry.";
+    }
+  }
+  function openScan(recipe) {
+    scanOwner=activeAccountId;
+    recipeMode=recipe;
+    el("scan").showModal();
+    el("scan").scrollTop=0;
+    el("scan-close").focus();
+    startCamera();
+  }
+  async function lookupCode() {
+    stopCamera();
+    resetScan();
+    const code=RiseBarcode.normalize(el("code").value);
+    const status=el("scan-status");
+    if(!code) {
+      status.textContent="Check the barcode digits, including any leading zeros. Use an 8, 12, 13 or 14 digit product code.";
+      return;
+    }
+    el("code").value=code;
+    const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(code));
+    let info,source=saved?.source || "Your label";
+    if(saved) {
+      info={...saved,name:saved.product || saved.name,serving:saved.portions[0][1]};
+      status.textContent="From My Foods. Changes apply to future entries.";
+    } else if(navigator.onLine===false) {
+      status.textContent="Offline. Enter the values on the packaging to save this food.";
+    } else {
+      status.textContent="Looking up "+code+"…";
+      const controller=request=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),8500);
+      try {
+        info=await RiseBarcode.lookup(code,controller.signal);
+        if(request!==controller || scanOwner!==activeAccountId) return;
+        if(info) source="Open Food Facts · ODbL";
+        status.textContent=info ? "Check the values per 100 g or 100 ml and serving size against your label. Fill any gaps." :
+          "Product not found. Enter the label values to save it for next time.";
+      } catch {
+        if(request!==controller || scanOwner!==activeAccountId) return;
+        status.textContent="Lookup unavailable. Retry or enter the values from the label.";
+      } finally { clearTimeout(timeout); }
+    }
+    reviewed={code,source,saved};
+    el("product").value=info?.name || "";
+    el("brand").value=info?.brand || "";
+    el("size").value=info?.serving || 100;
+    el("basis").value=info?.unit || "";
+    el("basis").disabled=!!saved;
+    nutrients.forEach((id,i)=>el(id).value=info?.base[i] ?? "");
+    el("use-product").textContent=recipeMode ? "Save & add to recipe" : "Save & select food";
+    el("review").hidden=false;
+  }
+  async function useProduct(event) {
+    event.preventDefault();
+    if(!reviewed || scanOwner!==activeAccountId || pending) return;
+    const {code,source,saved}=reviewed;
+    const product=el("product").value.trim(), brand=el("brand").value.trim();
+    if(!product) return el("product").focus();
+    const name=brand && !product.toLowerCase().includes(brand.toLowerCase()) ? brand+" · "+product : product;
+    const f={id:saved?.id || uid(),name,product,brand,barcode:saved?.barcode || code,source,group:"Custom",
+      unit:el("basis").value,portions:[["1 serving",+el("size").value]],base:nutrients.map(id=>+el(id).value)};
+    const dialog=el("scan");
+    dialog.inert=true;
+    const current=reviewed;
+    try {
+      await commit(()=>{
+        data().foods=[...data().foods.filter(x=>x.id!==f.id),f];
+      },()=>{
+        if(current!==reviewed) return;
+        endScan();
+        // Refresh the ingredient options without losing amounts already entered.
+        for(const select of el("ingredients").querySelectorAll("select")) {
+          let opt=[...select.options].find(o=>o.value===f.id);
+          if(!opt) { opt=document.createElement("option"); opt.value=f.id; select.append(opt); }
+          opt.textContent=f.name;
+        }
+        if(recipeMode) {
+          if(el("recipe").hidden) openRecipe();
+          const free=[...el("ingredients").querySelectorAll("select")].find(s=>!s.value);
+          if(free) { free.value=f.id; free.onchange(); }
+          else ingredient({food:f.id,amount:f.portions[0][1],qty:1});
+          previewRecipe();
+          scroll("recipes");
+        } else {
+          if(!el("recipe").hidden) previewRecipe();
+          el("search").value="";
+          el("group").value="";
+          pick(f);
+          scroll("picker");
+        }
+      });
+    } finally { dialog.inert=false; }
+  }
+  function initScanner() {
+    el("scan-close").onclick=endScan;
+    el("scan").addEventListener("close",()=>{ if(!el("scan").open) endScan(); });
+    el("camera-toggle").onclick=()=>{
+      if(camera) { stopCamera(); el("scan-status").textContent="Enter the barcode number."; }
+      else startCamera();
+    };
+    el("code").addEventListener("input",()=>{ stopCamera(); resetScan(); });
+    el("lookup").addEventListener("submit",event=>{event.preventDefault();lookupCode();});
+    el("review").addEventListener("submit",useProduct);
+    window.addEventListener("pagehide",endScan);
+    document.addEventListener("visibilitychange",()=>{ if(document.hidden && camera) stopCamera(); });
+  }
   function init() {
+    initScanner();
     el("recipe-meal").innerHTML = M.meals.map(m=>option(m,m)).join("");
     el("recipe").addEventListener("submit",saveRecipe);
     el("recipe").addEventListener("input",previewRecipe);
