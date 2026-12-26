@@ -1428,31 +1428,49 @@ function updateSyncStatus() {
   showOfflineReadiness();
 }
 
+// Keep both credentials in one form for password managers and recovery.
+function showLoginStep(step) {
+  const emailStep = step === "email";
+  const passwordStep = step === "password";
+  $("#auth-modal").scrollTop = 0;
+  $("#auth-form").dataset.step = step;
+  $("#auth-email").closest(".field").hidden = passwordStep;
+  $("#auth-password").closest(".field").hidden = emailStep;
+  $("#auth-password").required = !emailStep;
+  $("#auth-password").disabled = emailStep;
+  $("#change-email").hidden = !passwordStep;
+  $("#remember-login-field").hidden = emailStep;
+  $("#auth-create-account").hidden = step === "migration" || passwordStep;
+  $("#auth-migrate-account").hidden = !emailStep || !migrationData;
+  $("#auth-note").hidden = emailStep;
+  $("#auth-error").textContent = "";
+  if (step === "migration") return;
+  $("#auth-title").textContent = passwordStep ? "Enter your password" : "Welcome back";
+  $("#auth-description").textContent = passwordStep ? $("#auth-email").value : "Enter your RISE email to continue.";
+  $("#auth-submit-label").textContent = emailStep ? "Continue" : "Log in";
+}
+
 function showAuthModal(mode) {
   authMode = mode;
   const migrating = mode === "migrate";
   $("#auth-form").reset();
   $("#auth-email").required = true;
-  $("#auth-title").textContent = migrating ? "Secure your account." : "Welcome back.";
-  $("#auth-description").textContent = migrating
-    ? "Add an email and password to encrypt and sync your existing RISE data."
-    : "Use the same email and password on your computer and phone.";
-  $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
+  if (migrating) {
+    $("#auth-title").textContent = "Secure your account.";
+    $("#auth-description").textContent = "Add an email and password to encrypt and sync your existing RISE data.";
+    $("#auth-submit-label").textContent = "Secure and continue";
+  }
   $("#auth-confirm-field").hidden = !migrating;
   $("#auth-password-confirm").required = migrating;
-  $("#auth-password").disabled = false;
-  $("#auth-password").required = true;
   $("#auth-password").minLength = migrating ? 8 : 6;
   $("#forgot-password").hidden = migrating;
   $("#unlock-field").hidden = true;
   $("#unlock-secret").value = "";
   $("#auth-submit").disabled = false;
-  $("#auth-create-account").hidden = migrating;
-  $("#auth-migrate-account").hidden = migrating || !migrationData;
-  $("#remember-login-field").hidden = false;
   $("#auth-note").textContent = "RISE encrypts your training data before syncing. Email resets your login. Save a recovery code in My profile to protect your history.";
   $("#auth-password").autocomplete = migrating ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
+  showLoginStep(migrating ? "migration" : "email");
   if (!$("#auth-modal").open) $("#auth-modal").showModal();
 }
 
@@ -1791,7 +1809,7 @@ function renderAvatarPicker() {
   let previousGroup;
   const unlocked = AVATARS.filter(a => canEquip(a, state.profile, earned));
   $("#avatar-count").textContent = `${unlocked.length} / ${AVATARS.length} unlocked`;
-  picker.innerHTML = AVATARS.map(avatar => {
+  picker.innerHTML = (isAuthenticated ? AVATARS : unlocked).map(avatar => {
     const locked = !unlocked.includes(avatar);
     const rank = avatar.badge ? avatar.badge.name : avatar.price ? avatar.price + " gems" : RANKS[avatar.rank].name;
     const label = locked ? `${avatar.name} · Unlock at ${rank}` : `${avatar.name} avatar`;
@@ -2403,6 +2421,7 @@ function renderNutrition() {
 
 function renderRecent(sessions) {
   const list = $("#recent-list");
+  $(".recent-panel").hidden = !sessions.length;
   if (!sessions.length) {
     list.innerHTML = `<div class="no-sessions">Your first session is waiting to be logged.</div>`;
     return;
@@ -2992,7 +3011,7 @@ const TOUR_STEPS = [
   ["overview", ".selected-day-panel", "Manage a day", "Log a workout or food for the selected date. You can remove exercise, food and weight records here. Plan a rest day for today or up to three days ahead."],
   ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
   ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Logged sets give credit to main and supporting muscles. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
-  ["progress", "#rank-panel", "Follow your rank", "Your strength markers compare personal bests with starting results. Use the rank ladder to see what comes next and Strength Progression to review a lift over time. Ranking up changes your theme and unlocks avatars."],
+  ["progress", "#rank-panel", "Follow your rank", "Your strength markers compare personal bests with starting results. Open Lift history below the chart for individual records. Ranking up changes your theme and unlocks avatars."],
   ["level-up", ".max-log-panel", "Record a personal best", "Select a lift and enter a one-rep max in kilograms, or select a bodyweight exercise and enter your best rep count. Save new max updates your progress. Use Log session for everyday sets."],
   ["nutrition", "#n-wheel", "Read the nutrition wheel", "Choose a date and tap a ring to explore calories, protein, carbs or fat. Each ring tracks the day’s total. Where a target is available, a full ring means you reached it. Estimates depend on your profile."],
   ["nutrition", "#n-picker", "Add a food", "Search or browse a category, choose a food, then set the meal, portion and quantity. Check the preview before logging. Edit meals, save favourites or copy a previous day. The nutrition calendar lets you revisit any date."],
@@ -3001,9 +3020,9 @@ const TOUR_STEPS = [
   ["gems", ".gem-summary", "Earn gems from training", "Each logged set earns " + GEMS_PER_SET + " gems. Your third set of the day adds a " + DAILY_BONUS + "-gem bonus. Recent earnings shows what you earned. Deleting sets adjusts your balance."],
   ["gems", "#shop-panel", "Make RISE yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
-  ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. You can replay this tour here anytime."],
+  ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. Expand Starting strength to review your baseline."],
   ["profile", "#manage-recovery", "Protect your history", "Create a recovery code in Password & recovery and keep it private. If you forget your password, the email link resets sign-in. Use your code, a trusted signed-in device or your previous password to restore your logs."],
-  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Save before updating. Reset account clears your data."]
+  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Save before updating. Reset options lets you clear your data."]
 ];
 
 const tour = $("#app-tour");
@@ -3252,11 +3271,11 @@ $("#goals-list").addEventListener("click", async (event) => {
 });
 $$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 const setupPages = [
-  ["Welcome to RISE", "Start with your name, gender and age. You can edit these later."],
-  ["Your starting point", "Enter your starting measurements and choose the activity level closest to a typical week."],
+  ["About you", "You can update these details later."],
+  ["Your starting point", "Choose the activity level that fits a typical week."],
   ["Bodyweight exercises", "How many reps can you do in one set? Enter 0 for any you can’t do yet."],
   ["Your starting lifts", "Use a recent estimate if you’re unsure. You don’t need to test your maximum today."],
-  ["Choose your look", "Pick an unlocked avatar or keep the default. You can change it later in your profile."],
+  ["Choose your look", "Pick a starter avatar. Unlock more in the shop."],
   ["Secure your account", "Use an email you can access to sign in and recover your password."]
 ];
 let setupPage = 1;
@@ -3276,7 +3295,6 @@ function showSetupPage(page) {
     section.hidden = Number(section.dataset.setup) !== page;
   });
   $("#profile-form > .form-grid").hidden = page > 4;
-  $("#setup-back").hidden = page === 1;
   $("#profile-submit-label").textContent = page === setupPages.length ? "Create my account" : "Continue";
   $("#profile-error").textContent = "";
   profileModal.scrollTop = 0;
@@ -3310,7 +3328,21 @@ function advanceSetup() {
   return false;
 }
 
-$("#setup-back").addEventListener("click", () => showSetupPage(Math.max(1, setupPage - 1)));
+$("#setup-back").addEventListener("click", () => {
+  if (setupPage === 1) welcomeScreen.showModal();
+  else showSetupPage(setupPage - 1);
+});
+const welcomeScreen = $("#setup-welcome");
+welcomeScreen.addEventListener("cancel", event => event.preventDefault());
+$("#get-started").addEventListener("click", () => {
+  welcomeScreen.close();
+  if (profileModal.open) $("#profile-modal-title").focus();
+  else $("#auth-create-account").click();
+});
+$("#welcome-login").addEventListener("click", () => {
+  welcomeScreen.close();
+  $("#open-login").click();
+});
 $("#setup-complete").addEventListener("cancel", event => event.preventDefault());
 $("#setup-done").addEventListener("click", () => {
   $("#setup-complete").close();
@@ -3549,6 +3581,7 @@ $("#finish-reset").addEventListener("click", () => {
   }
   showAuthModal("login");
   $("#auth-email").value = email;
+  showLoginStep("recovery");
   $("#auth-description").textContent = recoverySession
     ? "Log in with your new password within five minutes to reconnect this device. Leave the recovery field blank."
     : "Enter the password you set using the email link. On a remembered device you can leave the recovery field blank.";
@@ -3556,8 +3589,22 @@ $("#finish-reset").addEventListener("click", () => {
   $("#remember-login").checked = false;
 });
 
+$("#change-email").addEventListener("click", () => {
+  $("#auth-form .password-eye[aria-pressed=true]")?.click();
+  $("#auth-password").value = "";
+  $("#unlock-secret").value = "";
+  $("#unlock-field").hidden = true;
+  showLoginStep("email");
+  $("#auth-email").focus();
+});
+
 $("#auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if ($("#auth-form").dataset.step === "email") {
+    showLoginStep("password");
+    $("#auth-password").focus();
+    return;
+  }
   const email = $("#auth-email").value.trim();
   const password = $("#auth-password").value;
   const confirmation = $("#auth-password-confirm").value;
@@ -3572,7 +3619,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
   let signedInUser = null;
   let loginCompleted = false;
   if (submitButton.disabled) return;
-  const otherActions = [$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
+  const otherActions = [$("#change-email"),$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
   otherActions.forEach(button => button.disabled = true);
   submitButton.disabled = true;
   try {
@@ -4120,7 +4167,7 @@ $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekd
 configureInstallButton();
 registerServiceWorker();
 const firstVisit = !accounts.length && !migrationData && !localStorage.getItem(REMEMBERED_ACCOUNT_KEY) && navigator.onLine !== false;
-if (firstVisit) $("#auth-create-account").click();
+if (firstVisit) welcomeScreen.showModal();
 else showAuthModal("login");
 if (!firstVisit) restoreRememberedLogin().catch((error) => {
   console.error("Could not initialize the RISE cloud account.", error);

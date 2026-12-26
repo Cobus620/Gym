@@ -1314,3 +1314,49 @@ dialog.setup-screen {
   .setup-screen .form-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
   .setup-screen .field-wide, .setup-screen #activity-guide { grid-column:1/-1; }
 }
+
+/* One visual theme across welcome, login, profile setup and completion. */
+dialog.setup-screen {
+  background:linear-gradient(90deg,#09080c96,#0b090eef 32% 68%,#09080c96),
+    url("./backgrounds/Red-Clean.webp") center / cover, #0b090e;
+}
+.setup-screen .modal-form { overflow-wrap:anywhere; }
+.setup-screen .modal-logo { width:38px; height:38px; font-size:0; background:url("./icon-192.png?v=8") center / contain no-repeat; }
+.setup-screen .button.button-primary:enabled {
+  color:white; background:linear-gradient(#e12b48,#b50e2b); --edge:#7d0b22;
+  font-weight:750; font-size:1rem; border-radius:12px;
+}
+.setup-screen .button.button-primary:hover { filter:brightness(1.12); }
+.setup-screen .text-button { color:#ff9aa9; min-height:44px; }
+.setup-screen .modal-intro { color:#cfccd2; }
+.setup-screen .field :is(input,select) { border-radius:10px; background:#16151c; border-color:#43404b; }
+.setup-screen :is(input,select):focus { outline-color:#ff657e; }
+.setup-screen [hidden], #auth-form .eyebrow, #profile-modal.setup-screen .baseline-caption[data-setup="3"],
+#profile-modal.setup-screen .avatar-picker-heading strong, #profile-modal.setup-screen .avatar-group,
+#profile-modal.setup-screen #avatar-count, .recent-panel[hidden] { display:none !important; }
+#profile-modal.setup-screen .avatar-picker { max-height:none; }
+#auth-form .button { margin-top:12px; }
+#auth-form > .field ~ .field { margin-top:0; }
+#auth-form :is(#unlock-field,#auth-confirm-field), #auth-form[data-step="migration"] .password-field { margin-top:16px; }
+#auth-form #forgot-password { margin-top:4px; }
+#auth-form #auth-create-account { justify-content:center; }
+:is(#setup-welcome,#setup-complete) .modal-form { max-width:500px; text-align:center; }
+:is(#setup-welcome,#setup-complete) .button { width:min(100%,340px); margin-inline:auto; justify-content:center; min-height:54px; }
+.welcome-icon { margin:0 auto 28px; border-radius:24%; box-shadow:0 0 70px #fe153b42; }
+#welcome-heading, #setup-ready { font:800 clamp(30px,6vw,44px)/1.12 var(--font); letter-spacing:-.045em; color:white; }
+#welcome-heading { margin:0 0 36px; }
+#welcome-heading strong { display:block; margin-top:5px; font-size:1.85em; font-style:italic; color:#ff435e; letter-spacing:-.06em; }
+#welcome-login { margin:16px auto 0; color:#eee6e8; }
+#setup-ready { margin-bottom:14px; }
+.fold { display:block; }
+.fold > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; list-style:none; cursor:pointer; font-weight:650; color:var(--text); }
+.fold > summary::-webkit-details-marker { display:none; }
+.fold > summary::after { content:"+"; font-size:1.25rem; color:var(--lime); }
+.fold[open] > summary::after { content:"−"; }
+.fold[open] > summary { margin-bottom:8px; }
+.fold:not(.panel) { border-top:1px solid #ffffff21; margin-top:16px; }
+#profile-form .fold { margin-top:0; }
+#profile-form .fold summary { color:#eee6e8; }
+@media (max-width:600px) {
+  dialog.setup-screen { background-image:linear-gradient(#09080c99,#0b090ef5 34% 74%,#09080c99),url("./backgrounds/Red-Clean.webp"); }
+}

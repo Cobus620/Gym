@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=30" />
+    <link rel="stylesheet" href="styles.css?v=31" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -206,9 +206,8 @@
 
         <section class="view" id="progress-view">
           <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> THE WORK ADDS UP</p>
             <h1>Your progress</h1>
-            <p class="subheading">Your rank reflects how far you’ve grown from the numbers you started with.</p>
+            
           </div>
           <nav class="phone-only phone-jumps" aria-label="Progress sections">
             <button data-jump="#muscle-map">Muscles</button><button data-jump="#rank-panel">Rank</button>
@@ -245,17 +244,13 @@
             </div>
             <div class="progression-summary" id="progression-summary"></div>
             <div id="progression-graph"></div>
-            <div class="progression-list" id="progression-list"></div>
+            <details class="fold"><summary>Lift history</summary><div class="progression-list" id="progression-list"></div></details>
           </section>
-          <section class="panel ranking-info">
-            <span class="info-symbol">i</span>
-            <div><strong>How your rank is earned</strong><p>Your pull-up, push-up, and dip rep bests are compared with your starting numbers. Weighted lifts are measured against your starting profile or first logged result. Use the Level Up tab to record one-rep maxes for weighted exercises or rep maxes for bodyweight exercises. Your progress score averages gains across your strength markers. Body-weight check-ins do not affect your strength score.</p></div>
-          </section>
+          <details class="panel ranking-info fold"><summary>How your rank is earned</summary><p>Your pull-up, push-up, and dip rep bests are compared with your starting numbers. Weighted lifts are measured against your starting profile or first logged result. Use the Level Up tab to record one-rep maxes for weighted exercises or rep maxes for bodyweight exercises. Your progress score averages gains across your strength markers. Body-weight check-ins do not affect your strength score.</p></details>
         </section>
 
         <section class="view" id="level-up-view">
           <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> EARN YOUR NEXT RANK</p>
             <h1>Level up</h1>
             <p class="subheading">Record a new one-rep max or a bodyweight rep best to update your strength progress.</p>
           </div>
@@ -277,7 +272,6 @@
 
         <section class="view" id="saved-sessions-view">
           <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> YOUR WORKOUT BLUEPRINTS</p>
             <h1>Saved sessions</h1>
             <p class="subheading">Build reusable workouts, then load one while logging and adjust any set.</p>
           </div>
@@ -409,9 +403,8 @@
 
         <section class="view" id="goals-view">
           <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> AIM AT SOMETHING REAL</p>
             <h1>Goals</h1>
-            <p class="subheading">Set a date and a target. Your next goal stays large and visible on the overview.</p>
+            <p class="subheading">Your next goal appears on Overview.</p>
           </div>
           <div class="goals-layout">
             <section class="panel goal-form-panel">
@@ -493,9 +486,8 @@
         </section>
         <section class="view" id="profile-view">
           <div class="view-intro">
-            <p class="eyebrow"><span class="status-dot"></span> YOUR STARTING POINT</p>
             <h1>Your profile</h1>
-            <p class="subheading">Your first numbers are your baseline. The rest is your progress.</p>
+            
           </div>
           <div class="profile-layout">
             <section class="panel profile-card">
@@ -516,11 +508,13 @@
               <button id="replay-tour" class="button button-secondary full-button" type="button">Replay tutorial</button>
               <p id="offline-access" role="status"></p>
               <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
-              <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
+              <details class="fold"><summary>Reset options</summary>
+                <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
+              </details>
             </section>
             <section class="panel checkin-card">
               <div class="panel-heading"><div><p class="eyebrow">KEEP YOUR NUMBERS CURRENT</p><h2>Weight check-in</h2></div><span class="stat-icon">↗</span></div>
-              <p class="checkin-copy">Log your current body weight whenever you want. Your starting weight stays saved as your baseline.</p>
+              <p class="checkin-copy">Check-ins keep your starting weight unchanged.</p>
               <form id="checkin-form" class="checkin-form">
                 <label for="checkin-weight">CURRENT WEIGHT <span>KG</span></label>
                 <div class="input-with-action"><input id="checkin-weight" name="weight" type="number" min="1" max="500" step="0.1" placeholder="e.g. 72.5" required /><button class="button button-primary" type="submit">Save check-in</button></div>
@@ -528,10 +522,7 @@
               <div class="checkin-history" id="checkin-history"></div>
             </section>
           </div>
-          <section class="panel baseline-panel">
-            <div class="panel-heading"><div><p class="eyebrow">YOUR BASELINE</p><h2>Starting strength</h2></div><span class="quiet-label">Set when you joined</span></div>
-            <div class="markers-grid" id="baseline-markers"></div>
-          </section>
+          <details class="panel baseline-panel fold"><summary>Starting strength</summary><div class="markers-grid" id="baseline-markers"></div></details>
         </section>
 
         <footer class="app-footer"><span>RISE <i>•</i> BUILT ONE REP AT A TIME</span><span>YOUR ENCRYPTED DATA SYNCS WITH YOUR ACCOUNT</span></footer>
@@ -567,6 +558,15 @@
       </div>
     </dialog>
 
+    <dialog class="modal setup-screen" id="setup-welcome" aria-labelledby="welcome-heading">
+      <div class="modal-form">
+        <img class="welcome-icon" src="./icon-192.png?v=8" width="112" height="112" alt="">
+        <h1 id="welcome-heading">Welcome to <strong>RISE</strong></h1>
+        <button type="button" class="button button-primary" id="get-started">Get started</button>
+        <button type="button" class="text-button" id="welcome-login">Already a member? Log in</button>
+      </div>
+    </dialog>
+
     <dialog class="modal" id="profile-modal" aria-labelledby="profile-modal-title">
       <form class="modal-form" id="profile-form">
         <div class="modal-top">
@@ -585,7 +585,7 @@
           <label data-setup="1" class="field">GENDER<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
           <label data-setup="1" class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
           <label data-setup="2" class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
-          <div data-setup="2" class="field-wide" id="activity-guide"></div>
+          <details data-setup="2" class="field-wide fold"><summary>Which activity level fits me?</summary><div id="activity-guide"></div></details>
           <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
           <label data-setup="3" class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
           <label data-setup="3" class="field">PUSH-UPS<input name="pushups" type="number" min="0" max="1000" step="1" placeholder="20" required /></label>
@@ -622,7 +622,7 @@
       <div class="modal-form">
         <div class="setup-check" aria-hidden="true">✓</div>
         <h2 id="setup-ready">You're all set up!</h2>
-        <p class="modal-intro">Your profile is saved. Take a quick tour of RISE or skip straight to your dashboard.</p>
+        <p class="modal-intro">Your profile is ready. A quick tour is next.</p>
         <button type="button" id="setup-done" class="button button-primary">Done</button>
       </div>
     </dialog>
@@ -649,9 +649,11 @@
       </div>
     </dialog>
 
-    <dialog class="modal" id="auth-modal">
+    <dialog class="modal setup-screen" id="auth-modal" aria-labelledby="auth-title">
       <form class="modal-form" id="auth-form">
-        <div class="modal-top"><div class="modal-logo">R</div></div>
+        <div class="modal-top"><div class="modal-logo">R</div>
+          <button type="button" class="text-button" id="change-email" hidden>← Change email</button>
+        </div>
         <p class="eyebrow"><span class="status-dot"></span> RISE ACCOUNT ACCESS</p>
         <button type="button" class="button button-primary app-update" hidden>Update app</button>
         <h2 id="auth-title">Welcome back.</h2>
@@ -762,6 +764,6 @@
     <script src="./nutrition.js?v=11"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=42"></script>
+    <script src="./app.js?v=43"></script>
   </body>
 </html>
