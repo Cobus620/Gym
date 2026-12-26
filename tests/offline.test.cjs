@@ -41,7 +41,7 @@ function fixture() {
     const timers = new Map(), events = {}, status = {};
     const context = vm.createContext({
       navigator:{onLine:online}, console:{warn(){},error(){}}, TextEncoder,TextDecoder,atob,btoa,
-      window:{crypto:webcrypto,addEventListener:(k,f)=>events[k]=f,alert:assert.fail},
+      window:{crypto:webcrypto,addEventListener:(k,f)=>events[k]=f,alert:assert.fail,confirm:()=>true},
       document:{addEventListener:(k,f)=>events[k]=f},
       localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
       setTimeout:(fn,delay)=>{timers.set(fn,delay);return fn;},clearTimeout:fn=>timers.delete(fn),
@@ -139,15 +139,21 @@ test("an unrelated login and a newer cloud revision cannot consume the offline q
 });
 
 test("service worker serves navigation and all local dependencies offline without caching account traffic",async()=>{
+  let activations=0;
   const handlers={}, files=new Map(), scope="https://example.invalid/Gym/";
   const cache={addAll:async list=>list.forEach(p=>{assert.equal(p.cache,"reload");files.set(p.url,p.url.replace(scope,"./"))}),
     match:async req=>files.get(new URL(req.url||req,scope).href)};
   vm.runInNewContext(read("service-worker.js"),{
-    self:{registration:{scope},location:new URL(scope),addEventListener:(name,f)=>handlers[name]=f,skipWaiting(){}},
+    self:{registration:{scope},location:new URL(scope),addEventListener:(name,f)=>handlers[name]=f,skipWaiting(){activations++;}},
     caches:{open:async()=>cache},URL,Request,fetch:()=>assert.fail("unexpected network request")
   });
   let response;
   handlers.install({waitUntil:p=>response=p});await response;
+  assert.equal(activations,0);
+  handlers.message({data:{type:"UNRELATED"}});
+  assert.equal(activations,0);
+  handlers.message({data:{type:"APPLY_UPDATE"},waitUntil:p=>response=p});
+  assert.equal(activations,1);
   async function request(url,mode) {
     response=null;
     handlers.fetch({request:{url,method:"GET",mode},respondWith:p=>response=p});
@@ -157,4 +163,71 @@ test("service worker serves navigation and all local dependencies offline withou
   for (const url of files.keys()) assert.ok(await request(url,"cors"));
   assert.equal(await request("https://firestore.googleapis.com/test","cors"),null);
   assert.equal(await request(scope+"private-data","cors"),null);
+});
+
+test("recovery code preserves later changes, rotates the vault and leaves the new session key non-extractable", async()=>{
+  const f=fixture();
+  await f.start();
+  const page=f.boot(true);
+  await page.run("restoreRememberedLogin()");
+  await assert.rejects(page.run('createRecoveryCode("incorrect")'),/Check the password/);
+  const code=await page.run('createRecoveryCode("fixture-password")');
+  assert.match(code,/^RISE-[\w-]{43}$/);
+  await page.flush();
+  await page.run('state.sessions.push({id:"new-workout"});saveState()');
+  await page.flush();
+  assert.ok(!JSON.stringify(f.users.get("one")).includes(code));
+  const fresh=f.boot(true);
+  await fresh.run('var saved;loadForLogin("one").then(s=>saved=s)');
+  const previous=f.users.get("one");
+  await assert.rejects(fresh.run('recoverHistory("one",saved,"after-reset","RISE-'+'a'.repeat(43)+'")'),/could not unlock/);
+  assert.equal(previous,f.users.get("one"));
+  const result=await fresh.run('recoverHistory("one",saved,"after-reset",'+JSON.stringify(code)+')');
+  assert.equal(result.key.extractable,false);
+  assert.equal(result.account.sessions[0].id,"new-workout");
+  assert.equal(f.users.get("one").vault.recovery,undefined);
+  assert.equal(f.users.get("one").revision,previous.revision+1);
+  await assert.rejects(fresh.run('unlockVault("fixture-password",saved.vault)'));
+  assert.equal((await fresh.run('unlockVault("after-reset",saved.vault)')).account.profile.name,"Fixture");
+});
+
+test("remembered device and previous password recovery respect concurrent revisions",async()=>{
+  const f=fixture();
+  await f.start();
+  const page=f.boot(true);
+  await page.run('var saved;loadForLogin("one").then(s=>saved=s)');
+  await assert.rejects(page.run('recoverHistory("one",saved,"new-password","",null)'),/recovery code/);
+  f.users.get("one").revision++;
+  await assert.rejects(page.run('recoverHistory("one",saved,"new-password","",keys.get("one"))'),{code:"revision-conflict"});
+  await page.run('loadForLogin("one").then(s=>saved=s)');
+  await page.run('recoverHistory("one",saved,"new-password","",keys.get("one"))');
+  const result=await page.run('recoverHistory("one",saved,"another-password","new-password",null)');
+  assert.equal(result.account.profile.name,"Fixture");
+});
+
+test("app updates wait for consent, block while saving and reload only on activation",()=>{
+  const target=()=>({addEventListener(type,fn){this[type]=fn}});
+  const button={...target(),hidden:true}, workers={...target(),controller:{}};
+  let request, reloads=0;
+  const registration={...target(),waiting:null,installing:null};
+  const context={recoverySession:null,writingVault:true,uploading:false,pendingFor:()=>null,activeAccountId:"one",
+    registration,workers,window:{...target(),alert(){},confirm:()=>true},document:target(),
+    location:{reload(){reloads++}},$$:()=>[button],$:()=>({}),setInterval(){},setTimeout(){},clearTimeout(){}};
+  vm.runInNewContext(part("function watchUpdates","function registerServiceWorker")+"watchUpdates(registration,workers)",context);
+  assert.equal(button.hidden,true);
+  const worker={...target(),state:"installing",postMessage(msg){request=msg.type}};
+  registration.installing=worker;
+  registration.updatefound();
+  assert.equal(button.hidden,true);
+  worker.state="installed";
+  worker.statechange();
+  assert.equal(button.hidden,false);
+  button.click();
+  assert.equal(request,undefined);
+  context.writingVault=false;
+  button.click();
+  assert.equal(request,"APPLY_UPDATE");
+  assert.equal(reloads,0);
+  workers.controllerchange();
+  assert.equal(reloads,1);
 });

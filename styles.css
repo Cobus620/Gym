@@ -1108,3 +1108,23 @@ input::placeholder, textarea::placeholder, .field input::placeholder { color:var
   #app-tour h2 { font-size:21px; }
   .tour-heading { font-size:13px; gap:6px; }
 }
+
+/* Keep the page anchored while a dialog scrolls, including touch gestures at either end. */
+html:has(dialog[open]), body:has(dialog[open]) { overflow:hidden; overscroll-behavior:none; }
+dialog[open] { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+.password-field { position:relative; min-width:0; }
+.field.password-field > input { padding-right:46px; }
+.password-eye {
+  position:absolute; right:1px; bottom:0; width:42px; height:40px; padding:0;
+  display:grid; place-items:center; border:0; background:transparent; cursor:pointer; color:var(--muted-copy);
+}
+.password-eye:hover, .password-eye[aria-pressed="true"] { color:var(--lime); }
+.password-eye[aria-pressed="false"] .eye-slash { display:none; }
+#forgot-password { display:block; margin:10px 0 0 auto; padding:6px 0; }
+#backup-form { margin-top:20px; border-top:1px solid var(--border); }
+#backup-form .field, #reset-email-form .field, #manage-recovery { margin-top:14px; }
+#backup-code:not(:empty) { display:block; margin:14px 0; user-select:all; overflow-wrap:anywhere; font:600 16px/1.6 monospace; color:var(--lime); }
+#recovery-status { font-size:15px; line-height:1.5; margin-bottom:0; }
+.app-update[hidden], #forgot-password[hidden], #backup-form[hidden] { display:none; }
+.app-update { white-space:nowrap; padding:10px 14px; }
+#auth-form .app-update { width:100%; margin:0 0 12px; }

@@ -595,8 +595,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=2", appScriptUrl).href
-  : new URL("./firebase-client.js?v=2", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=3", appScriptUrl).href
+  : new URL("./firebase-client.js?v=3", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -684,7 +684,7 @@ function requireSecureCrypto() {
   }
 }
 
-async function deriveVaultKey(password, salt) {
+async function deriveVaultKey(password, salt, forWrapping = false) {
   requireSecureCrypto();
   const material = await window.crypto.subtle.importKey(
     "raw",
@@ -697,7 +697,7 @@ async function deriveVaultKey(password, salt) {
     { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
     material,
     { name: "AES-GCM", length: 256 },
-    false,
+    forWrapping,
     ["encrypt", "decrypt"]
   );
 }
@@ -775,6 +775,17 @@ async function saveState() {
   return result;
 }
 
+async function encryptAccount(data,key,salt) {
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await window.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(data))
+  );
+  return {
+    vaultVersion: VAULT_VERSION, salt, iv: encodeBytes(iv),
+    ciphertext: encodeBytes(new Uint8Array(ciphertext))
+  };
+}
+
 async function writeVault() {
   const id = activeAccountId;
   const key = sessionKey;
@@ -782,14 +793,8 @@ async function writeVault() {
   if (!key || !salt || !id) throw new Error("Unlock your RISE account before saving changes.");
   const account = accounts.find(item => item.id === id);
   if (!account) throw new Error("The active RISE account could not be found.");
-  const iv = window.crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await window.crypto.subtle.encrypt(
-    { name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(state))
-  );
-  const nextVault = {
-    vaultVersion: VAULT_VERSION, salt, iv: encodeBytes(iv),
-    ciphertext: encodeBytes(new Uint8Array(ciphertext))
-  };
+  const nextVault = await encryptAccount(state,key,salt);
+  if (vaultRecord.recovery) nextVault.recovery = vaultRecord.recovery;
   if (id !== activeAccountId || key !== sessionKey) throw new Error("This account was locked.");
   const existing = pendingFor(id);
   if (existing && existing.vault.ciphertext !== vaultRecord.ciphertext) {
@@ -1031,6 +1036,59 @@ async function decryptVaultWithKey(key, accountVault) {
   return account;
 }
 
+// Only a temporary, password-verified key is wrappable. Session keys stay non-extractable.
+async function createRecoveryCode(password) {
+  const current = vaultRecord;
+  const id = activeAccountId;
+  const key = await deriveVaultKey(password, decodeBytes(current.salt), true);
+  try { await decryptVaultWithKey(key,current); }
+  catch { throw new Error("Check the password that unlocks your existing history."); }
+  const secret = window.crypto.getRandomValues(new Uint8Array(32));
+  const wrappingKey = await window.crypto.subtle.importKey("raw",secret,"AES-KW",false,["wrapKey"]);
+  const wrapped = await window.crypto.subtle.wrapKey("raw",key,wrappingKey,"AES-KW");
+  if (!id || activeAccountId !== id || vaultRecord !== current || writingVault || uploading) {
+    throw new Error("Your account changed. Try again after syncing.");
+  }
+  vaultRecord = {...current, recovery:encodeBytes(new Uint8Array(wrapped))};
+  try { await saveState(); }
+  catch (error) { vaultRecord = current; throw error; }
+  return "RISE-" + encodeBytes(secret).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+async function recoveryKey(code, vault) {
+  const bytes = decodeBytes(code.trim().slice(5).replace(/-/g,"+").replace(/_/g,"/"));
+  const key = await window.crypto.subtle.importKey("raw",bytes,"AES-KW",false,["unwrapKey"]);
+  return window.crypto.subtle.unwrapKey("raw",decodeBytes(vault.recovery),key,"AES-KW","AES-GCM",false,["decrypt"]);
+}
+
+async function recoverHistory(id, saved, password, proof, deviceKey) {
+  let account;
+  if (deviceKey) {
+    try { account = await decryptVaultWithKey(deviceKey,saved.vault); } catch { /* try manual proof */ }
+  }
+  if (!account && proof) {
+    try {
+      const previous = saved.vault.recovery && /^RISE-[A-Za-z0-9_-]{43}$/.test(proof.trim())
+        ? await recoveryKey(proof,saved.vault)
+        : await deriveVaultKey(proof,decodeBytes(saved.vault.salt));
+      account = await decryptVaultWithKey(previous,saved.vault);
+    } catch { throw new Error("That recovery code or previous password could not unlock this history. No data was changed."); }
+  }
+  if (!account) throw new Error("Sign-in succeeded. To unlock your history, enter your recovery code or previous password below, or sign in on your remembered device.");
+  if (!window.confirm("Protect your existing history with your new password? This replaces the old recovery code. Save a new code in My profile after login.")) {
+    throw new Error("Password update cancelled. Your history is unchanged.");
+  }
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveVaultKey(password,salt);
+  const vault = await encryptAccount(account,key,encodeBytes(salt));
+  const pending = pendingFor(id);
+  if (pending && pending.vault.ciphertext !== saved.vault.ciphertext) throw new Error("Another tab has pending edits. Sync those changes first.");
+  const revision = await saveCloudVault(id,vault,saved.revision);
+  if (pending && pendingFor(id)?.vault.ciphertext === pending.vault.ciphertext) clearPending(id);
+  Object.assign(saved,{vault,revision});
+  return {account,key};
+}
+
 function openRememberedKeyDatabase() {
   if (!window.indexedDB) throw new Error("This browser does not support remembered logins.");
   return new Promise((resolve, reject) => {
@@ -1159,7 +1217,7 @@ async function restoreRememberedLogin() {
   saved ||= local;
   if (!saved?.vault) throw new Error("Connect once to download your encrypted RISE account.");
   const decrypted = await decryptVaultWithKey(key, saved.vault);
-  if (isAuthenticated || $("#auth-submit").disabled || localStorage.getItem(REMEMBERED_ACCOUNT_KEY) !== id || authMode !== "login" || $("#profile-modal").open) return;
+  if (isAuthenticated || $("#auth-submit").disabled || localStorage.getItem(REMEMBERED_ACCOUNT_KEY) !== id || authMode !== "login" || $("#recovery-modal").open || $("#profile-modal").open) return;
   cloudRevision = saved.revision ?? null;
   activeAccountId = id;
   vaultRecord = saved.vault;
@@ -1242,15 +1300,79 @@ function showOfflineReadiness() {
     "Waiting for the offline download. Stay connected until it finishes.";
 }
 
+function watchUpdates(registration, workers) {
+  const buttons = $$(".app-update");
+  let waiting = null;
+  let applying = false;
+  let changed = false;
+  let timer;
+  const offer = worker => {
+    waiting = worker;
+    for (const button of buttons) {
+      button.hidden = false;
+      button.disabled = false;
+      button.textContent = "Update app";
+    }
+  };
+  const watch = worker => {
+    if (!worker) return;
+    const check = () => {
+      if (worker.state === "installed" && workers.controller) offer(worker);
+    };
+    worker.addEventListener("statechange",check);
+    check();
+  };
+  const initial = workers.controller;
+  workers.addEventListener("controllerchange", () => {
+    if (applying) return location.reload();
+    if (initial || waiting) {
+      changed = true;
+      offer(null);
+    }
+  });
+  if (registration.waiting && workers.controller) offer(registration.waiting);
+  watch(registration.installing);
+  registration.addEventListener("updatefound", () => watch(registration.installing));
+  for (const button of buttons) button.addEventListener("click", () => {
+    if (applying) return;
+    if (recoverySession) return window.alert("Finish password recovery before updating.");
+    if (writingVault || uploading || $("#auth-submit").disabled || pendingFor(activeAccountId)) {
+      return window.alert("Finish signing in and sync your changes before updating.");
+    }
+    if (!window.confirm("Update RISE and reload? Unsaved form entries will be lost.")) return;
+    if (changed || waiting?.state === "activated") return location.reload();
+    const worker = registration.waiting || waiting;
+    if (!worker || worker.state !== "installed") return location.reload();
+    applying = true;
+    for (const b of buttons) { b.disabled = true; b.textContent = "Updating…"; }
+    worker.postMessage({type:"APPLY_UPDATE"});
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      applying = false;
+      offer(registration.waiting);
+    },15000);
+  });
+  let lastCheck = 0;
+  function checkForUpdate() {
+    if (!navigator.onLine || document.hidden || Date.now()-lastCheck < 60000) return;
+    lastCheck = Date.now();
+    registration.update().catch(() => { lastCheck = 0; });
+  }
+  window.addEventListener("online",checkForUpdate);
+  document.addEventListener("visibilitychange",checkForUpdate);
+  setInterval(checkForUpdate, 30*60*1000);
+}
+
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
   navigator.serviceWorker.ready.then(() => {
     shellReady = true;
     showOfflineReadiness();
   });
-  navigator.serviceWorker.register("./service-worker.js").catch((error) => {
-    console.error("Could not register the RISE offline app shell.", error);
-  });
+  navigator.serviceWorker.register("./service-worker.js",{updateViaCache:"none"})
+    .then(registration => watchUpdates(registration,navigator.serviceWorker)).catch((error) => {
+      console.error("Could not register the RISE offline app shell.", error);
+    });
 }
 
 function hydrateState(account) {
@@ -1320,11 +1442,15 @@ function showAuthModal(mode) {
   $("#auth-password-confirm").required = migrating;
   $("#auth-password").disabled = false;
   $("#auth-password").required = true;
+  $("#auth-password").minLength = migrating ? 8 : 6;
+  $("#forgot-password").hidden = migrating;
+  $("#unlock-field").hidden = true;
+  $("#unlock-secret").value = "";
   $("#auth-submit").disabled = false;
   $("#auth-create-account").hidden = migrating;
   $("#auth-migrate-account").hidden = migrating || !migrationData;
   $("#remember-login-field").hidden = false;
-  $("#auth-note").textContent = "RISE encrypts your training data before syncing. If you forget your password, the encrypted data cannot be recovered.";
+  $("#auth-note").textContent = "RISE encrypts your training data before syncing. Email resets your login. Save a recovery code in My profile to protect your history.";
   $("#auth-password").autocomplete = migrating ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
   if (!$("#auth-modal").open) $("#auth-modal").showModal();
@@ -1615,6 +1741,7 @@ function setPasswordSetupVisible(visible) {
   const fields = $("#password-setup-fields");
   fields.hidden = !visible;
   fields.querySelectorAll("input").forEach((input) => {
+    if (input.type === "checkbox") return;
     input.required = visible;
     if (!visible) input.value = "";
   });
@@ -2874,7 +3001,8 @@ const TOUR_STEPS = [
   ["gems", "#shop-panel", "Make RISE yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
   ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. You can replay this tour here anytime."],
-  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Check sync status before signing out. Reset account clears your data and restarts setup."]
+  ["profile", "#manage-recovery", "Protect your history", "Create a recovery code in Password & recovery and keep it private. If you forget your password, the email link resets sign-in. Use your code, a trusted signed-in device or your previous password to restore your logs."],
+  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Save before updating. Reset account clears your data."]
 ];
 
 const tour = $("#app-tour");
@@ -3059,6 +3187,7 @@ $("#open-login").addEventListener("click", () => {
   showAuthModal("login");
 });
 $("#auth-create-account").addEventListener("click", () => {
+  recoverySession = null;
   $("#auth-modal").close();
   $("#auth-form").reset();
   hydrateState(emptyState());
@@ -3180,6 +3309,111 @@ $("#profile-modal").addEventListener("cancel", (event) => {
 });
 $("#auth-modal").addEventListener("cancel", (event) => event.preventDefault());
 
+let recoverySession = null;
+function setupPasswordEyes() {
+  for (const input of $$('input[type="password"]')) {
+    const field = input.closest(".field");
+    field.classList.add("password-field");
+    const eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = "password-eye";
+    eye.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3L21 21"/></svg>';
+    const toggle = visible => {
+      input.type = visible ? "text" : "password";
+      eye.setAttribute("aria-pressed",String(visible));
+      eye.setAttribute("aria-label",visible ? "Hide password" : "Show password");
+    };
+    toggle(false);
+    eye.addEventListener("click", () => toggle(input.type === "password"));
+    input.closest("dialog").addEventListener("close", () => toggle(false));
+    input.closest("form").addEventListener("reset", () => toggle(false));
+    field.append(eye);
+  }
+}
+setupPasswordEyes();
+
+const recoveryDialog = $("#recovery-modal");
+const recoveryStatus = $("#recovery-status");
+function openRecovery() {
+  $("#reset-email").value = isAuthenticated ? "" : $("#auth-email").value;
+  $("#backup-form").hidden = !isAuthenticated;
+  $("#finish-reset").textContent = isAuthenticated ? "I’ve reset my password · Log in again" : "Log in after reset";
+  $("#backup-code").textContent = "";
+  recoveryStatus.textContent = "";
+  recoveryDialog.showModal();
+}
+$("#forgot-password").addEventListener("click",openRecovery);
+$("#manage-recovery").addEventListener("click",openRecovery);
+$("#recovery-close").addEventListener("click", () => recoveryDialog.close());
+recoveryDialog.addEventListener("close", () => {
+  $("#backup-form").reset();
+  $("#backup-code").textContent = "";
+  $("#reset-email-form").reset();
+});
+function recoveryBusy(busy) {
+  for (const control of recoveryDialog.querySelectorAll("button")) control.disabled = busy;
+}
+recoveryDialog.addEventListener("cancel", event => {
+  if ($("#recovery-close").disabled) event.preventDefault();
+});
+
+$("#reset-email-form").addEventListener("submit",async event => {
+  event.preventDefault();
+  if ($("#recovery-close").disabled) return;
+  recoveryBusy(true);
+  recoveryStatus.textContent = "Requesting reset email…";
+  try {
+    const cloud = await cloudClient();
+    try { await cloud.sendPasswordResetEmail(cloud.auth,$("#reset-email").value.trim()); }
+    catch (error) { if (error.code !== "auth/user-not-found") throw error; }
+    recoveryStatus.textContent = "If this address has an account, check your inbox and spam folder. Follow the link, then choose Log in after reset here.";
+  } catch (error) {
+    recoveryStatus.textContent = firebaseErrorMessage(error);
+  } finally { recoveryBusy(false); }
+});
+
+$("#backup-form").addEventListener("submit",async event => {
+  event.preventDefault();
+  if (!isAuthenticated || $("#recovery-close").disabled) return;
+  recoveryBusy(true);
+  recoveryStatus.textContent = "Preparing recovery code…";
+  try {
+    const code = await createRecoveryCode($("#backup-password").value);
+    $("#backup-form").reset();
+    $("#backup-code").textContent = code;
+    recoveryStatus.textContent = "Save this code in a password manager now. It disappears when you close this window. Wait for sync before using it elsewhere.";
+  } catch (error) {
+    recoveryStatus.textContent = firebaseErrorMessage(error);
+  } finally { recoveryBusy(false); }
+});
+
+$("#finish-reset").addEventListener("click", () => {
+  if (writingVault || uploading) return window.alert("Wait for your save to finish first.");
+  const email = $("#reset-email").value.trim();
+  recoveryDialog.close();
+  if (isAuthenticated) {
+    // Retain only a short-lived, account-bound key while Firebase checks the new login.
+    recoverySession = {id:activeAccountId,key:sessionKey};
+    const attempt = recoverySession;
+    setTimeout(() => { if (recoverySession === attempt) recoverySession = null; }, 5*60*1000);
+    clearTimeout(syncTimer);
+    isAuthenticated = false;
+    activeAccountId = null;
+    sessionKey = null;
+    vaultRecord = null;
+    cloudRevision = 0;
+    hydrateState(emptyState());
+    showView("overview");
+  }
+  showAuthModal("login");
+  $("#auth-email").value = email;
+  $("#auth-description").textContent = recoverySession
+    ? "Log in with your new password within five minutes to reconnect this device. Leave the recovery field blank."
+    : "Enter the password you set using the email link. On a remembered device you can leave the recovery field blank.";
+  $("#unlock-field").hidden = false;
+  $("#remember-login").checked = false;
+});
+
 $("#auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const email = $("#auth-email").value.trim();
@@ -3195,6 +3429,9 @@ $("#auth-form").addEventListener("submit", async (event) => {
   let rememberError = null;
   let signedInUser = null;
   let loginCompleted = false;
+  if (submitButton.disabled) return;
+  const otherActions = [$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
+  otherActions.forEach(button => button.disabled = true);
   submitButton.disabled = true;
   try {
     const cloud = await cloudClient();
@@ -3221,7 +3458,13 @@ $("#auth-form").addEventListener("submit", async (event) => {
       try {
         unlocked = await unlockVault(password, saved.vault);
       } catch (error) {
-        throw new Error("Your Firebase sign-in worked, but this password cannot decrypt the RISE data. If you reset your Firebase password, the original password is still needed for the encrypted training data.");
+        const id = signedInUser.uid;
+        $("#unlock-field").hidden = false;
+        let deviceKey = recoverySession?.id === id ? recoverySession.key : null;
+        if (!deviceKey && localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === id) {
+          deviceKey = await loadRememberedKey(id).catch(() => null);
+        }
+        unlocked = await recoverHistory(id,saved,password,$("#unlock-secret").value,deviceKey);
       }
       activeAccountId = signedInUser.uid;
       vaultRecord = saved.vault;
@@ -3237,6 +3480,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
         accounts.push({ id: signedInUser.uid, label: state.profile.name, vault: saved.vault, revision: saved.revision });
       }
       persistAccounts();
+      recoverySession = null;
       loginCompleted = true;
     }
     try {
@@ -3265,6 +3509,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
     }
     $("#auth-error").textContent = firebaseErrorMessage(error);
   } finally {
+    otherActions.forEach(button => button.disabled = false);
     submitButton.disabled = false;
   }
 });
