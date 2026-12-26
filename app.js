@@ -1723,7 +1723,7 @@ function render() {
     selectedAvatar = AVATARS[0].id;
     renderAvatarPicker();
     $("#profile-modal").showModal();
-    $(".close-modal").hidden = true;
+    $("#profile-modal .close-modal").hidden = true;
     return;
   }
   $("#profile-modal").close();
@@ -3251,7 +3251,74 @@ $("#goals-list").addEventListener("click", async (event) => {
   renderGoals();
 });
 $$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
+const setupPages = [
+  ["Welcome to RISE", "Start with your name, gender and age. You can edit these later."],
+  ["Your starting point", "Enter your starting measurements and choose the activity level closest to a typical week."],
+  ["Bodyweight exercises", "How many reps can you do in one set? Enter 0 for any you can’t do yet."],
+  ["Your starting lifts", "Use a recent estimate if you’re unsure. You don’t need to test your maximum today."],
+  ["Choose your look", "Pick an unlocked avatar or keep the default. You can change it later in your profile."],
+  ["Secure your account", "Use an email you can access to sign in and recover your password."]
+];
+let setupPage = 1;
+const profileModal = $("#profile-modal");
+const profileForm = $("#profile-form");
+const profileIntro = $("#profile-form .modal-intro").textContent;
+
+function showSetupPage(page) {
+  setupPage = page;
+  const [title, intro] = setupPages[page - 1];
+  $("#profile-modal-title").textContent = title;
+  $("#profile-form .modal-intro").textContent = intro;
+  $("#setup-counter").textContent = `STEP ${page} OF ${setupPages.length}`;
+  $("#setup-progress").max = setupPages.length;
+  $("#setup-progress").value = page;
+  $$("#profile-form [data-setup]").forEach(section => {
+    section.hidden = Number(section.dataset.setup) !== page;
+  });
+  $("#profile-form > .form-grid").hidden = page > 4;
+  $("#setup-back").hidden = page === 1;
+  $("#profile-submit-label").textContent = page === setupPages.length ? "Create my account" : "Continue";
+  $("#profile-error").textContent = "";
+  profileModal.scrollTop = 0;
+  $("#profile-modal-title").focus({preventScroll:true});
+}
+
+function endSetup() {
+  profileModal.classList.remove("setup-screen");
+  profileForm.noValidate = false;
+  $("#profile-modal-title").removeAttribute("tabindex");
+  $("#profile-form .modal-intro").textContent = profileIntro;
+  $("#profile-form > .form-grid").hidden = false;
+  $$("#profile-form [data-setup]").forEach(section => section.hidden = false);
+}
+
+function advanceSetup() {
+  // Keep earlier controls enabled so the final FormData contains the whole profile.
+  for (let page = 1; page <= setupPage; page++) {
+    const fields = $$('#profile-form [data-setup="' + page + '"] :is(input,select)');
+    const invalid = fields.find(field => field.checkValidity?.() === false ||
+      (field.hasAttribute("required") && !field.value.trim()));
+    if (invalid) {
+      showSetupPage(page);
+      $("#profile-error").textContent = invalid.validationMessage || "Complete this field to continue.";
+      invalid.focus();
+      return false;
+    }
+  }
+  if (setupPage === setupPages.length) return true;
+  showSetupPage(setupPage + 1);
+  return false;
+}
+
+$("#setup-back").addEventListener("click", () => showSetupPage(Math.max(1, setupPage - 1)));
+$("#setup-complete").addEventListener("cancel", event => event.preventDefault());
+$("#setup-done").addEventListener("click", () => {
+  $("#setup-complete").close();
+  startTour("overview");
+});
+
 $("#open-login").addEventListener("click", () => {
+  endSetup();
   $("#profile-error").textContent = "";
   $("#profile-modal").close();
   showAuthModal("login");
@@ -3267,11 +3334,16 @@ $("#auth-create-account").addEventListener("click", () => {
   $("#profile-submit-label").textContent = "Create my account";
   $("#profile-error").textContent = "";
   $(".account-switch-prompt").hidden = false;
-  $(".privacy-note").hidden = false;
+  $("#profile-modal .privacy-note").hidden = false;
   renderAvatarPicker();
   setPasswordSetupVisible(true);
-  $(".close-modal").hidden = true;
-  if (!$("#profile-modal").open) $("#profile-modal").showModal();
+  $("#profile-modal .close-modal").hidden = true;
+  profileModal.classList.add("setup-screen");
+  profileForm.noValidate = true;
+  $("#profile-modal-title").tabIndex = -1;
+  showSetupPage(1);
+  if (!profileModal.open) profileModal.showModal();
+  $("#profile-modal-title").focus();
 });
 $("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
 $("#lock-account").addEventListener("click", async () => {
@@ -3330,9 +3402,9 @@ $("#reset-account").addEventListener("click", async () => {
   $("#profile-submit-label").textContent = "Save reset profile";
   $("#profile-error").textContent = "";
   renderAvatarPicker();
-  $(".close-modal").hidden = false;
+  $("#profile-modal .close-modal").hidden = false;
   $(".account-switch-prompt").hidden = true;
-  $(".privacy-note").hidden = true;
+  $("#profile-modal .privacy-note").hidden = true;
   $("#profile-modal").showModal();
 });
 $("#edit-profile").addEventListener("click", () => {
@@ -3356,9 +3428,9 @@ $("#edit-profile").addEventListener("click", () => {
   $("#profile-submit-label").textContent = "Save changes";
   $("#profile-error").textContent = "";
   renderAvatarPicker();
-  $(".close-modal").hidden = false;
+  $("#profile-modal .close-modal").hidden = false;
   $(".account-switch-prompt").hidden = true;
-  $(".privacy-note").hidden = true;
+  $("#profile-modal .privacy-note").hidden = true;
   $("#profile-modal").showModal();
 });
 $("#change-avatar").addEventListener("click", () => $("#edit-profile").click());
@@ -3371,7 +3443,7 @@ $("#profile-modal").addEventListener("close", () => {
     setPasswordSetupVisible(false);
     $("#profile-form").reset();
     $(".account-switch-prompt").hidden = false;
-    $(".privacy-note").hidden = false;
+    $("#profile-modal .privacy-note").hidden = false;
   }
 });
 $("#profile-modal").addEventListener("cancel", (event) => {
@@ -3587,6 +3659,8 @@ $("#auth-form").addEventListener("submit", async (event) => {
 $("#profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
+  if ($("#profile-form .modal-submit").disabled) return;
+  if (!isAuthenticated && !advanceSetup()) return;
   const formData = new FormData(form);
   const creatingAccount = !isAuthenticated;
   const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax"];
@@ -3666,6 +3740,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const submitButton = $("#profile-form button[type=\"submit\"]");
   let rememberError = null;
   submitButton.disabled = true;
+  $("#setup-back").disabled = $("#open-login").disabled = true;
   try {
     if (creatingAccount) {
       const cloud = await cloudClient();
@@ -3694,7 +3769,8 @@ $("#profile-form").addEventListener("submit", async (event) => {
       }
     } else await saveState();
     isAuthenticated = true;
-    $(".close-modal").hidden = false;
+    if (creatingAccount) endSetup();
+    $("#profile-modal .close-modal").hidden = false;
     $("#profile-modal").close();
     render();
     if (rememberError) window.alert(`Your account was created, but this browser could not save your remembered login. ${rememberError.message}`);
@@ -3707,8 +3783,10 @@ $("#profile-form").addEventListener("submit", async (event) => {
     return;
   } finally {
     submitButton.disabled = false;
+    $("#setup-back").disabled = $("#open-login").disabled = false;
   }
-  if (creatingAccount || !oldProfile) startTour("overview");
+  if (creatingAccount) $("#setup-complete").showModal();
+  else if (!oldProfile) startTour("overview");
 });
 
 // Number inputs can discard a decimal comma before the add button is clicked.
@@ -4041,8 +4119,10 @@ updateSyncStatus();
 $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 configureInstallButton();
 registerServiceWorker();
-showAuthModal("login");
-restoreRememberedLogin().catch((error) => {
+const firstVisit = !accounts.length && !migrationData && !localStorage.getItem(REMEMBERED_ACCOUNT_KEY) && navigator.onLine !== false;
+if (firstVisit) $("#auth-create-account").click();
+else showAuthModal("login");
+if (!firstVisit) restoreRememberedLogin().catch((error) => {
   console.error("Could not initialize the RISE cloud account.", error);
   if (!isAuthenticated && !$("#profile-modal").open && !$("#auth-submit").disabled) {
     render();

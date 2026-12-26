@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=28" />
+    <link rel="stylesheet" href="styles.css?v=29" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -567,37 +567,39 @@
       </div>
     </dialog>
 
-    <dialog class="modal" id="profile-modal">
+    <dialog class="modal" id="profile-modal" aria-labelledby="profile-modal-title">
       <form class="modal-form" id="profile-form">
         <div class="modal-top">
           <div class="modal-logo">R</div>
+          <span id="setup-counter" class="modal-kicker"></span>
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
+        <progress id="setup-progress" max="6" value="1" aria-label="Account setup"></progress>
         <p class="eyebrow"><span class="status-dot"></span> LET’S SET YOUR BASELINE</p>
         <h2 id="profile-modal-title">Start your story.</h2>
         <p class="modal-intro">A few starting numbers help RISE measure how far you go. You can update your profile later.</p>
         <div class="form-grid">
-          <label class="field field-wide">YOUR NAME<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
-          <label class="field">HEIGHT <span class="unit">CM</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
-          <label class="field">STARTING WEIGHT <span class="unit">KG</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
-          <label class="field">GENDER<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
-          <label class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
-          <label class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
-          <div class="field-wide" id="activity-guide"></div>
-          <div class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
-          <label class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
-          <label class="field">PUSH-UPS<input name="pushups" type="number" min="0" max="1000" step="1" placeholder="20" required /></label>
-          <label class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="8" required /></label>
-          <div class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Use kg for each lift. For dumbbell curls, enter one dumbbell’s weight.</span></div>
-          <label class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="60" required /></label>
-          <label class="field">BICEP CURL · PER DUMBBELL<input name="bicepCurlMax" type="number" min="1" max="1000" step="0.1" placeholder="12" required /></label>
-          <label class="field field-wide">SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
+          <label data-setup="1" class="field field-wide">YOUR NAME<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
+          <label data-setup="2" class="field">HEIGHT <span class="unit">CM</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
+          <label data-setup="2" class="field">STARTING WEIGHT <span class="unit">KG</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
+          <label data-setup="1" class="field">GENDER<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
+          <label data-setup="1" class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
+          <label data-setup="2" class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
+          <div data-setup="2" class="field-wide" id="activity-guide"></div>
+          <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
+          <label data-setup="3" class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
+          <label data-setup="3" class="field">PUSH-UPS<input name="pushups" type="number" min="0" max="1000" step="1" placeholder="20" required /></label>
+          <label data-setup="3" class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="8" required /></label>
+          <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Use kg for each lift. For dumbbell curls, enter one dumbbell’s weight.</span></div>
+          <label data-setup="4" class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="60" required /></label>
+          <label data-setup="4" class="field">BICEP CURL · PER DUMBBELL<input name="bicepCurlMax" type="number" min="1" max="1000" step="0.1" placeholder="12" required /></label>
+          <label data-setup="4" class="field field-wide">SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
         </div>
-        <div class="avatar-picker-block">
+        <div data-setup="5" class="avatar-picker-block">
           <div class="avatar-picker-heading"><strong>CHOOSE YOUR AVATAR</strong><span id="avatar-count"></span></div>
           <div class="avatar-picker" id="avatar-picker" role="group" aria-label="Choose an avatar"></div>
         </div>
-        <div class="password-setup-fields" id="password-setup-fields">
+        <div data-setup="6" class="password-setup-fields" id="password-setup-fields">
           <div class="avatar-picker-heading"><strong>SECURE YOUR ACCOUNT</strong><span>At least 8 characters.</span></div>
           <div class="form-grid">
             <label class="field field-wide">EMAIL ADDRESS<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
@@ -607,10 +609,22 @@
           <label class="remember-device"><input id="remember-new-device" name="rememberNewDevice" type="checkbox" /><span>Keep me logged in for offline access on this device</span></label>
         </div>
         <div class="modal-error" id="profile-error" role="alert"></div>
-        <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
+        <div class="setup-actions">
+          <button type="button" id="setup-back" class="button">← Back</button>
+          <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
+        </div>
         <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Save a recovery code under My profile to protect your history.</p>
+        <p data-setup="6" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Save a recovery code under My profile to protect your history.</p>
       </form>
+    </dialog>
+
+    <dialog class="modal setup-screen" id="setup-complete" aria-labelledby="setup-ready">
+      <div class="modal-form">
+        <div class="setup-check" aria-hidden="true">✓</div>
+        <h2 id="setup-ready">You're all set up!</h2>
+        <p class="modal-intro">Your profile is saved. Take a quick tour of RISE or skip straight to your dashboard.</p>
+        <button type="button" id="setup-done" class="button button-primary">Done</button>
+      </div>
     </dialog>
 
     <dialog class="modal" id="recovery-modal" aria-labelledby="recovery-title">
@@ -748,6 +762,6 @@
     <script src="./nutrition.js?v=11"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=41"></script>
+    <script src="./app.js?v=42"></script>
   </body>
 </html>

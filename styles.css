@@ -1268,3 +1268,42 @@ dialog[open] { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   .topbar { position:static; }
   #phone-links { grid-template-columns:1fr 1fr; }
 }
+
+/* Full-screen signup reuses the profile fields without changing the edit layout. */
+#profile-modal:not(.setup-screen) :is(#setup-counter,#setup-progress,#setup-back),
+#profile-modal.setup-screen :is([hidden],.eyebrow) { display:none !important; }
+dialog.setup-screen {
+  inset:0; margin:0; width:100%; height:100vh; height:100dvh;
+  max-width:none; max-height:none; border:0; border-radius:0;
+  background:radial-gradient(ellipse at 50% 0%,#32121c,transparent 56%),#0c0c11;
+}
+.setup-screen .modal-form {
+  width:min(100%,560px); margin:auto; min-height:100%; display:flex; flex-direction:column;
+  justify-content:center; padding:max(24px,env(safe-area-inset-top)) clamp(18px,5vw,36px) max(24px,env(safe-area-inset-bottom));
+}
+.setup-screen .modal-form > * { flex-shrink:0; }
+.setup-screen .modal-top { margin-bottom:14px; }
+#setup-progress { appearance:none; width:100%; height:5px; border:0; border-radius:5px; overflow:hidden; background:#38303a; margin-bottom:clamp(20px,5vh,44px); }
+#setup-progress::-webkit-progress-bar { background:#38303a; }
+#setup-progress::-webkit-progress-value { background:linear-gradient(90deg,#d8193e,#ff6579); }
+#setup-progress::-moz-progress-bar { background:#ff526b; }
+.setup-screen h2 { font:800 clamp(26px,6vw,36px)/1.16 var(--font); letter-spacing:-.035em; outline:none; }
+.setup-screen .modal-intro { font-size:16px; margin-bottom:24px; }
+.setup-screen .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px; }
+.setup-screen .field { min-width:0; }
+.setup-screen .field :is(input,select) { font-size:16px; min-height:48px; }
+.setup-screen #activity-guide { display:grid; gap:7px; line-height:1.4; }
+.setup-screen .setup-actions { display:flex; gap:12px; margin-top:20px; }
+.setup-screen .button { min-height:48px; margin:0; }
+.setup-screen .modal-submit { flex:1; }
+.setup-screen #open-login { min-height:44px; }
+#setup-complete .modal-form { text-align:center; }
+.setup-check {
+  display:grid; place-items:center; width:80px; height:80px; margin:0 auto 28px;
+  border-radius:50%; border:2px solid #ff536b; color:#ff667d; font-size:40px;
+  background:#ed193220; box-shadow:0 0 48px #fa28452a;
+}
+@media (max-width:480px) {
+  .setup-screen .form-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .setup-screen .field-wide, .setup-screen #activity-guide { grid-column:1/-1; }
+}
