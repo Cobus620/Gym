@@ -11,11 +11,11 @@ function setup() {
     "function getProgress(){return {rankIndex}};this.all=AVATARS;",context);
   return context;
 }
-test("36 distinct portraits, ten starter options and rewards at each rank",()=>{
+test("49 distinct portraits, ten starter options and rewards at each rank",()=>{
   const c=setup();
-  assert.equal(c.all.length,36);
-  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,36);
-  assert.equal(new Set(c.all.map(a=>a.id)).size,36);
+  assert.equal(c.all.length,49);
+  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,49);
+  assert.equal(new Set(c.all.map(a=>a.id)).size,49);
   for(const a of c.all) assert.equal(c.getAvatar(a.id),a);
   for(const name of ["Eagle","Ninja","Kitsune","Panther"]) assert.equal(c.all.find(a=>a.name===name).rank,0);
   [10,11,12,13,14,15,16,17,18,19].forEach((count,rank)=>{
@@ -39,10 +39,10 @@ test("equipment gating, retained rewards, legacy choices and account separation"
   assert.equal(c.earnedAvatarRank(),0);
 });
 
-test("17 shop avatars require purchase even at maximum rank",()=>{
+test("30 shop avatars require purchase even at maximum rank",()=>{
   const c=setup();
   const special=c.all.filter(a=>a.price);
-  assert.equal(special.length,17);
+  assert.equal(special.length,30);
   for(const a of special) {
     assert.equal(c.canEquip(a,{avatarRank:9}),false);
     assert.equal(c.canEquip(a,{purchases:[a.id]}),true);
@@ -101,4 +101,16 @@ test("only purchased wallpapers apply to each tab and defaults work for existing
   assert.equal(c.ownedWall(p,"progress"),undefined);
   assert.equal(c.ownedWall({},"overview"),undefined);
   assert.equal(c.ownedWall(null,"overview"),undefined);
+});
+
+test("all ten shop backgrounds and the fourth portrait sheet work offline",()=>{
+  const walls=vm.runInContext("WALLPAPERS",setup());
+  const page=fs.readFileSync(require.resolve("../index.html"),"utf8");
+  const worker=fs.readFileSync(require.resolve("../service-worker.js"),"utf8");
+  assert.equal(new Set(walls.map(w=>w.id)).size,10);
+  for (const wall of walls) {
+    assert.ok(page.includes('src="shop/'+wall.id+'.webp"'));
+    assert.ok(worker.includes('"./shop/'+wall.id+'.webp"'));
+  }
+  assert.ok(worker.includes('"./shop/avatars-4.webp"'));
 });

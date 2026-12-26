@@ -1,7 +1,7 @@
 // The scores describe logged activity, independently of strength measurements.
 const MuscleMap = (() => {
   const labels = {
-    chest:"Chest", front:"Front delts", side:"Side delts", rear:"Rear delts",
+    upperChest:"Upper chest", lowerChest:"Lower chest", front:"Front delts", side:"Side delts", rear:"Rear delts",
     biceps:"Biceps", triceps:"Triceps", forearms:"Forearms",
     traps:"Traps", mid:"Mid back", lats:"Lats", lower:"Lower back",
     abs:"Abs", obliques:"Obliques", flexors:"Hip flexors",
@@ -19,9 +19,12 @@ const MuscleMap = (() => {
   assign("Bicep curls|Barbell curls|Preacher curls|Concentration curls|Incline dumbbell curls|Hammer curls","biceps","forearms");
   assign("Reverse curls","forearms","biceps");
   assign("Forearm curls|Reverse wrist curls|Dead hangs","forearms");
-  assign("Bench press|Dumbbell press|Incline bench press|Incline dumbbell press|Decline bench press|Push-ups|Incline push-ups|Decline push-ups|Archer push-ups|One-arm push-ups","chest","front triceps");
-  assign("Dumbbell flyes|Cable flyes|Cable crossovers|Pec deck","chest","front");
-  assign("Diamond push-ups|Dips","triceps chest","front");
+  assign("Bench press|Dumbbell press|Push-ups|Archer push-ups|One-arm push-ups","upperChest lowerChest","front triceps");
+  assign("Incline bench press|Incline dumbbell press|Decline push-ups","upperChest","lowerChest front triceps");
+  assign("Decline bench press|Decline dumbbell press|Incline push-ups","lowerChest","upperChest front triceps");
+  assign("Dumbbell flyes|Cable flyes|Cable crossovers|Pec deck","upperChest lowerChest","front");
+  assign("Diamond push-ups","triceps upperChest lowerChest","front");
+  assign("Dips","triceps lowerChest","upperChest front");
   assign("Shoulder press|Arnold press|Pike push-ups","front side","triceps traps");
   assign("Lateral raises","side","traps");
   assign("Front raises|Hitler Salutes","front");
@@ -49,9 +52,9 @@ const MuscleMap = (() => {
   assign("Running|Sprinting","calves quads hams","glutes flexors hips shins");
   assign("Walking|Hiking","calves glutes","shins quads hips");
   assign("Cycling|Elliptical|Stair climber","quads glutes","hams calves flexors");
-  assign("Swimming","lats front","chest triceps abs glutes");
+  assign("Swimming","lats front","upperChest lowerChest triceps abs glutes");
   assign("Rowing machine","quads mid lats","glutes biceps lower");
-  assign("Heavy bag work|Heavy bag sprints|Sparring|General boxing","front obliques","chest triceps abs calves");
+  assign("Heavy bag work|Heavy bag sprints|Sparring|General boxing","front obliques","upperChest lowerChest triceps abs calves");
   assign("General kickboxing","obliques flexors","front quads glutes abs calves hips");
 
   const tier = points => stages.filter(([,threshold])=>points>=threshold).length-1;
@@ -97,7 +100,8 @@ const MuscleMap = (() => {
       add("calves","M18 286Q25 291 26 309Q25 328 22 340Q9 327 18 286Z M28 308Q27 294 32 286Q47 313 30 339Z");
     }else{
       add("traps","M1 66L13 50Q17 57 39 62L28 71Q12 70 1 78Z");
-      add("chest","M.5 82C5 72 21 68 30 73Q40 80 46 100Q32 111 8 108Q1 108 .5 102Z");
+      add("upperChest","M.5 82C5 72 21 68 30 73Q35 77 39 85Q17 84 .5 92Z");
+      add("lowerChest","M.5 92Q17 84 39 85Q43 92 46 100Q32 111 8 108Q1 108 .5 102Z");
       add("obliques","M9 110Q32 114 45 102C40 122 27 134 33 157L13 179Q21 143 17 124Q16 117 9 110Z");
       add("abs","M.5 113C6 110 16 113 16 127Q8 124 .5 126Z M.5 128Q8 125 17 129L16 141Q8 139 .5 140Z M.5 142Q8 140 16 143L14 156Q7 154 .5 155Z M.5 157L14 158Q10 182 4 188H.5Z");
       add("flexors","M9 187Q15 173 32 159L25 177 8 196Z");
@@ -125,7 +129,8 @@ const MuscleMap = (() => {
       add("lower","M.5 120L5 117Q13 145 25 142L30 155Q10 163 1 181Z");
     } else {
       add("traps","M1 64Q9 60 13 55Q14 64 33 67L25 78Q11 73 1 79Z");
-      add("chest","M.5 90C1 74 32 68 42 100Q23 99 12 104Q1 108 .5 100Z");
+      add("upperChest","M.5 90C1 74 21 71 33 85Q14 83 .5 93Z");
+      add("lowerChest","M.5 93Q14 83 33 85Q39 91 42 100Q23 99 12 104Q1 108 .5 100Z");
       add("obliques","M1 106Q24 99 41 101L32 121Q25 140 29 151L10 178Q20 146 17 126Q15 114 1 111Z");
       add("abs","M.5 112Q17 114 16 128Q8 124 .5 127Z M.5 128Q9 125 16 129L15 141Q6 138 .5 140Z M.5 141Q10 139 15 142L13 155Q7 153 .5 154Z M.5 155L13 156Q11 172 4 185H.5Z");
     }
@@ -186,7 +191,7 @@ const MuscleMap = (() => {
       </g></svg>`;
   }
 
-  let selected="chest";
+  let selected="upperChest";
   function render(profile,sessions,today) {
     const root=document.getElementById("muscle-map");
     if (!root) return;

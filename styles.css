@@ -907,3 +907,29 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
   .calendar-weekdays, #nutrition-view .calendar-weekdays { font-size: .75rem; }
   .avatar-picker { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.avatar-glyph[data-sheet="3"] {
+  background-image:url("./shop/avatars-4.webp");
+  background-size:400% 400%;
+}
+
+/* Raised edges use the current rank colour underneath a neutral highlight. */
+:is(.stat-card,.panel,.mm-readout,#gem-shop article,#wall-shop article) {
+  box-shadow:inset 0 1px 0 #ffffff20, inset 1px 0 0 #ffffff08,
+    inset 0 -2px 0 #0004, 0 3px 0 #090b0c99, 0 10px 22px #0004;
+}
+body :is(.button,.icon-button,.shop-switch button[aria-pressed="true"]):enabled {
+  --edge:#090c10;
+  background-image:linear-gradient(180deg,#ffffff21,transparent 48%,#0002);
+  box-shadow:inset 0 1px 0 #ffffff40, inset 0 -1px 0 #0003,
+    0 3px 0 var(--edge), 0 6px 9px #0005;
+  transition:transform .12s, box-shadow .12s, background-color .16s, border-color .16s;
+}
+body :is(.button.button-primary,.shop-switch button[aria-pressed="true"]):enabled {
+  --edge:color-mix(in srgb,currentColor 45%,var(--lime));
+  border-top-color:#ffffff80;
+}
+body :is(.button,.icon-button,.shop-switch button[aria-pressed="true"]):enabled:active {
+  transform:translateY(2px);
+  box-shadow:inset 0 2px 4px #0003, 0 1px 0 var(--edge);
+}

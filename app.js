@@ -156,20 +156,27 @@ const RANKS = [
   { id: "mythic", name: "Mythic", threshold: 230, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
   { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
-// Rows follow the two portrait sheets. The last number is the RANKS index.
+// Rows follow the portrait sheets. The last number is the RANKS index.
 // Older profiles only recorded IDs. Preserve the amounts they actually spent.
 const ORIGINAL_PRICES = { frostwolf:25, spartan:50, minotaur:75, cerberus:100, phoenix:125 };
 const GEM_PRICES = {
   frostwolf:250, spartan:500, minotaur:750, cerberus:1000, phoenix:1250,
   apex:400, rewind:300, abyss:650, orbit:900, outlaw:550, anubis:1200,
-  pulse:700, jester:850, riptide:600, aerosol:800, relic:1100, inferno:1500
+  pulse:700, jester:850, riptide:600, aerosol:800, relic:1100, inferno:1500,
+  shogun:1550, crimson:1100, vega:1400, snowcat:850, zola:1500, mantis:750,
+  rhino:950, tempest:1700, plague:1250, orca:800, blaze:1300, amethyst:1600, nitro:1000
 };
 const WALLPAPERS = [
   {id:"highveld", name:"Highveld", price:600},
   {id:"redline", name:"Redline", price:750},
   {id:"undertow", name:"Undertow", price:900},
   {id:"afterhours", name:"After Hours", price:1050},
-  {id:"moonrise", name:"Moonrise", price:1200}
+  {id:"moonrise", name:"Moonrise", price:1200},
+  {id:"fynbos", name:"Fynbos Ridge", price:700},
+  {id:"circuit", name:"Night Circuit", price:950},
+  {id:"polar", name:"Polar Drift", price:1150},
+  {id:"grove", name:"Quiet Grove", price:1350},
+  {id:"eclipse", name:"Solar Eclipse", price:1600}
 ];
 const AVATARS = [
   ["dragon","Dragon",7], ["phoenix","Phoenix",6], ["griffin","Eagle",0], ["cerberus","Cerberus",4],
@@ -180,10 +187,14 @@ const AVATARS = [
   ["lion","Sun Lion",4], ["ice-king","Ice King",6], ["leviathan","Leviathan",8], ["emperor","Emperor",9],
   ["apex","Apex"], ["rewind","Rewind"], ["abyss","Abyss"], ["orbit","Orbit"],
   ["outlaw","Outlaw"], ["anubis","Anubis"], ["pulse","Pulse"], ["jester","Jester"],
-  ["riptide","Riptide"], ["aerosol","Aerosol"], ["relic","Relic"], ["inferno","Inferno"]
+  ["riptide","Riptide"], ["aerosol","Aerosol"], ["relic","Relic"], ["inferno","Inferno"],
+  ["shogun","Shogun"], ["crimson","Red Fury"], ["vega","Vega"], ["snowcat","Snow Leopard"],
+  ["zola","Queen Zola"], ["mantis","Mantis"], ["rhino","Rhino"], ["tempest","Tempest"],
+  ["plague","Plague Doctor"], ["orca","Orca"], ["blaze","Blaze"], ["amethyst","Amethyst"],
+  ["nitro","Nitro"]
 ].map(([id, name, rank], index) => ({
-  id, name, rank: GEM_PRICES[id] ? null : rank, price: GEM_PRICES[id] || 0, sheet: Math.floor(index / 12),
-  position: `${(index % 4) * 100 / 3}% ${Math.floor((index % 12) / 4) * 50}%`
+  id, name, rank: GEM_PRICES[id] ? null : rank, price: GEM_PRICES[id] || 0, sheet: index >= 36 ? 3 : Math.floor(index / 12),
+  position: `${(index % 4) * 100 / 3}% ${index >= 36 ? Math.floor((index - 36) / 4) * 100 / 3 : Math.floor((index % 12) / 4) * 50}%`
 })).sort((a,b) => (a.rank ?? .5) - (b.rank ?? .5));
 const LEGACY_AVATARS = {
   wolf: "cerberus",

@@ -68,7 +68,9 @@ Run `node --test tests/*.test.cjs` from the project directory. The browser app i
 
 ## Shop and daily logs
 
-The 36 avatars include 10 free choices, 17 gem purchases and one reward for each rank above Novice. The wallet counts four gems per completed exercise set, including repeated sets and timed or distance entries. Only saved workout logs earn gems. It includes historical sessions through today. Deleting logs reduces the total. Owned avatars remain available and any shortfall offsets future earnings. Purchases and prices paid live in the encrypted profile. Legacy purchases retain their original prices. Five wallpapers can be previewed, purchased and applied per tab or across all tabs. Restoring originals keeps ownership. Gems are cosmetic, have no monetary value and use the same trust model as self-reported workouts.
+Upper and lower chest progress separately from saved workouts. Flat bench awards two points to each per set. Incline awards two upper and one lower, and decline reverses that split. The ten-point daily limit applies independently to each region.
+
+The 49 avatars include 10 free choices, 30 gem purchases and one reward for each rank above Novice. The wallet counts four gems per completed exercise set, including repeated sets and timed or distance entries. Only saved workout logs earn gems. It includes historical sessions through today. Deleting logs reduces the total. Owned avatars remain available and any shortfall offsets future earnings. Purchases and prices paid live in the encrypted profile. Legacy purchases retain their original prices. Ten wallpapers can be previewed, purchased and applied per tab or across all tabs. Restoring originals keeps ownership. Gems are cosmetic, have no monetary value and use the same trust model as self-reported workouts.
 
 Rest days count towards streaks once reached. In Overview select a date to manage entries. In Nutrition select a date and expand Manage logs. Removing the last set removes its session. Deleting a check-in leaves the profile baseline intact.
 
