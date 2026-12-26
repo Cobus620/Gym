@@ -159,25 +159,82 @@ const RANKS = [
 // Rows follow the portrait sheets. The last number is the RANKS index.
 // Older profiles only recorded IDs. Preserve the amounts they actually spent.
 const ORIGINAL_PRICES = { frostwolf:25, spartan:50, minotaur:75, cerberus:100, phoenix:125 };
+// Stable IDs live inside the encrypted profile. Thresholds never depend on list order.
+const BADGES = [
+  ["spark","First spark","trainingRun",1,"consecutive workout days"],
+  ["charged","Charged","trainingRun",3,"consecutive workout days"],
+  ["lightning","Lightning week","trainingRun",7,"consecutive workout days"],
+  ["firebird","Firebird","trainingRun",10,"consecutive workout days","solara"],
+  ["steady","Steady rhythm","routine",14,"days in a row with workouts or planned rest","contour"],
+  ["current","Unbroken","routine",30,"days in a row with workouts or planned rest"],
+  ["firstset","On the board","sets",1,"completed sets"],
+  ["warmup","In motion","sets",25,"completed sets"],
+  ["century","Century club","sets",100,"completed sets","caldera"],
+  ["quarter","Iron habit","sets",250,"completed sets"],
+  ["bell","Heavy metal","sets",500,"completed sets","warden"],
+  ["plate","Full stack","sets",1000,"completed sets"],
+  ["trail","Trailhead","days",5,"different training days"],
+  ["hill","First ascent","days",10,"different training days","neon"],
+  ["route","Pathfinder","days",25,"different training days"],
+  ["trek","Expedition","days",50,"different training days","stag"],
+  ["flags","Long haul","days",100,"different training days"],
+  ["summit","Summit","days",200,"different training days"],
+  ["gem","New look","avatars",1,"avatars bought with gems"],
+  ["vault","Collector","avatars",5,"avatars bought with gems","tusker"],
+  ["regalia","Royal wardrobe","avatars",10,"avatars bought with gems"],
+  ["decor","Room makeover","walls",1,"backgrounds bought with gems"],
+  ["curator","Curator","walls",5,"backgrounds bought with gems","skyrealm"],
+  ["orbiting","Gem orbit","earnings",1000,"lifetime gems earned"],
+  ["mix","Mix it up","moves",3,"different exercises logged"],
+  ["range","Range finder","moves",10,"different exercises logged"],
+  ["flight","Take flight","moves",25,"different exercises logged"],
+  ["atlas","Atlas","moves",40,"different exercises logged"],
+  ["plan","Blueprint","templates",1,"saved workout templates"],
+  ["playbook","Playbook","templates",3,"saved workout templates"],
+  ["lift","Lift off","rank",1,"rank promotions"],
+  ["dawn","Daybreak","rank",3,"rank promotions"],
+  ["wings","Wings of gold","rank",5,"rank promotions"],
+  ["ace","Ace","rank",7,"rank promotions"],
+  ["crest","Crowned","rank",9,"rank promotions"],
+  ["legacy","Legacy","sessions",100,"workouts logged"]
+].map(([id,name,metric,target,description,reward],icon)=>({id,name,metric,target,description,reward,icon}));
+const badgeFor = id => BADGES.find(b=>b.reward===id);
+function ownsItem(profile,item) {
+  return item.badge ? !!profile?.achievements?.includes(item.badge.id) : !!profile?.purchases?.includes(item.id);
+}
 const GEM_PRICES = {
-  frostwolf:250, spartan:500, minotaur:750, cerberus:1000, phoenix:1250,
-  apex:400, rewind:300, abyss:650, orbit:900, outlaw:550, anubis:1200,
-  pulse:700, jester:850, riptide:600, aerosol:800, relic:1100, inferno:1500,
-  shogun:1550, crimson:1100, vega:1400, snowcat:850, zola:1500, mantis:750,
-  rhino:950, tempest:1700, plague:1250, orca:800, blaze:1300, amethyst:1600, nitro:1000
+  frostwolf:60, spartan:180, minotaur:300, cerberus:420, phoenix:540,
+  apex:120, rewind:120, abyss:240, orbit:360, outlaw:240, anubis:540,
+  pulse:300, jester:360, riptide:240, aerosol:360, relic:480, inferno:720,
+  shogun:720, crimson:480, vega:660, snowcat:360, zola:720, mantis:300,
+  rhino:420, tempest:780, plague:540, orca:360, blaze:600, amethyst:720, nitro:420,
+  kingfisher:60, ram:180, diver:360, buzz:120, mystic:540, wilddog:240,
+  polarBear:420, redpanda:180, powder:300, dart:120, engineer:480, peacock:600
 };
 const WALLPAPERS = [
-  {id:"highveld", name:"Highveld", price:600},
-  {id:"redline", name:"Redline", price:750},
-  {id:"undertow", name:"Undertow", price:900},
-  {id:"afterhours", name:"After Hours", price:1050},
-  {id:"moonrise", name:"Moonrise", price:1200},
-  {id:"fynbos", name:"Fynbos Ridge", price:700},
-  {id:"circuit", name:"Night Circuit", price:950},
-  {id:"polar", name:"Polar Drift", price:1150},
-  {id:"grove", name:"Quiet Grove", price:1350},
-  {id:"eclipse", name:"Solar Eclipse", price:1600}
-];
+  {id:"highveld", name:"Highveld", price:240},
+  {id:"redline", name:"Redline", price:300},
+  {id:"undertow", name:"Undertow", price:360},
+  {id:"afterhours", name:"After Hours", price:480},
+  {id:"moonrise", name:"Moonrise", price:540},
+  {id:"fynbos", name:"Fynbos Ridge", price:300},
+  {id:"circuit", name:"Night Circuit", price:420},
+  {id:"polar", name:"Polar Drift", price:540},
+  {id:"grove", name:"Quiet Grove", price:600},
+  {id:"eclipse", name:"Solar Eclipse", price:720},
+  {id:"savanna", name:"Bushveld", price:120},
+  {id:"ripple", name:"Blue Hour", price:180},
+  {id:"pagoda", name:"Red Moon", price:300},
+  {id:"nighttrain", name:"Midnight Express", price:360},
+  {id:"quartz", name:"Quartz", price:420},
+  {id:"dunes", name:"Sossusvlei", price:480},
+  {id:"medusa", name:"Abyssal Bloom", price:540},
+  {id:"alpine", name:"First Light", price:600},
+  {id:"neon", name:"Neon Rain", price:0},
+  {id:"contour", name:"Contours", price:0},
+  {id:"caldera", name:"Molten Tide", price:0},
+  {id:"skyrealm", name:"Sky Realm", price:0}
+].map(w=>({...w,badge:badgeFor(w.id)}));
 const AVATARS = [
   ["dragon","Dragon",7], ["phoenix","Phoenix",6], ["griffin","Eagle",0], ["cerberus","Cerberus",4],
   ["valkyrie","Valkyrie",2], ["titan","Titan",5], ["kitsune","Kitsune",0], ["minotaur","Minotaur",3],
@@ -191,11 +248,17 @@ const AVATARS = [
   ["shogun","Shogun"], ["crimson","Red Fury"], ["vega","Vega"], ["snowcat","Snow Leopard"],
   ["zola","Queen Zola"], ["mantis","Mantis"], ["rhino","Rhino"], ["tempest","Tempest"],
   ["plague","Plague Doctor"], ["orca","Orca"], ["blaze","Blaze"], ["amethyst","Amethyst"],
-  ["nitro","Nitro"]
-].map(([id, name, rank], index) => ({
-  id, name, rank: GEM_PRICES[id] ? null : rank, price: GEM_PRICES[id] || 0, sheet: index >= 36 ? 3 : Math.floor(index / 12),
-  position: `${(index % 4) * 100 / 3}% ${index >= 36 ? Math.floor((index - 36) / 4) * 100 / 3 : Math.floor((index % 12) / 4) * 50}%`
-})).sort((a,b) => (a.rank ?? .5) - (b.rank ?? .5));
+  ["nitro","Nitro"],
+  ["kingfisher","Kingfisher"], ["ram","Ram"], ["diver","Diver"], ["buzz","Buzz"],
+  ["mystic","Mystic"], ["wilddog","Wild Dog"], ["polarBear","Polar Bear"], ["redpanda","Red Panda"],
+  ["powder","Powder"], ["dart","Dart"], ["engineer","Engineer"], ["peacock","Peacock"],
+  ["solara","Solara"], ["warden","Void Warden"], ["stag","Astral Stag"], ["tusker","Tusker"]
+].map(([id,name,rank],index)=>{
+  const sheet=index>=49?4:index>=36?3:Math.floor(index/12);
+  const cell=index-[0,12,24,36,49][sheet];
+  return {id,name,rank:GEM_PRICES[id]?null:rank,price:GEM_PRICES[id]||0,badge:badgeFor(id),sheet,
+    position:`${cell%4*100/3}% ${Math.floor(cell/4)*100/(sheet>=3?3:2)}%`};
+}).sort((a,b)=>(a.rank ?? (a.badge?.id ? .75 : .5))-(b.rank ?? (b.badge?.id ? .75 : .5)));
 const LEGACY_AVATARS = {
   wolf: "cerberus",
   tiger: "minotaur",
@@ -418,17 +481,25 @@ async function saveState() {
   writingVault = true;
   const profile = state.profile;
   const previousRank = profile?.avatarRank;
+  const previousBadges = profile?.achievements;
+  let fresh=[], result;
   try {
     if (profile) profile.avatarRank = earnedAvatarRank();
-    return await writeVault();
+    if(profile) fresh=awardBadges(state);
+    result=await writeVault();
   } catch (error) {
-    if (profile) profile.avatarRank = previousRank;
+    if (profile) { profile.avatarRank = previousRank; profile.achievements = previousBadges; }
     throw error;
   } finally {
     writingVault = false;
     scheduleSync();
     updateSyncStatus();
   }
+  if(profile && profile===state.profile && fresh.length) {
+    announceBadges(fresh);
+    renderBadges(localDate(new Date()));
+  }
+  return result;
 }
 
 async function writeVault() {
@@ -923,6 +994,7 @@ function hydrateState(account) {
   $("#see-owned").textContent="My items";
   for (const id of ["gem-balance","gem-today","gem-totals"]) $("#"+id).textContent = "";
   hideGemReward();
+  clearBadges();
   $("#shop-note").textContent = "";
   Nutrition.clear();
   state.nutrition = NutritionModel.settings(account.nutrition);
@@ -941,7 +1013,10 @@ function hydrateState(account) {
   state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
   state.goals = Array.isArray(account.goals) ? account.goals : [];
   // Credit existing accounts before a profile or workout edit can lower their rank.
-  if (state.profile) state.profile.avatarRank = earnedAvatarRank();
+  if (state.profile) {
+    state.profile.avatarRank = earnedAvatarRank();
+    awardBadges(state);
+  }
 }
 
 function updateSyncStatus() {
@@ -1295,7 +1370,7 @@ function earnedAvatarRank() {
 }
 
 function canEquip(avatar, profile, rank = profile?.avatarRank || 0) {
-  return avatar.price ? !!profile?.purchases?.includes(avatar.id) : avatar.rank <= rank;
+  return avatar.price || avatar.badge ? ownsItem(profile,avatar) : avatar.rank <= rank;
 }
 
 function equippedAvatar(profile) {
@@ -1317,9 +1392,9 @@ function renderAvatarPicker() {
   $("#avatar-count").textContent = `${unlocked.length} / ${AVATARS.length} unlocked`;
   picker.innerHTML = AVATARS.map(avatar => {
     const locked = !unlocked.includes(avatar);
-    const rank = avatar.price ? avatar.price + " gems" : RANKS[avatar.rank].name;
+    const rank = avatar.badge ? avatar.badge.name : avatar.price ? avatar.price + " gems" : RANKS[avatar.rank].name;
     const label = locked ? `${avatar.name} · Unlock at ${rank}` : `${avatar.name} avatar`;
-    const group = avatar.price ? "Gem shop" : avatar.rank ? "Rank rewards" : "Free";
+    const group = avatar.badge ? "Achievements" : avatar.price ? "Gem shop" : avatar.rank ? "Rank rewards" : "Free";
     const heading = group === previousGroup ? "" : `<strong class="avatar-group">${group}</strong>`;
     previousGroup = group;
     return `${heading}<button class="avatar-option" type="button" data-avatar="${avatar.id}" aria-pressed="${selectedAvatar === avatar.id}"
@@ -1372,6 +1447,7 @@ function wallet(sessions, profile, today) {
     const reward = sessionGems(session,today);
     if (reward) days.set(session.date,(days.get(session.date) || 0) + reward);
   }
+  for (const [day,n] of days) if(n>=3*GEMS_PER_SET) days.set(day,n+DAILY_BONUS);
   const amounts = [...days]
     .sort(([a],[b]) => b.localeCompare(a));
   const earned = amounts.reduce((sum,[,n]) => sum + n,0);
@@ -1384,10 +1460,13 @@ function wallet(sessions, profile, today) {
 
 // Workout logs have one row per set. Templates never enter the wallet.
 const GEMS_PER_SET = 4;
+const DAILY_BONUS = 12;
+function validRewardSet(e) {
+  return e.name?.trim() && (e.reps>0 || e.duration>0 || e.distance>0);
+}
 function sessionGems(session,today) {
   if (!session.date || session.date > today) return 0;
-  const sets = session.exercises.filter(e => e.name?.trim() &&
-    (e.reps > 0 || e.duration > 0 || e.distance > 0));
+  const sets = (session.exercises || []).filter(validRewardSet);
   return sets.length * GEMS_PER_SET;
 }
 
@@ -1433,26 +1512,126 @@ function showGemReward(gems) {
   } catch { /* Keep the visual confirmation when sound is unavailable. */ }
 }
 
+function longestRun(dates) {
+  const days=new Set([...dates].map(date=>Date.parse(date+"T00:00:00Z")/86400000).filter(Number.isInteger));
+  let best=0;
+  for(const day of days) {
+    if(days.has(day-1)) continue;
+    let end=day+1;
+    while(days.has(end)) end++;
+    best=Math.max(best,end-day);
+  }
+  return best;
+}
+
+function achievementStats(account,today) {
+  const {sessions,profile,restDays,savedSessions}=account;
+  const dates=new Set(), moves=new Set(), purchased=new Set(profile.purchases);
+  let sets=0, workouts=0;
+  for(const session of sessions) {
+    if(!sessionGems(session,today)) continue;
+    dates.add(session.date);
+    workouts++;
+    for(const set of session.exercises.filter(validRewardSet)) {
+      sets++;
+      moves.add(set.name.trim().toLowerCase());
+    }
+  }
+  const routine=new Set([...dates,...restDays.filter(d=>d<=today)]);
+  return {trainingRun:longestRun(dates),routine:longestRun(routine),sets,days:dates.size,
+    avatars:AVATARS.filter(a=>a.price && purchased.has(a.id)).length,
+    walls:WALLPAPERS.filter(w=>w.price && purchased.has(w.id)).length,
+    earnings:wallet(sessions,profile,today).earned,moves:moves.size,templates:savedSessions.length,
+    rank:profile.avatarRank||0,sessions:workouts};
+}
+
+function awardBadges(account,today=localDate(new Date())) {
+  const stats=achievementStats(account,today);
+  const earned=new Set(account.profile.achievements);
+  const fresh=BADGES.filter(b=>!earned.has(b.id) && stats[b.metric]>=b.target);
+  if(fresh.length) account.profile.achievements=[...earned,...fresh.map(b=>b.id)];
+  return fresh;
+}
+
+function badgeImage(b) {
+  return `<span class="badge-art" aria-hidden="true" style="background-position:${b.icon%6*20}% ${Math.floor(b.icon/6)*20}%"></span>`;
+}
+function badgeReward(b) {
+  if(!b.reward) return "";
+  const avatar=AVATARS.find(a=>a.id===b.reward);
+  return avatar ? avatar.name+" avatar" : WALLPAPERS.find(w=>w.id===b.reward).name+" background";
+}
+function renderBadges(today) {
+  const stats=achievementStats(state,today);
+  const owned=new Set(state.profile.achievements);
+  const count=BADGES.filter(b=>owned.has(b.id)).length;
+  $("#see-badges").textContent=`Achievements · ${count}/${BADGES.length}`;
+  $("#badge-grid").innerHTML=BADGES.map(b=>{
+    const done=owned.has(b.id);
+    const progress=done?b.target:Math.min(stats[b.metric],b.target);
+    const reward=badgeReward(b);
+    const goal=b.target===1?({spark:"Log your first workout",firstset:"Complete your first set",gem:"Buy your first avatar",decor:"Buy your first background",plan:"Save your first workout",lift:"Earn your first promotion"})[b.id]:b.target+" "+b.description;
+    return `<article tabindex="-1" id="award-${b.id}" class="badge-card ${done?"earned":""}">
+      ${badgeImage(b)}<div><strong>${b.name}</strong><p>${goal}</p>
+      <progress max="${b.target}" value="${progress}" aria-label="${b.name}"></progress>
+      <small>${done?"✓ Unlocked":progress+" / "+b.target}</small>
+      ${reward?`<div class="badge-prize">${done?"Unlocked":"Unlocks"} · ${reward}</div>`:""}</div></article>`;
+  }).join("");
+}
+
+const badgeQueue=[];
+let badgeTimer;
+function clearBadges() {
+  badgeQueue.length=0;
+  clearTimeout(badgeTimer);
+  $("#badge-toast").hidden=true;
+  $("#badge-toast").replaceChildren();
+  $("#badge-grid").replaceChildren();
+  $("#see-badges").textContent="Achievements";
+}
+function announceBadges(fresh) {
+  if(!fresh.length) return;
+  badgeQueue.push(...fresh);
+  if(!$("#badge-toast").hidden) return;
+  nextBadge();
+}
+function nextBadge() {
+  clearTimeout(badgeTimer);
+  const toast=$("#badge-toast");
+  const b=badgeQueue.shift();
+  toast.hidden=!b;
+  if(!b) return;
+  const reward=badgeReward(b);
+  toast.innerHTML=`${badgeImage(b)}<span>Achievement unlocked<strong>${b.name}</strong>${reward?"New "+reward:"View achievements"}</span>`;
+  badgeTimer=setTimeout(nextBadge,4100);
+}
+
 function renderGems() {
   const today = localDate(new Date());
   const {amounts,earned,spent,balance} = wallet(state.sessions,state.profile,today);
   const daily = amounts.find(([date]) => date === today)?.[1] || 0;
   $("#gem-balance").textContent = "◆ " + balance;
-  const sets = daily / GEMS_PER_SET;
+  const sets = (daily-(daily>=3*GEMS_PER_SET ? DAILY_BONUS : 0))/GEMS_PER_SET;
+  renderBadges(today);
   $("#gem-today").textContent = sets + (sets===1?" set":" sets") + " today · " + daily + " gems earned";
   $("#gem-totals").textContent = earned + " earned · " + spent + " spent" +
     (spent > earned ? ` · Next ${spent-earned} gems offset removed logs` : "");
   $("#gem-history").innerHTML = amounts.slice(0,10).map(([date,n]) =>
     `<div class="earn-row"><span>${formatDate(date)}</span><strong>+ ${n} ◆</strong></div>`).join("") || "Log an exercise to start earning.";
-  const avatars = AVATARS.filter(a => a.price).sort((a,b) => a.price-b.price);
+  const avatars = AVATARS.filter(a => a.price || a.badge).sort((a,b) => (a.price || Infinity)-(b.price || Infinity));
   const collection = inCollection();
-  const ownedItems = [...avatars,...WALLPAPERS].filter(item=>state.profile.purchases?.includes(item.id));
+  const ownedItems = [...avatars,...WALLPAPERS].filter(item=>ownsItem(state.profile,item));
   $("#see-portraits").textContent = "Avatars · " + avatars.length;
   $("#see-walls").textContent = "Backgrounds · " + WALLPAPERS.length;
   $("#see-owned").textContent = "My items · " + ownedItems.length;
   $("#collection-info").textContent = ownedItems.length
     ? "Unequip any item and keep it here. Removing an avatar switches back to Eagle."
-    : "Your purchased avatars and backgrounds will appear here.";
+    : "Your purchases and achievement rewards will appear here.";
+  $("#badge-gallery").hidden=shopMode!=="see-badges";
+  if (shopMode==="see-badges") {
+    $("#portrait-shop").hidden=$("#wall-section").hidden=true;
+    return;
+  }
   $("#portrait-shop").hidden = collection ? !ownedItems.some(item => item.sheet !== undefined) : shopMode==="see-walls";
   $("#wall-section").hidden = collection ? !ownedItems.some(item => item.sheet === undefined) : shopMode==="see-portraits";
   $("#gem-shop").innerHTML = avatars.filter(a => !collection || ownedItems.includes(a)).map(a => {
@@ -1479,6 +1658,7 @@ function switchShop(mode) {
 function shopControl(item,owned,equipped,balance) {
   if (inCollection() && equipped) return `<small>Equipped</small>
     <button class="button button-secondary" data-unequip="${item.id}" aria-label="Unequip ${item.name}">Unequip</button>`;
+  if(item.badge && !owned) return `<small>Achievement</small><button class="n-link" data-badge="${item.badge.id}">${item.badge.name} ↗</button>`;
   const short = item.price-balance;
   const text = equipped ? "Equipped" : owned ? "Equip" : short>0 ? short+" more" : "Buy";
   return `<small>${owned ? "Owned" : item.price+" gems"}</small>
@@ -1488,7 +1668,7 @@ function shopControl(item,owned,equipped,balance) {
 
 function ownedWall(profile,view) {
   const id = profile?.wallpapers?.[view];
-  return WALLPAPERS.find(w => w.id===id && profile.purchases?.includes(id));
+  return WALLPAPERS.find(w => w.id===id && ownsItem(profile,w));
 }
 
 function selectedTabs() {
@@ -1499,8 +1679,8 @@ function selectedTabs() {
 function renderWalls(balance) {
   const targets = selectedTabs();
   $("#restore-walls").disabled = !targets.some(id => ownedWall(state.profile,id));
-  $("#wall-shop").innerHTML = WALLPAPERS.filter(w => !inCollection() || state.profile.purchases?.includes(w.id)).map(w => {
-    const owned = state.profile.purchases?.includes(w.id);
+  $("#wall-shop").innerHTML = WALLPAPERS.filter(w => !inCollection() || ownsItem(state.profile,w)).map(w => {
+    const owned = ownsItem(state.profile,w);
     const equipped = targets.every(id => ownedWall(state.profile,id)===w);
     const applied = viewIds.filter(id => ownedWall(state.profile,id)===w);
     const usage = applied.length === viewIds.length ? "All tabs" :
@@ -1531,6 +1711,13 @@ $("#wall-target").addEventListener("change",()=> {
 function tabLabel(id) {
   return $$(".nav-link").find(nav => nav.dataset.view===id)?.textContent.trim() || id;
 }
+$("#badge-toast").addEventListener("click",()=>{
+  nextBadge();
+  showView("gems");
+  switchShop("see-badges");
+  renderGems();
+  $("#badge-gallery").scrollIntoView({block:"start"});
+});
 for (const button of $$(".shop-switch button")) {
   button.addEventListener("click",()=>{
     switchShop(button.id);
@@ -1541,6 +1728,14 @@ for (const button of $$(".shop-switch button")) {
 $("#shop-panel").addEventListener("click",async event => {
   const button = event.target.closest("button");
   if (!button || button.disabled || writingVault || !isAuthenticated || !state.profile) return;
+  if(button.dataset.badge) {
+    switchShop("see-badges");
+    renderGems();
+    const card=document.getElementById("award-"+button.dataset.badge);
+    card?.scrollIntoView({block:"center"});
+    card?.focus({preventScroll:true});
+    return;
+  }
   const preview = WALLPAPERS.find(w=>w.id===button.dataset.preview);
   if (preview) {
     $("#wall-title").textContent=preview.name;
@@ -1552,14 +1747,14 @@ $("#shop-panel").addEventListener("click",async event => {
   const removing = !!button.dataset.unequip;
   const id = button.dataset.unequip || button.dataset.buy;
   const wall = WALLPAPERS.find(w=>w.id===id);
-  const item = wall || AVATARS.find(a=>a.price && a.id===id);
+  const item = wall || AVATARS.find(a=>(a.price || a.badge) && a.id===id);
   if (!item && !restore) return;
   const old = state.profile;
   const next = {...old};
-  if (item && (removing || inCollection()) && !old.purchases?.includes(item.id)) return;
+  if (item && (item.badge || removing || inCollection()) && !ownsItem(old,item)) return;
   const targets = selectedTabs();
   const scope = targets.length===1 ? tabLabel(targets[0]) : "all tabs";
-  if (item && !old.purchases?.includes(item.id)) {
+  if (item && !ownsItem(old,item)) {
     const balance = wallet(state.sessions,old,localDate(new Date())).balance;
     if (balance < item.price || !confirm(`Spend ${item.price} gems to unlock and equip ${item.name}${wall ? " on "+scope : ""}? You’ll have ${balance-item.price} left.`)) return;
     next.purchases=[...(old.purchases || []),item.id];
@@ -3047,7 +3242,10 @@ $("#session-form").addEventListener("submit", async (event) => {
     exercises
   };
   if (writingVault) return;
-  const reward = sessionGems(session,localDate(new Date()));
+  const today=localDate(new Date());
+  const previous=state.sessions.filter(s=>s.date===date).reduce((sum,s)=>sum+sessionGems(s,today),0);
+  const base=sessionGems(session,today);
+  const reward=base+(previous<3*GEMS_PER_SET && previous+base>=3*GEMS_PER_SET ? DAILY_BONUS : 0);
   if (reward) prepareRewardAudio();
   state.sessions.push(session);
   try {

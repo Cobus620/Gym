@@ -11,11 +11,11 @@ function setup() {
     "function getProgress(){return {rankIndex}};this.all=AVATARS;",context);
   return context;
 }
-test("49 distinct portraits, ten starter options and rewards at each rank",()=>{
+test("65 distinct portraits, ten starter options and rewards at each rank",()=>{
   const c=setup();
-  assert.equal(c.all.length,49);
-  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,49);
-  assert.equal(new Set(c.all.map(a=>a.id)).size,49);
+  assert.equal(c.all.length,65);
+  assert.equal(new Set(c.all.map(a=>a.sheet+":"+a.position)).size,65);
+  assert.equal(new Set(c.all.map(a=>a.id)).size,65);
   for(const a of c.all) assert.equal(c.getAvatar(a.id),a);
   for(const name of ["Eagle","Ninja","Kitsune","Panther"]) assert.equal(c.all.find(a=>a.name===name).rank,0);
   [10,11,12,13,14,15,16,17,18,19].forEach((count,rank)=>{
@@ -39,10 +39,10 @@ test("equipment gating, retained rewards, legacy choices and account separation"
   assert.equal(c.earnedAvatarRank(),0);
 });
 
-test("30 shop avatars require purchase even at maximum rank",()=>{
+test("42 shop avatars require purchase even at maximum rank",()=>{
   const c=setup();
   const special=c.all.filter(a=>a.price);
-  assert.equal(special.length,30);
+  assert.equal(special.length,42);
   for(const a of special) {
     assert.equal(c.canEquip(a,{avatarRank:9}),false);
     assert.equal(c.canEquip(a,{purchases:[a.id]}),true);
@@ -58,9 +58,9 @@ test("gems count repeated sets across sessions without a cap and retain purchase
   const sessions=[log(day,"A","B","C","D","E","F"),log(day,"A"),
     log("2026-12-24","B"," b "),log("2026-12-26","C")];
   assert.equal(c.sessionGems(log(day,"Squat"),day),4);
-  assert.equal(c.wallet(sessions,{},day).earned,36);
+  assert.equal(c.wallet(sessions,{},day).earned,48);
   const p={purchases:["frostwolf","frostwolf"]};
-  assert.equal(c.wallet(sessions,p,day).balance,11);
+  assert.equal(c.wallet(sessions,p,day).balance,23);
   assert.equal(c.sessionGems({date:day,exercises:[{name:"Run",distance:3},{name:"Plank",duration:30},
     {name:"Squat",reps:0},{name:"Squat",sets:[{reps:1}]}]},day),8);
   assert.equal(c.wallet([], {restDays:[day],weighIns:[{}],nutritionEntries:[{}]},day).earned,0);
@@ -87,7 +87,7 @@ test("legacy purchase prices survive repricing and new purchases use the saved r
   const c=setup();
   vm.runInContext(section("function wallet(","function renderGems("),c);
   const profile={purchases:["spartan","frostwolf","orbit","moonrise"],paidGems:{orbit:900,moonrise:1200}};
-  assert.equal(c.getAvatar("spartan").price,500);
+  assert.equal(c.getAvatar("spartan").price,180);
   assert.equal(c.wallet([],profile,"2026-12-25").spent,2175);
   profile.paidGems.frostwolf=250;
   assert.equal(c.wallet([],profile,"2026-12-25").spent,2400);
@@ -103,14 +103,67 @@ test("only purchased wallpapers apply to each tab and defaults work for existing
   assert.equal(c.ownedWall(null,"overview"),undefined);
 });
 
-test("all ten shop backgrounds and the fourth portrait sheet work offline",()=>{
+test("all shop backgrounds, badges and portrait sheets work offline",()=>{
   const walls=vm.runInContext("WALLPAPERS",setup());
   const page=fs.readFileSync(require.resolve("../index.html"),"utf8");
   const worker=fs.readFileSync(require.resolve("../service-worker.js"),"utf8");
-  assert.equal(new Set(walls.map(w=>w.id)).size,10);
+  assert.equal(new Set(walls.map(w=>w.id)).size,22);
   for (const wall of walls) {
     assert.ok(page.includes('src="shop/'+wall.id+'.webp"'));
     assert.ok(worker.includes('"./shop/'+wall.id+'.webp"'));
   }
-  assert.ok(worker.includes('"./shop/avatars-4.webp"'));
+  for(const file of ["avatars-4","avatars-5","medals"]) assert.ok(worker.includes('"./shop/'+file+'.webp"'));
+});
+
+function milestones() {
+  const c=setup();
+  vm.runInContext(section("function wallet(","function renderGems(")+";this.badges=BADGES;this.walls=WALLPAPERS;",c);
+  return c;
+}
+test("daily bonus once across split workouts, backdates and removal",()=>{
+  const c=milestones(), today="2026-12-26";
+  const log=(date,n)=>({date,exercises:Array(n).fill({name:"Rows",reps:8})});
+  const value=(...sessions)=>c.wallet(sessions,{},today).earned;
+  assert.equal(value(log(today,12)),60);
+  assert.equal(value(log(today,2),log(today,1)),24);
+  assert.equal(value(log(today,2)),8);
+  assert.equal(value(log(today,3),log(today,3)),36);
+  assert.equal(value(log(today,3),log("2026-12-25",3),log("2026-12-27",10)),48);
+});
+test("workout streaks, rest days, duplicate dates, persistence and rewards",()=>{
+  const c=milestones(), today="2026-12-26";
+  const dates=Array.from({length:15},(_,i)=>new Date(Date.UTC(2026,10,25+i)).toISOString().slice(0,10));
+  const session=date=>({date,exercises:[{name:"Bench press",reps:5}]});
+  const a={sessions:dates.slice(0,9).map(session),profile:{},savedSessions:[],restDays:dates.slice(9)};
+  a.sessions.push(session(dates[0]),session("2026-12-27"));
+  c.awardBadges(a,today);
+  assert.ok(a.profile.achievements.includes("steady"));
+  assert.equal(c.canEquip(c.getAvatar("solara"),a.profile,9),false);
+  assert.ok(c.ownsItem(a.profile,c.walls.find(w=>w.id==="contour")));
+  a.sessions.push(session(dates[9]));
+  assert.ok(c.awardBadges(a,today).some(b=>b.id==="firebird"));
+  assert.equal(c.awardBadges(a,today).length,0);
+  a.sessions=[];
+  c.awardBadges(a,today);
+  assert.ok(c.canEquip(c.getAvatar("solara"),a.profile));
+  assert.equal(c.wallet([],a.profile,today).spent,0);
+});
+test("collector counts unique bought avatars only and awards an exclusive portrait",()=>{
+  const c=milestones(), ids=c.all.filter(a=>a.price).map(a=>a.id);
+  const a={sessions:[],savedSessions:[],restDays:[],profile:{purchases:[...ids.slice(0,4),ids[0],"highveld","griffin","tusker"]}};
+  const tusker=c.getAvatar("tusker");
+  c.awardBadges(a,"2026-12-26");
+  assert.equal(c.canEquip(tusker,a.profile,9),false);
+  a.profile.purchases.push(ids[4]);
+  c.awardBadges(a,"2026-12-26");
+  assert.ok(c.canEquip(tusker,a.profile));
+  assert.equal(new Set(c.badges.map(b=>b.icon)).size,36);
+  assert.equal(new Set(c.badges.map(b=>b.id)).size,36);
+  const rewards=c.badges.filter(b=>b.reward);
+  assert.equal(new Set(rewards.map(b=>b.reward)).size,8);
+  for(const b of rewards) {
+    const item=[...c.all,...c.walls].find(x=>x.id===b.reward);
+    assert.equal(item.price,0);
+    assert.equal(item.badge,b);
+  }
 });

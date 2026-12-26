@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=22" />
+    <link rel="stylesheet" href="styles.css?v=23" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -46,6 +46,18 @@
       <img class="wolf-art shop-wall" src="shop/polar.webp" alt="" hidden fetchpriority="low" />
       <img class="wolf-art shop-wall" src="shop/grove.webp" alt="" hidden fetchpriority="low" />
       <img class="wolf-art shop-wall" src="shop/eclipse.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/savanna.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/ripple.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/pagoda.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/nighttrain.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/quartz.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/dunes.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/medusa.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/alpine.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/neon.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/contour.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/caldera.webp" alt="" hidden fetchpriority="low" />
+      <img class="wolf-art shop-wall" src="shop/skyrealm.webp" alt="" hidden fetchpriority="low" />
       <span></span>
     </div>
     <div class="app-shell">
@@ -391,7 +403,7 @@
           <section class="panel gem-summary">
             <p class="eyebrow">AVAILABLE GEMS</p><h2 id="gem-balance"></h2>
             <p id="gem-today"></p>
-            <p>Each completed exercise set earns 4 gems. Past workouts count. Removing a log adjusts your earnings. Purchased items stay yours.</p>
+            <p>Earn 4 gems per set, plus 12 once a day on your third set. A 12-set day earns 60 gems. Past workouts count. Removing logs adjusts earnings, but you keep your items.</p>
             <small id="gem-totals"></small>
           </section>
           <section class="panel" id="shop-panel">
@@ -399,11 +411,17 @@
               <div class="shop-switch">
                 <button id="see-portraits" aria-pressed="true" aria-controls="portrait-shop">Avatars</button>
                 <button id="see-walls" aria-pressed="false" aria-controls="wall-section">Backgrounds</button>
+                <button id="see-badges" aria-pressed="false" aria-controls="badge-gallery">Achievements</button>
                 <button id="see-owned" aria-pressed="false" aria-controls="portrait-shop wall-section">My items</button>
               </div>
             </div>
             <p id="collection-info" hidden></p>
             <p id="shop-note" role="status"></p>
+            <section id="badge-gallery" hidden>
+              <h3>Achievements</h3>
+              <p>Workout streaks count training days only. Steady rhythm and Unbroken also count planned rest days. Find unlocked rewards in My items.</p>
+              <div id="badge-grid"></div>
+            </section>
             <div id="portrait-shop"><h3 id="owned-avatars" hidden>Avatars</h3><div id="gem-shop"></div></div>
             <div id="wall-section" hidden>
               <h3 id="owned-backgrounds" hidden>Backgrounds</h3>
@@ -485,6 +503,7 @@
       </main>
     </div>
 
+    <button type="button" id="badge-toast" aria-live="polite" aria-atomic="true" hidden></button>
     <div id="gem-reward" role="status" aria-atomic="true" hidden>
       <img src="tab-gems.svg" width="46" height="46" alt="">
       <div><small>WORKOUT SAVED</small><strong id="gem-message"></strong></div>
@@ -645,6 +664,6 @@
     <script src="./nutrition.js?v=10"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=10"></script>
-    <script src="./app.js?v=35"></script>
+    <script src="./app.js?v=36"></script>
   </body>
 </html>
