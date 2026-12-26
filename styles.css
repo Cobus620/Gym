@@ -1077,3 +1077,5 @@ body :is(.button,.icon-button,.shop-switch button[aria-pressed="true"]):enabled:
 
 .avatar-glyph[data-sheet="5"] { background-image:url("./shop/marks.webp"); background-size:600% 400%; }
 .badge-art.badge-series-two { background-image:url("./shop/badges-2.webp"); background-size:600% 400%; }
+
+.avatar-glyph[data-sheet="6"] { background-image:url("./shop/portraits-7.webp"); background-size:500% 200%; }

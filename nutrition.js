@@ -128,12 +128,19 @@ const Nutrition = (() => {
     results();
   }
   function results() {
-    const normal = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-’']/g,"").replace(/s$/, "");
+    const normal = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-’']/g,"");
     const q = normal(el("search").value.trim());
+    const terms = q.split(/\s+/).map(term => term.length>3 ? term.replace(/ies$/, "y").replace(/s$/, "") : term);
     const group = el("group").value;
-    const matches = all().filter(f => (!group || f.group === group ||
-      (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
-      (group==="Other" && f.id==="16098")) && (normal(f.name).includes(q) || f.barcode?.includes(q)));
+    const matches = all().filter(f => {
+      const inGroup = !group || f.group === group ||
+        (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
+        (group==="Other" && f.id==="16098");
+      if (!inGroup) return false;
+      if (!q || f.barcode?.includes(q)) return true;
+      const name = normal(f.name).replace(/ies\b/g,"y");
+      return terms.every(term => name.includes(term));
+    });
     el("results").innerHTML = matches.map(f => action("pick", f.name, f.id)).join("") ||
        "<p>No matches. Try another search or create a custom food.</p>";
     el("results").hidden = false;

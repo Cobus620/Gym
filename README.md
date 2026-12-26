@@ -54,7 +54,7 @@ Select a date, choose a food and a serving, then set the quantity and meal. The 
 
 ### Food references
 
-Values in `foods.js` are per 100 g or 100 ml, in the order kcal, protein, carbohydrate and fat. The food ID for each generic entry is the USDA NDB number from [Standard Reference](https://fdc.nal.usda.gov/download-datasets/) via the [ABBREV data table](https://github.com/mikkelkrogsholm/NutrientData/tree/master/data). Nutrient facts and household weights vary with preparation, brand and size. US household measures use their listed gram equivalents. Cups of milk and other drinks are 250 ml. Bowls, scoops, tins and pieces are example portions. Use custom amounts for measured portions.
+The catalogue contains 475 foods. Values in `foods.js` are per 100 g or 100 ml, in the order kcal, protein, carbohydrate and fat. The food ID for each generic entry is the USDA NDB number from [Standard Reference](https://fdc.nal.usda.gov/download-datasets/) via the [ABBREV data table](https://github.com/mikkelkrogsholm/NutrientData/tree/master/data). Nutrient facts and household weights vary with preparation, brand and size. US household measures use their listed gram equivalents. Cups of milk and other drinks are 250 ml. Bowls, scoops, tins and pieces are example portions. Use custom amounts for measured portions.
 
 - [Bokomo Weet-Bix Original](https://bokomo.co.za/our-products/weet-bix/products/weet-bix-original/) and [Clover Fresh Full Cream](https://www.clover.co.za/product/dairy/milk/clover-fresh-full-cream-milk-1l-bottle/) use label values, converting kJ to kcal by dividing by 4.184. South African labels may report glycaemic carbohydrate, while USDA reports total carbohydrate. Label energy can differ from 4/4/9 due to fibre, definitions and rounding.
 - [Woolworths Classic Beef Boerewors](https://www.fatsecret.co.za/calories-nutrition/woolworths/classic-beef-boerewors/100g) uses a third-party listing. Check your pack.
@@ -70,7 +70,7 @@ Run `node --test tests/*.test.cjs` from the project directory. The browser app i
 
 Upper and lower chest progress separately from saved workouts. Flat bench awards two points to each per set. Incline awards two upper and one lower, and decline reverses that split. The ten-point daily limit applies independently to each region.
 
-The 89 avatars include 10 starters, 60 gem purchases, nine rank rewards and ten achievement rewards. The 30 backgrounds include 24 purchases and six achievement rewards. Equip backgrounds per tab or across the app.
+The 99 avatars include 10 starters, 70 gem purchases, nine rank rewards and ten achievement rewards. The 40 backgrounds include 34 purchases and six achievement rewards. Equip backgrounds per tab or across the app.
 
 Each logged set earns four gems. A training day earns 12 additional gems once it reaches three sets, even across sessions. History counts and future dates don't. Deleting logs recalculates earnings. Purchases keep their original receipts. Progress through 60 achievements appears in Shop → Achievements. Active weeks start on Monday. A mixed day includes both cardio and strength work, even in separate sessions. The two consistency badges include rest days. Training streaks count distinct workout days only, and the avatar collection milestones count gem purchases only. Unlocks are kept in the encrypted profile, separate from purchases. History qualifies silently on sign-in. New badges are announced after a successful save.
 

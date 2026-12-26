@@ -46,3 +46,13 @@ test("bench angle changes upper and lower chest independently",()=>{
     assert.deepEqual([stats.upperChest.points,stats.lowerChest.points],[upper,lower],name);
   }
 });
+
+test("cable choices appear once and retain weighted logging",()=>{
+  const {groups,weighted}=Function(app.slice(0,app.indexOf("const MAX_EXERCISES"))+"return {groups:EXERCISE_GROUPS,weighted:WEIGHTED_EXERCISES}")();
+  assert.equal(new Set(exercises).size,exercises.length);
+  const cables=groups.find(group=>group.label==="CABLE").exercises;
+  assert.ok(cables.length>=60);
+  assert.ok(cables.every(name=>weighted.includes(name)));
+  assert.equal(M.moves.get("Low-to-high cable flyes").upperChest,2);
+  assert.equal(M.moves.get("High-to-low cable flyes").lowerChest,2);
+});

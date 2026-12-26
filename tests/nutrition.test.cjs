@@ -46,7 +46,7 @@ test("no adult plan for a minor or incomplete account, even with overrides", () 
   assert.ok(M.targets({...profile,age:18}));
 });
 test("catalogue integrity, real serving conversions and custom amounts", () => {
-  assert.ok(foods.length>=60);
+  assert.ok(foods.length>=475);
   assert.equal(new Set(foods.map(f=>f.id)).size,foods.length);
   for (const f of foods) {
     assert.ok(f.source && f.base.length===4 && f.base.every(n=>Number.isFinite(n) && n>=0));
