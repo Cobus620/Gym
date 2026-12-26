@@ -1,4 +1,4 @@
-const CACHE_NAME = "rise-app-shell-v58";
+const CACHE_NAME = "rise-app-shell-v59";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -21,10 +21,12 @@ const APP_SHELL = [
   "./backgrounds/Emerald-Clean.webp",
   "./backgrounds/Cyan-Clean.webp",
   "./backgrounds/Fuchsia-Clean.webp",
-  "./Wolf2UP.ico?v=2",
-  "./manifest.webmanifest?v=7",
-  "./icon-192.png?v=7",
-  "./icon-512.png?v=7",
+  "./Wolf2UP.ico?v=3",
+  "./manifest.webmanifest?v=8",
+  "./icon-192.png?v=8",
+  "./icon-512.png?v=8",
+  "./icon-180.png",
+  "./icon-maskable.png",
   "./avatars.webp",
   "./avatars-2.webp",
   "./shop/avatars-3.webp",
