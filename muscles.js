@@ -74,19 +74,45 @@ const MuscleMap = (() => {
     return stats;
   }
 
-  // A continuous figure in a full-length training suit, with mirrored hit regions.
-  function figure(back,female,stats) {
-    const id=back?"posterior":"anterior";
-    const upper=female?".88":"1";
-    const lower=female?"1.07":"1";
-    const panels=[];
-    function add(key,d) {
-      const points=stats[key].points;
-      const colour=points?tier(points):"rest";
-      panels.push(`<path data-muscle="${key}" fill="url(#${id}${colour})" d="${d}"><title>${labels[key]} · ${points} pts</title></path>`);
+  function maleFigure(back,add,panels) {
+    // Each side shares the same outline in front and back views.
+    const outline="M0 40H13Q12 51 19 55Q28 60 45 62C60 63 66 76 65 94Q74 109 71 131Q72 138 77 144C80 155 78 168 80 181L69 185C65 170 55 160 56 139Q48 127 46 112C41 124 32 136 33 152Q34 163 37 176C44 197 43 222 38 245Q34 265 34 277C35 289 42 300 40 318Q38 334 34 349Q32 359 34 372L18 372Q20 357 16 337C11 320 12 305 15 288Q16 279 11 262C6 244 4 229 3 209Q2 201 0 201Z";
+    const hand=back
+      ? "M69 183Q71 188 67 196L66 203Q67 206 70 203L72 198L74 214Q76 218 78 214L78 205L79 216Q82 218 83 213L83 204L84 212Q87 213 87 207L87 200Q91 209 91 202L89 193Q87 187 80 180Z"
+      : "M69 183Q68 190 68 196L67 207Q69 211 71 206L72 201L72 213Q74 216 76 212L76 203L77 216Q80 218 81 214L81 202L82 212Q85 215 86 210L84 195Q91 206 92 199L87 189 80 180Z";
+    const foot=back?"M18 364L33 364Q35 373 43 377Q50 380 47 385Q45 387 36 387Q33 395 24 394Q16 394 17 385Z":"M18 364L33 364Q36 374 46 382C54 387 51 394 45 394Q31 394 19 389Q15 387 17 380Z";
+    const body=`<g stroke="none" fill="#ebebf3"><path d="${outline}"/><path fill="#f5f4fa" d="${hand} ${foot}"/></g>`;
+    add("side","M37 63C54 60 65 72 64 95Q60 89 54 88Q49 72 37 63Z");
+    add(back?"rear":"front","M29 69Q37 60 46 75Q52 82 54 91L47 99Q42 79 29 69Z");
+    add(back?"triceps":"biceps","M48 100Q57 86 62 101C66 113 64 127 60 135Q45 125 48 100Z");
+    add(back?"biceps":"triceps","M60 93Q75 101 70 131L63 136Q69 110 60 93Z");
+    add("forearms","M57 136Q64 140 70 134C81 148 77 165 80 181L69 184C66 170 54 157 57 136Z");
+    if(back){
+      add("traps","M.5 54Q10 50 18 55L40 63C22 70 17 95 1 119Z");
+      add("mid","M32 70Q43 81 46 99Q30 108 11 104Q22 79 32 70Z");
+      add("lats","M46 100C46 115 37 134 25 145Q14 146 5 115L11 105Q31 110 46 100Z");
+      add("lower","M.5 120L5 115Q16 153 32 140L34 164Q19 166 1 185Z");
+      add("glutes","M1 186Q18 166 33 166Q41 184 39 200C30 209 11 209 2 202Z");
+      add("hams","M4 205Q12 209 23 208Q17 249 15 271Q6 249 4 205Z M24 208Q34 207 40 201C44 222 34 250 32 272Q24 280 19 262Z");
+      add("calves","M18 286Q25 291 26 309Q25 328 22 340Q9 327 18 286Z M28 308Q27 294 32 286Q47 313 30 339Z");
+    }else{
+      add("traps","M1 66L13 50Q17 57 39 62L28 71Q12 70 1 78Z");
+      add("chest","M.5 82C5 72 21 68 30 73Q40 80 46 100Q32 111 8 108Q1 108 .5 102Z");
+      add("obliques","M9 110Q32 114 45 102C40 122 27 134 33 157L13 179Q21 143 17 124Q16 117 9 110Z");
+      add("abs","M.5 113C6 110 16 113 16 127Q8 124 .5 126Z M.5 128Q8 125 17 129L16 141Q8 139 .5 140Z M.5 142Q8 140 16 143L14 156Q7 154 .5 155Z M.5 157L14 158Q10 182 4 188H.5Z");
+      add("flexors","M9 187Q15 173 32 159L25 177 8 196Z");
+      add("inner","M4 201L24 178C14 195 10 212 9 236Q4 222 4 201Z");
+      add("quads","M25 179C35 201 26 226 22 248C13 228 12 200 25 179Z M27 178C49 198 39 232 33 258Q27 263 24 247C28 221 35 205 27 178Z M13 211Q15 237 22 251C24 265 16 270 12 253Q7 236 13 211Z");
+      add("calves","M17 287Q8 311 19 337Q23 325 17 287Z M33 285Q45 312 34 336L31 306Z");
+      add("shins","M20 288Q29 282 31 308Q32 332 25 351Z");
     }
+    add("hips",back?"M33 160Q40 175 41 195L35 175Z":"M33 159Q40 180 40 197L26 177Z");
+    return body+panels.join("");
+  }
+
+  function femaleFigure(back,add,panels) {
     const top="M0 43H13Q10 61 26 64L40 67Q60 67 55 99Q67 111 62 131C71 138 68 149 77 164L64 172Q48 161 43 135L37 122Q26 139 31 165H0Z";
-    const leg=`M0 154H${female?23:30}C40 175 48 195 43 226L37 264Q34 276 39 286Q51 309 41 334Q36 350 38 371L22 372L22 344Q18 322 21 303Q24 287 14 271C9 255 4 227 4 202Q4 190 0 190Z`;
+    const leg=`M0 154H23C40 175 48 195 43 226L37 264Q34 276 39 286Q51 309 41 334Q36 350 38 371L22 372L22 344Q18 322 21 303Q24 287 14 271C9 255 4 227 4 202Q4 190 0 190Z`;
     add("side","M32 67Q61 65 54 99Q48 78 32 67Z");
     add(back?"rear":"front","M31 70Q46 73 53 100L42 101Q38 85 25 79Z");
     add(back?"triceps":"biceps","M44 100C56 97 60 116 56 131Q40 137 40 117Q40 107 44 100Z");
@@ -105,7 +131,7 @@ const MuscleMap = (() => {
     }
     const torso=panels.join("");
     panels.length=0;
-    add("hips",`M${female?23:30} 155Q38 171 42 194L33 185 21 173Z`);
+    add("hips",`M23 155Q38 171 42 194L33 185 21 173Z`);
     if (back) {
       add("glutes","M1 182Q13 162 28 160Q44 181 39 193Q26 203 6 195L1 191Z");
       add("hams","M6 196Q16 201 24 199Q24 232 16 271Q6 251 6 196Z M25 199Q37 198 41 192Q49 218 34 276Q24 279 22 260Q26 217 25 199Z");
@@ -120,19 +146,31 @@ const MuscleMap = (() => {
     const legs=panels.join("");
     const hand="M65 168L75 163Q82 164 88 178Q89 184 82 179Q85 192 78 197Q66 204 64 194L65 185Q70 179 65 168Z";
     const foot=back?"M22 368Q33 369 38 368Q57 364 55 372Q51 379 42 381C39 396 21 399 22 386Z":"M22 368Q30 369 38 368Q44 379 60 387Q66 396 51 395Q35 394 21 387Z";
-    const half=`<g transform="scale(${lower} 1)">
+    return `<g transform="scale(1.07 1)">
         <path d="${leg}" fill="#e7e7ee" stroke="none"/>
         <path d="${foot}" fill="#f5f4fa" stroke="none"/>
       </g>
-      <g transform="scale(${upper} 1)">
+      <g transform="scale(.88 1)">
         <path d="${top}" fill="#e7e7ee" stroke="none"/>
         <path d="${hand}" fill="#f5f4fa" stroke="none"/>
         ${torso}
       </g>
-      <g transform="scale(${lower} 1)">${legs}</g>`;
-    const head=`<g fill="#f3f2f8" stroke="none" transform="scale(${female?".92":"1"} 1)">
+      <g transform="scale(1.07 1)">${legs}</g>`;
+  }
+
+  // A continuous figure in a full-length training suit, with mirrored hit regions.
+  function figure(back,female,stats) {
+    const id=back?"posterior":"anterior";
+    const panels=[];
+    function add(key,d) {
+      const points=stats[key].points;
+      const colour=points?tier(points):"rest";
+      panels.push(`<path data-muscle="${key}" fill="url(#${id}${colour})" d="${d}"><title>${labels[key]} · ${points} pts</title></path>`);
+    }
+    const half=female ? femaleFigure(back,add,panels) : maleFigure(back,add,panels);
+    const head=`<g fill="#f3f2f8" stroke="none" transform="scale(${female?".92 1":".83 .94"})">
       <path d="M-20 31Q-28 24 -24 37L-19 41Q-17 48 -11 52L-11 60Q0 66 11 60L11 52Q17 48 19 41L24 37Q28 24 20 31Q22 7 0 7T-20 31Z"/>
-      <path fill="#c6c6d3" d="${back?"M-21 34Q-29 4 0 6Q30 4 21 34L16 42 11 49Q0 44 -11 49L-17 42Z":"M-20 35Q-30 9 -9 7Q-3 6 14 2L11 7Q30 6 20 35L15 24Q7 27 -12 22L-17 25Z"}"/>
+      <path fill="#c6c6d3" d="${back?"M-21 34Q-29 4 0 6Q30 4 21 34L16 42 11 49Q0 44 -11 49L-17 42Z":"M-20 34Q-26 12 -13 9L-16 6Q-8 8 1 5L13 2L11 6Q25 8 20 34L15 23Q0 22 -12 19L-17 24Z"}"/>
       ${female?'<ellipse cy="9" rx="13" ry="9" fill="#c6c6d3"/>':""}
     </g>`;
     const palettes=[
