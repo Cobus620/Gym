@@ -1754,6 +1754,7 @@ function renderProfileBits() {
   $("#welcome-title").textContent = `Welcome, ${name.split(/\s+/)[0]}`;
   $("#sidebar-name").textContent = name;
   $("#sidebar-avatar").innerHTML = avatarPortrait(equippedAvatar(state.profile));
+  $("#phone-profile .avatar").innerHTML = $("#sidebar-avatar").innerHTML;
   $("#sidebar-rank").textContent = progress.current.name;
   $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
 }
@@ -3021,7 +3022,9 @@ function showTourStep(index) {
   $("#tour-icon").src = nav.querySelector("img").getAttribute("src");
   $("#tour-step").textContent = nav.textContent.trim() + " · " + (index+1) + " / " + TOUR_STEPS.length;
   $("#tour-title").textContent = title;
-  $("#tour-copy").textContent = copy;
+  $("#tour-copy").textContent = index === 0 && phoneScreen?.matches
+    ? "Use the bottom bar for Home, Progress, Nutrition and Shop. Tap More for the other tabs or your avatar for My profile. Replay this tour anytime from your profile."
+    : copy;
   $("#tour-bar").style.width = (index+1)*100/TOUR_STEPS.length + "%";
   $("#tour-back").disabled = index === 0;
   $("#tour-next").textContent = index === TOUR_STEPS.length-1 ? "Finish" : "Next →";
@@ -3057,7 +3060,12 @@ function showView(viewName) {
   paintBackdrop(viewName);
   const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Shop", friends: "Friends", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
-  $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === viewName));
+  $$(".nav-link").forEach(link => {
+    const current = link.dataset.view === viewName;
+    link.classList.toggle("active",current);
+    link.setAttribute("aria-current",current ? "page" : "false");
+  });
+  $("#more-tabs").classList.toggle("active", !primaryTabs.includes(viewName));
   $("#page-title").textContent = names[viewName] || "Overview";
   if (viewName === "progress") renderProgress();
   if (viewName === "level-up") renderLevelUp();
@@ -3073,7 +3081,69 @@ function showView(viewName) {
   else Friends.close();
 }
 
-$$(".nav-link, .user-chip").forEach((button) => button.addEventListener("click", () => showView(button.dataset.view)));
+// Reuse the same navigation labels, icons and view handlers on phones.
+const phoneScreen = window.matchMedia?.("(max-width: 740px)");
+const moreMenu = $("#phone-menu");
+const primaryTabs = ["overview", "progress", "nutrition", "gems"];
+function navigateTo(view) {
+  showView(view);
+  if (phoneScreen?.matches) window.scrollTo({top:0, behavior:"instant"});
+}
+for (const link of $$(".nav-link")) {
+  const view = link.dataset.view;
+  link.addEventListener("click", () => navigateTo(view));
+  if (primaryTabs.includes(view)) {
+    link.dataset.phoneLabel = view === "overview" ? "Home" : link.textContent.trim();
+    continue;
+  }
+  const item = document.createElement("button");
+  item.type = "button";
+  item.dataset.destination = view;
+  item.append(link.querySelector("img").cloneNode(true), link.textContent.trim());
+  item.addEventListener("click", () => {
+    moreMenu.close();
+    navigateTo(view);
+  });
+  $("#phone-links").append(item);
+}
+$(".user-chip").addEventListener("click", () => navigateTo("profile"));
+$("#phone-profile").addEventListener("click", () => navigateTo("profile"));
+$("#more-tabs").addEventListener("click", () => {
+  for (const item of $$("#phone-links button")) {
+    item.setAttribute("aria-current",String(item.dataset.destination === backdrop.dataset.view));
+  }
+  moreMenu.showModal();
+});
+$("#close-more").addEventListener("click", () => moreMenu.close());
+moreMenu.addEventListener("click", event => {
+  if (event.target !== moreMenu) return;
+  const box = moreMenu.getBoundingClientRect();
+  if (event.clientY < box.top || event.clientX < box.left || event.clientX > box.right) moreMenu.close();
+});
+// Keep the install action accessible without crowding the sticky phone header.
+function placeInstallAction() {
+  if (moreMenu.open) moreMenu.close();
+  const install = $("#install-app");
+  if (phoneScreen?.matches) moreMenu.append(install);
+  else $("#open-session").before(install);
+}
+if (phoneScreen?.matches) placeInstallAction();
+phoneScreen?.addEventListener?.("change", placeInstallAction);
+$("#install-app").addEventListener("click", () => { if (moreMenu.open) moreMenu.close(); });
+for (const button of $$("[data-jump]")) {
+  button.addEventListener("click", () => {
+    const target = $(button.dataset.jump);
+    target.setAttribute("tabindex","-1");
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"start"});
+  });
+}
+$("#earn-info").addEventListener("click", event => {
+  const button = event.currentTarget;
+  const open = button.getAttribute("aria-expanded") === "true";
+  button.setAttribute("aria-expanded",String(!open));
+  button.textContent = open ? "How to earn" : "Hide details";
+});
 $("#open-session").addEventListener("click", () => openSession());
 $("#log-selected-day").addEventListener("click", () => openSession(selectedDate));
 $("#create-session-template").addEventListener("click", () => openSession(selectedDate, null, "new-template"));
