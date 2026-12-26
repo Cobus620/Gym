@@ -595,8 +595,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=3", appScriptUrl).href
-  : new URL("./firebase-client.js?v=3", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=4", appScriptUrl).href
+  : new URL("./firebase-client.js?v=4", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -969,6 +969,10 @@ async function getCurrentFirebaseUser(cloud) {
 function firebaseErrorMessage(error) {
   const messages = {
     "auth/email-already-in-use": "That email already has a RISE account. Log in instead.",
+    "auth/invalid-action-code": "This reset code is invalid or already used. Request a new email.",
+    "auth/expired-action-code": "This reset code has expired. Request a new email.",
+    "auth/wrong-password": "The email or password is incorrect.",
+    "auth/user-not-found": "The email or password is incorrect.",
     "auth/invalid-credential": "The email or password is incorrect.",
     "auth/invalid-email": "Enter a valid email address.",
     "auth/network-request-failed": "Could not connect to Firebase. Check your internet connection and try again.",
@@ -990,6 +994,16 @@ function persistAccounts() {
     const obsoleteKey = migrationKey === STORAGE_KEY ? LEGACY_STORAGE_KEY : STORAGE_KEY;
     localStorage.removeItem(obsoleteKey);
   }
+}
+
+// If Firebase registration succeeded but the initial save failed, verify the
+// password again before using it to encrypt a retry of the first save.
+async function registrationUser(cloud,email,password) {
+  const retry = cloud.auth.currentUser?.email?.toLowerCase() === email.toLowerCase();
+  const result = retry
+    ? await cloud.signInWithEmailAndPassword(cloud.auth,email,password)
+    : await cloud.createUserWithEmailAndPassword(cloud.auth,email,password);
+  return result.user;
 }
 
 async function createVault(password, userId) {
@@ -1061,7 +1075,7 @@ async function recoveryKey(code, vault) {
   return window.crypto.subtle.unwrapKey("raw",decodeBytes(vault.recovery),key,"AES-KW","AES-GCM",false,["decrypt"]);
 }
 
-async function recoverHistory(id, saved, password, proof, deviceKey) {
+async function recoverHistory(id, saved, password, proof, deviceKey, resetConfirmed = false) {
   let account;
   if (deviceKey) {
     try { account = await decryptVaultWithKey(deviceKey,saved.vault); } catch { /* try manual proof */ }
@@ -1074,8 +1088,8 @@ async function recoverHistory(id, saved, password, proof, deviceKey) {
       account = await decryptVaultWithKey(previous,saved.vault);
     } catch { throw new Error("That recovery code or previous password could not unlock this history. No data was changed."); }
   }
-  if (!account) throw new Error("Sign-in succeeded. To unlock your history, enter your recovery code or previous password below, or sign in on your remembered device.");
-  if (!window.confirm("Protect your existing history with your new password? This replaces the old recovery code. Save a new code in My profile after login.")) {
+  if (!account) throw new Error("Your login works. To unlock your history once, use your previous password or saved RISE recovery code, or sign in on a remembered device.");
+  if (!resetConfirmed && !window.confirm("Protect your existing history with your new password? This replaces the old recovery code. Save a new code in My profile after login.")) {
     throw new Error("Password update cancelled. Your history is unchanged.");
   }
   const salt = window.crypto.getRandomValues(new Uint8Array(16));
@@ -1216,7 +1230,9 @@ async function restoreRememberedLogin() {
   }
   saved ||= local;
   if (!saved?.vault) throw new Error("Connect once to download your encrypted RISE account.");
-  const decrypted = await decryptVaultWithKey(key, saved.vault);
+  let decrypted;
+  try { decrypted = await decryptVaultWithKey(key, saved.vault); }
+  catch { throw new Error("This device needs a fresh login. Enter your current email and password."); }
   if (isAuthenticated || $("#auth-submit").disabled || localStorage.getItem(REMEMBERED_ACCOUNT_KEY) !== id || authMode !== "login" || $("#recovery-modal").open || $("#profile-modal").open) return;
   cloudRevision = saved.revision ?? null;
   activeAccountId = id;
@@ -1428,38 +1444,17 @@ function updateSyncStatus() {
   showOfflineReadiness();
 }
 
-// Keep both credentials in one form for password managers and recovery.
-function showLoginStep(step) {
-  const emailStep = step === "email";
-  const passwordStep = step === "password";
-  $("#auth-modal").scrollTop = 0;
-  $("#auth-form").dataset.step = step;
-  $("#auth-email").closest(".field").hidden = passwordStep;
-  $("#auth-password").closest(".field").hidden = emailStep;
-  $("#auth-password").required = !emailStep;
-  $("#auth-password").disabled = emailStep;
-  $("#change-email").hidden = !passwordStep;
-  $("#remember-login-field").hidden = emailStep;
-  $("#auth-create-account").hidden = step === "migration" || passwordStep;
-  $("#auth-migrate-account").hidden = !emailStep || !migrationData;
-  $("#auth-note").hidden = emailStep;
-  $("#auth-error").textContent = "";
-  if (step === "migration") return;
-  $("#auth-title").textContent = passwordStep ? "Enter your password" : "Welcome back";
-  $("#auth-description").textContent = passwordStep ? $("#auth-email").value : "Enter your RISE email to continue.";
-  $("#auth-submit-label").textContent = emailStep ? "Continue" : "Log in";
-}
-
 function showAuthModal(mode) {
   authMode = mode;
   const migrating = mode === "migrate";
   $("#auth-form").reset();
   $("#auth-email").required = true;
-  if (migrating) {
-    $("#auth-title").textContent = "Secure your account.";
-    $("#auth-description").textContent = "Add an email and password to encrypt and sync your existing RISE data.";
-    $("#auth-submit-label").textContent = "Secure and continue";
-  }
+  $("#auth-title").textContent = migrating ? "Secure your account" : "Log in to RISE";
+  $("#auth-description").hidden = !migrating;
+  $("#auth-description").textContent = migrating ? "Add an email and password to encrypt and sync your existing RISE data." : "";
+  $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
+  $("#auth-create-account").hidden = migrating;
+  $("#auth-migrate-account").hidden = migrating || !migrationData;
   $("#auth-confirm-field").hidden = !migrating;
   $("#auth-password-confirm").required = migrating;
   $("#auth-password").minLength = migrating ? 8 : 6;
@@ -1467,10 +1462,9 @@ function showAuthModal(mode) {
   $("#unlock-field").hidden = true;
   $("#unlock-secret").value = "";
   $("#auth-submit").disabled = false;
-  $("#auth-note").textContent = "RISE encrypts your training data before syncing. Email resets your login. Save a recovery code in My profile to protect your history.";
+
   $("#auth-password").autocomplete = migrating ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
-  showLoginStep(migrating ? "migration" : "email");
   if (!$("#auth-modal").open) $("#auth-modal").showModal();
 }
 
@@ -3021,7 +3015,7 @@ const TOUR_STEPS = [
   ["gems", "#shop-panel", "Make RISE yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
   ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. Expand Starting strength to review your baseline."],
-  ["profile", "#manage-recovery", "Protect your history", "Create a recovery code in Password & recovery and keep it private. If you forget your password, the email link resets sign-in. Use your code, a trusted signed-in device or your previous password to restore your logs."],
+  ["profile", "#manage-recovery", "Protect your history", "Save a backup code in Password & recovery. Reset password accepts the link from your email. Use a remembered device, your backup code or your previous password to unlock older logs."],
   ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Save before updating. Reset options lets you clear your data."]
 ];
 
@@ -3510,8 +3504,7 @@ const recoveryDialog = $("#recovery-modal");
 const recoveryStatus = $("#recovery-status");
 function openRecovery() {
   $("#reset-email").value = isAuthenticated ? "" : $("#auth-email").value;
-  $("#backup-form").hidden = !isAuthenticated;
-  $("#finish-reset").textContent = isAuthenticated ? "I’ve reset my password · Log in again" : "Log in after reset";
+  resetStage("email");
   $("#backup-code").textContent = "";
   recoveryStatus.textContent = "";
   recoveryDialog.showModal();
@@ -3523,27 +3516,127 @@ recoveryDialog.addEventListener("close", () => {
   $("#backup-form").reset();
   $("#backup-code").textContent = "";
   $("#reset-email-form").reset();
+  resetStage("email");
 });
 function recoveryBusy(busy) {
-  for (const control of recoveryDialog.querySelectorAll("button")) control.disabled = busy;
+  for (const control of recoveryDialog.querySelectorAll("button,input")) control.disabled = busy;
 }
 recoveryDialog.addEventListener("cancel", event => {
   if ($("#recovery-close").disabled) event.preventDefault();
 });
 
+// Only Firebase can verify or consume the email action. Never open a pasted URL.
+function resetActionCode(value) {
+  const text = value.trim();
+  if (/^[A-Za-z0-9_-]+$/.test(text)) return text;
+  let url;
+  try { url = new URL(text); } catch { return ""; }
+  const code = url.searchParams.get("oobCode");
+  return url.protocol === "https:" && url.searchParams.get("mode") === "resetPassword" &&
+    code && /^[A-Za-z0-9_-]+$/.test(code) ? code : "";
+}
+
+let verifiedReset = null;
+function resetStage(stage) {
+  if (stage !== "password") {
+    verifiedReset = null;
+    $("#reset-password-form").reset();
+  }
+  $("#reset-code-form").reset();
+  for (const name of ["email","code","password"]) {
+    $("#reset-" + name + "-form").hidden = name !== stage;
+  }
+  $("#recovery-title").textContent = {email:"Reset password",code:"Check your email",password:"Set a new password"}[stage];
+  $("#backup-form").hidden = !isAuthenticated || stage !== "email";
+  $("#finish-reset").hidden = stage === "password";
+  recoveryStatus.textContent = "";
+}
+
+$("#resend-reset").addEventListener("click", () => {
+  resetStage("email");
+  $("#reset-email").focus();
+});
+$("#have-reset-code").addEventListener("click", () => {
+  if (!$("#reset-email").reportValidity()) return;
+  resetStage("code");
+  $("#reset-code").focus();
+});
+
 $("#reset-email-form").addEventListener("submit",async event => {
   event.preventDefault();
   if ($("#recovery-close").disabled) return;
+  const email = $("#reset-email").value.trim();
   recoveryBusy(true);
   recoveryStatus.textContent = "Requesting reset email…";
   try {
     const cloud = await cloudClient();
-    try { await cloud.sendPasswordResetEmail(cloud.auth,$("#reset-email").value.trim()); }
+    try { await cloud.sendPasswordResetEmail(cloud.auth,email); }
     catch (error) { if (error.code !== "auth/user-not-found") throw error; }
-    recoveryStatus.textContent = "If this address has an account, check your inbox and spam folder. Follow the link, then choose Log in after reset here.";
+    resetStage("code");
+    recoveryStatus.textContent = "If this email has an account, check your inbox and spam folder.";
   } catch (error) {
     recoveryStatus.textContent = firebaseErrorMessage(error);
   } finally { recoveryBusy(false); }
+  if (!$("#reset-code-form").hidden) $("#reset-code").focus();
+});
+
+$("#reset-code-form").addEventListener("submit",async event => {
+  event.preventDefault();
+  if ($("#recovery-close").disabled) return;
+  const code = resetActionCode($("#reset-code").value);
+  if (!code) {
+    recoveryStatus.textContent = "Paste the complete password reset link or its one-time code.";
+    return;
+  }
+  recoveryBusy(true);
+  recoveryStatus.textContent = "Checking code…";
+  try {
+    const cloud = await cloudClient();
+    const email = await cloud.verifyPasswordResetCode(cloud.auth,code);
+    if (email.toLowerCase() !== $("#reset-email").value.trim().toLowerCase()) {
+      throw new Error("This link belongs to a different email. Check the address and try again.");
+    }
+    if (isAuthenticated && (cloud.auth.currentUser?.uid !== activeAccountId ||
+        cloud.auth.currentUser?.email?.toLowerCase() !== email.toLowerCase())) {
+      throw new Error("Use the email for your signed-in account.");
+    }
+    verifiedReset = {code,email};
+    resetStage("password");
+    $("#reset-history-note").textContent = isAuthenticated
+      ? "RISE will reconnect your history on this device. Save a fresh backup code after the reset."
+      : "Use a remembered device or have your previous password or saved RISE recovery code ready to unlock your encrypted history.";
+  } catch (error) {
+    recoveryStatus.textContent = firebaseErrorMessage(error);
+  } finally { recoveryBusy(false); }
+  if (verifiedReset) $("#reset-new").focus();
+});
+
+$("#reset-password-form").addEventListener("submit",async event => {
+  event.preventDefault();
+  if (!verifiedReset || $("#recovery-close").disabled) return;
+  const {code,email} = verifiedReset;
+  const password = $("#reset-new").value;
+  if (password.length < 8 || password !== $("#reset-confirm").value) {
+    recoveryStatus.textContent = "Use at least 8 characters and enter the same password twice.";
+    return;
+  }
+  if (writingVault || uploading || (isAuthenticated && pendingFor(activeAccountId))) {
+    recoveryStatus.textContent = "Wait for your changes to sync before resetting.";
+    return;
+  }
+  recoveryBusy(true);
+  recoveryStatus.textContent = "Saving your new password…";
+  try {
+    const cloud = await cloudClient();
+    await cloud.confirmPasswordReset(cloud.auth,code,password);
+  } catch (error) {
+    if (["auth/expired-action-code","auth/invalid-action-code"].includes(error.code)) resetStage("email");
+    recoveryStatus.textContent = firebaseErrorMessage(error);
+    return;
+  } finally { recoveryBusy(false); }
+  verifiedReset = null;
+  $("#reset-password-form").reset();
+  resumeLogin(email,password);
 });
 
 $("#backup-form").addEventListener("submit",async event => {
@@ -3563,7 +3656,12 @@ $("#backup-form").addEventListener("submit",async event => {
 
 $("#finish-reset").addEventListener("click", () => {
   if (writingVault || uploading) return window.alert("Wait for your save to finish first.");
-  const email = $("#reset-email").value.trim();
+  resumeLogin($("#reset-email").value.trim());
+});
+
+let submittingReset = false;
+function resumeLogin(email, password = "") {
+  const remember = isAuthenticated ? localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === activeAccountId : $("#remember-login").checked;
   recoveryDialog.close();
   if (isAuthenticated) {
     // Retain only a short-lived, account-bound key while Firebase checks the new login.
@@ -3581,32 +3679,27 @@ $("#finish-reset").addEventListener("click", () => {
   }
   showAuthModal("login");
   $("#auth-email").value = email;
-  showLoginStep("recovery");
-  $("#auth-description").textContent = recoverySession
-    ? "Log in with your new password within five minutes to reconnect this device. Leave the recovery field blank."
-    : "Enter the password you set using the email link. On a remembered device you can leave the recovery field blank.";
-  $("#unlock-field").hidden = false;
-  $("#remember-login").checked = false;
-});
+  $("#auth-description").hidden = false;
+  $("#auth-description").textContent = password ? "Password saved. Signing you in…" : "Log in with your new password.";
+  $("#remember-login").checked = remember;
+  if (password) {
+    $("#auth-password").value = password;
+    submittingReset = true;
+    try { $("#auth-form").requestSubmit(); } finally { submittingReset = false; }
+  } else $("#auth-password").focus();
+}
 
-$("#change-email").addEventListener("click", () => {
-  $("#auth-form .password-eye[aria-pressed=true]")?.click();
-  $("#auth-password").value = "";
+$("#auth-email").addEventListener("input", () => {
   $("#unlock-secret").value = "";
   $("#unlock-field").hidden = true;
-  showLoginStep("email");
-  $("#auth-email").focus();
+  $("#auth-error").textContent = "";
 });
 
 $("#auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if ($("#auth-form").dataset.step === "email") {
-    showLoginStep("password");
-    $("#auth-password").focus();
-    return;
-  }
   const email = $("#auth-email").value.trim();
   const password = $("#auth-password").value;
+  const afterReset = submittingReset;
   const confirmation = $("#auth-password-confirm").value;
   const migrating = authMode === "migrate";
   const rememberDevice = $("#remember-login").checked;
@@ -3619,7 +3712,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
   let signedInUser = null;
   let loginCompleted = false;
   if (submitButton.disabled) return;
-  const otherActions = [$("#change-email"),$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
+  const otherActions = [$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
   otherActions.forEach(button => button.disabled = true);
   submitButton.disabled = true;
   try {
@@ -3630,11 +3723,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
         throw new Error("The existing profile could not be found.");
       }
       hydrateState(migrationData);
-      signedInUser = cloud.auth.currentUser;
-      if (!signedInUser || signedInUser.email?.toLowerCase() !== email.toLowerCase()) {
-        const credential = await cloud.createUserWithEmailAndPassword(cloud.auth, email, password);
-        signedInUser = credential.user;
-      }
+      signedInUser = await registrationUser(cloud,email,password);
       await createVault(password, signedInUser.uid);
       migrationData = null;
       migrationKey = null;
@@ -3648,12 +3737,16 @@ $("#auth-form").addEventListener("submit", async (event) => {
         unlocked = await unlockVault(password, saved.vault);
       } catch (error) {
         const id = signedInUser.uid;
-        $("#unlock-field").hidden = false;
         let deviceKey = recoverySession?.id === id ? recoverySession.key : null;
         if (!deviceKey && localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === id) {
           deviceKey = await loadRememberedKey(id).catch(() => null);
         }
-        unlocked = await recoverHistory(id,saved,password,$("#unlock-secret").value,deviceKey);
+        try {
+          unlocked = await recoverHistory(id,saved,password,$("#unlock-secret").value,deviceKey,afterReset);
+        } catch (failure) {
+          $("#unlock-field").hidden = false;
+          throw failure;
+        }
       }
       activeAccountId = signedInUser.uid;
       vaultRecord = saved.vault;
@@ -3696,6 +3789,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
         console.error("Could not clear the incomplete Firebase login.", signOutError);
       }
     }
+    if (afterReset) $("#auth-description").textContent = "Your password was saved. Use the new password to log in.";
     $("#auth-error").textContent = firebaseErrorMessage(error);
   } finally {
     otherActions.forEach(button => button.disabled = false);
@@ -3792,11 +3886,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     if (creatingAccount) {
       const cloud = await cloudClient();
       await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
-      let user = cloud.auth.currentUser;
-      if (!user || user.email?.toLowerCase() !== email.toLowerCase()) {
-        const credential = await cloud.createUserWithEmailAndPassword(cloud.auth, email, password);
-        user = credential.user;
-      }
+      const user = await registrationUser(cloud,email,password);
       await createVault(password, user.uid);
       const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
       if (rememberDevice) {

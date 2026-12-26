@@ -7,6 +7,8 @@ import {
   onAuthStateChanged,
   setPersistence,
   sendPasswordResetEmail,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
   signInWithEmailAndPassword,
   signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
@@ -44,6 +46,8 @@ export {
   serverTimestamp,
   setPersistence,
   sendPasswordResetEmail,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
   signInWithEmailAndPassword,
   signOut
 };

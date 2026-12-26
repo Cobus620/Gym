@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=31" />
+    <link rel="stylesheet" href="styles.css?v=32" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -631,13 +631,25 @@
       <div class="modal-form">
         <div class="modal-top"><span class="modal-kicker">ACCOUNT ACCESS</span><button type="button" class="icon-button" id="recovery-close" aria-label="Close password recovery">×</button></div>
         <h2 id="recovery-title">Reset your password</h2>
-        <p class="modal-intro">Email resets your login. To keep your encrypted history, use a device where you stayed signed in, your saved recovery code or your previous password. Without one of these, your history cannot be unlocked.</p>
         <form id="reset-email-form">
-          <label class="field">ACCOUNT EMAIL<input type="email" autocomplete="email" id="reset-email" required maxlength="254"></label>
+          <label class="field">EMAIL ADDRESS<input type="email" autocomplete="email" id="reset-email" required maxlength="254"></label>
           <button class="button button-primary modal-submit" type="submit">Send reset email</button>
+          <button class="text-button" type="button" id="have-reset-code">I already have a link or code</button>
         </form>
-        <p class="privacy-note">Choose a new password using the link, then return here. Check your spam folder if the email is missing.</p>
-        <button type="button" id="finish-reset" class="button button-secondary full-button">Log in after reset</button>
+        <form id="reset-code-form" hidden>
+          <p class="modal-intro">Copy the reset link from your email and paste it here. You can also enter just the code from the link.</p>
+          <label class="field">RESET LINK OR CODE<input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
+          <button class="button button-primary modal-submit" type="submit">Verify code</button>
+          <button class="text-button" type="button" id="resend-reset">Request a new email</button>
+        </form>
+        <form id="reset-password-form" hidden>
+          <label class="field">NEW PASSWORD<input type="password" id="reset-new" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+          <label class="field">CONFIRM PASSWORD<input type="password" id="reset-confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+          <p class="privacy-note" id="reset-history-note">Use a device where you stayed signed in. Otherwise, unlocking your encrypted history requires your previous password or saved RISE recovery code.</p>
+          <button class="button button-primary modal-submit" type="submit">Save new password</button>
+        </form>
+        <p id="recovery-status" role="status"></p>
+        <button type="button" id="finish-reset" class="text-button">Already reset in your browser? Log in</button>
         <form id="backup-form" hidden>
           <h3>Protect your history</h3>
           <p class="privacy-note">Before you forget your password, save a recovery code somewhere private. A new code replaces your previous one after syncing.</p>
@@ -645,30 +657,28 @@
           <button class="button button-secondary modal-submit" type="submit">Create recovery code</button>
           <output id="backup-code"></output>
         </form>
-        <p id="recovery-status" role="status"></p>
       </div>
     </dialog>
 
     <dialog class="modal setup-screen" id="auth-modal" aria-labelledby="auth-title">
       <form class="modal-form" id="auth-form">
         <div class="modal-top"><div class="modal-logo">R</div>
-          <button type="button" class="text-button" id="change-email" hidden>← Change email</button>
         </div>
         <p class="eyebrow"><span class="status-dot"></span> RISE ACCOUNT ACCESS</p>
         <button type="button" class="button button-primary app-update" hidden>Update app</button>
-        <h2 id="auth-title">Welcome back.</h2>
+        <h2 id="auth-title">Log in to RISE</h2>
         <p class="modal-intro" id="auth-description">Use the same email and password on your computer and phone.</p>
         <label class="field" for="auth-email">EMAIL ADDRESS<input id="auth-email" name="email" type="email" maxlength="254" autocomplete="username" required /></label>
-        <label class="field" for="auth-password">ACCOUNT PASSWORD<input id="auth-password" name="password" type="password" minlength="6" maxlength="128" autocomplete="current-password" required /></label>
-        <button type="button" class="text-button" id="forgot-password">Forgot password?</button>
-        <label class="field" id="unlock-field" for="unlock-secret" hidden>RECOVERY CODE OR PREVIOUS PASSWORD<input id="unlock-secret" type="password" autocomplete="off" maxlength="256"></label>
+        <label class="field" for="auth-password">PASSWORD<input id="auth-password" name="password" type="password" minlength="6" maxlength="128" autocomplete="current-password" required /></label>
+        <button type="button" class="text-button" id="forgot-password">Reset password</button>
+        <label class="field" id="unlock-field" for="unlock-secret" hidden>PREVIOUS PASSWORD OR SAVED RISE RECOVERY CODE<input id="unlock-secret" type="password" autocomplete="off" maxlength="256"></label>
         <label class="remember-device" id="remember-login-field"><input id="remember-login" name="rememberLogin" type="checkbox" /><span>Keep me logged in for offline access on this device</span></label>
         <label class="field auth-confirm-field" id="auth-confirm-field" for="auth-password-confirm" hidden>CONFIRM NEW PASSWORD<input id="auth-password-confirm" name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" /></label>
         <div class="modal-error" id="auth-error" role="alert"></div>
         <button class="button button-primary modal-submit" id="auth-submit" type="submit"><span id="auth-submit-label">Log in</span><span>→</span></button>
         <button class="button button-secondary modal-submit auth-create-account" id="auth-create-account" type="button">Create a new account</button>
         <button class="button button-secondary modal-submit auth-create-account" id="auth-migrate-account" type="button" hidden>Secure existing data</button>
-        <p class="privacy-note" id="auth-note">RISE encrypts your training data before syncing. Save a recovery code under My profile to protect your history.</p>
+
       </form>
     </dialog>
 
@@ -764,6 +774,6 @@
     <script src="./nutrition.js?v=11"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=43"></script>
+    <script src="./app.js?v=44"></script>
   </body>
 </html>

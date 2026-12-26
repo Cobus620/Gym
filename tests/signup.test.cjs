@@ -44,25 +44,33 @@ test("signup blocks invalid pages and rechecks previous steps before saving", ()
   assert.equal(ctx.setupPage,1);
 });
 
-test("login asks for email before password and keeps recovery and migration available", () => {
+test("login shows both credentials and keeps migration separate", () => {
   const fields = {};
-  const $ = id => fields[id] ??= {dataset:{}, closest(){return this;}};
-  const source = app.slice(app.indexOf("function showLoginStep"),app.indexOf("function showAuthModal"));
-  const show = vm.runInNewContext(source+"showLoginStep",{$,migrationData:{}});
-  $("#auth-email").value = "test@example.invalid";
-  show("email");
-  assert.equal($("#auth-password").disabled,true);
-  assert.equal($("#auth-migrate-account").hidden,false);
-  show("password");
-  assert.equal($("#auth-password").required,true);
-  assert.equal($("#auth-password").disabled,false);
-  assert.equal($("#auth-email").hidden,true);
-  assert.equal($("#auth-description").textContent,$("#auth-email").value);
-  for(const step of ["recovery","migration"]){
-    show(step);
-    assert.equal($("#auth-email").hidden,false);
-    assert.equal($("#auth-password").hidden,false);
-    assert.equal($("#auth-password").required,true);
+  const $ = id => fields[id] ??= {reset(){},showModal(){}};
+  const source = app.slice(app.indexOf("function showAuthModal"),app.indexOf("function getSessionsOn"));
+  const show = vm.runInNewContext(source+";showAuthModal",{$,migrationData:{}});
+  show("login");
+  assert.equal($("#auth-submit-label").textContent,"Log in");
+  assert.equal($("#auth-confirm-field").hidden,true);
+  assert.equal($("#forgot-password").hidden,false);
+  assert.equal($("#unlock-field").hidden,true);
+  const html = fs.readFileSync(require.resolve("../index.html"),"utf8");
+  for (const field of ["email","password"]) {
+    const label = html.match(new RegExp('<label [^>]*for="auth-'+field+'"[^>]*>.*?</label>'))[0];
+    assert.doesNotMatch(label,/hidden|disabled/);
+  }
+  show("migrate");
+  assert.equal($("#auth-confirm-field").hidden,false);
+  assert.equal($("#forgot-password").hidden,true);
+});
+
+test("reset accepts Firebase password codes and links only for the reset action", () => {
+  const source = app.slice(app.indexOf("function resetActionCode"),app.indexOf("let verifiedReset"));
+  const parse = vm.runInNewContext(source+"resetActionCode",{URL});
+  assert.equal(parse("  Sample_123-AB "),"Sample_123-AB");
+  assert.equal(parse("https://example.invalid/__/auth/action?mode=resetPassword&oobCode=Sample_123-AB&lang=en"),"Sample_123-AB");
+  for (const text of ["","https://example.invalid/?mode=verifyEmail&oobCode=test","http://example.invalid/?mode=resetPassword&oobCode=x","https://example.invalid/?mode=resetPassword","not a code"]) {
+    assert.equal(parse(text),"");
   }
 });
 
@@ -79,4 +87,18 @@ test("Get started opens signup and can return to an existing draft", () => {
   events["#get-startedclick"]();
   events["#get-startedclick"]();
   assert.equal(starts,1);
+});
+
+test("a signup retry verifies the password before encrypting a new profile", async () => {
+  const source = app.slice(app.indexOf("async function registrationUser"),app.indexOf("async function createVault"));
+  const register = vm.runInNewContext(source+"registrationUser");
+  const email = "tester@example.invalid";
+  const user = {email};
+  const cloud = {auth:{currentUser:user},signInWithEmailAndPassword:async (_,address,password)=>{
+    assert.equal(address,email);
+    if(password!=="test-secret") throw new Error("invalid credential");
+    return {user};
+  }};
+  await assert.rejects(register(cloud,email,"wrong"),/invalid credential/);
+  assert.equal(await register(cloud,email,"test-secret"),user);
 });

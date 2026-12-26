@@ -1336,8 +1336,7 @@ dialog.setup-screen {
 #profile-modal.setup-screen #avatar-count, .recent-panel[hidden] { display:none !important; }
 #profile-modal.setup-screen .avatar-picker { max-height:none; }
 #auth-form .button { margin-top:12px; }
-#auth-form > .field ~ .field { margin-top:0; }
-#auth-form :is(#unlock-field,#auth-confirm-field), #auth-form[data-step="migration"] .password-field { margin-top:16px; }
+#auth-title { margin-bottom:22px; }
 #auth-form #forgot-password { margin-top:4px; }
 #auth-form #auth-create-account { justify-content:center; }
 :is(#setup-welcome,#setup-complete) .modal-form { max-width:500px; text-align:center; }
@@ -1360,3 +1359,11 @@ dialog.setup-screen {
 @media (max-width:600px) {
   dialog.setup-screen { background-image:linear-gradient(#09080c99,#0b090ef5 34% 74%,#09080c99),url("./backgrounds/Red-Clean.webp"); }
 }
+
+#recovery-modal [hidden] { display:none !important; }
+#recovery-modal .field + .field { margin-top:16px; }
+#recovery-modal .modal-submit { margin-top:18px; min-height:46px; justify-content:center; }
+#recovery-modal .text-button { min-height:44px; margin-top:6px; text-align:left; }
+#recovery-modal .modal-intro { font-size:1rem; }
+#recovery-status:empty { display:none; }
+#recovery-status { overflow-wrap:anywhere; }
