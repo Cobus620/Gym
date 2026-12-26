@@ -80,7 +80,7 @@ const MuscleMap = (() => {
     const panels=[];
     const add=(key,d)=>panels.push([key,d]);
     const upper=female?'scale(.87 1)':'scale(1.025 1)';
-    const upperOutline="M0 34H12L13 51Q24 59 45 62Q67 61 68 93Q76 111 74 132Q86 144 87 178L95 192 94 202 89 210 80 208 76 201 76 193 73 186 73 179Q56 154 58 136Q49 122 46 106Q30 143 32 165L0 176Z";
+    const upperOutline="M0 34H12L13 51Q24 59 45 62Q67 61 68 93Q76 111 74 132Q86 144 87 178L73 179Q56 154 58 136Q49 122 46 106Q30 143 32 165L0 176Z";
     const legOutline="Q46 210 39 246L31 286Q32 300 35 310Q37 327 28 361L29 372 39 383 39 391 34 395 13 395 10 390 13 366Q12 348 8 331Q4 313 10 292L6 255Q3 222 0 214Z";
     add("traps","M3 42L12 49Q16 56 42 63L30 69 13 67Z");
     add("side","M41 64Q64 57 68 93Q64 91 57 99Q57 78 41 64Z");
@@ -120,17 +120,47 @@ const MuscleMap = (() => {
     }
     const legs=panels.map(part).join("");
     const trim="#8da6bf";
-    const half=`<g transform="${upper}"><path d="${upperOutline}"/>${torso}
-      <g pointer-events="none">
-        <path d="M73 181L87 177 88 183 75 187Z M77 190L87 186 93 193 87 200 79 199Z" fill="#485b71"/>
-        <path d="M80 201L82 207M85 202L86 209M90 200L90 205M73 181L86 177" stroke="${trim}" fill="none" stroke-width=".85"/>
-      </g></g>
+    const glove=`<g pointer-events="none" stroke-linejoin="round" stroke-width=".95">
+      <g transform="${back?"":"translate(166 0) scale(-1 1)"}">
+      <path fill="#1c2c42" d="M${back?"75 182L86 179":"79 178L90 182"}Q88 184 92 187Q96 191 96 197L95 208Q94 211 92 209L91 203L91 214Q90 217 88 215L87 204L86 216Q84 219 82 216L82 203L81 212Q79 215 77 212L76 202L75 197Q72 202 70 201Q68 200 70 196L73 188Z"/>
+      ${back?`<path fill="url(#${id}alloy)" d="M76 188L87 185L93 191L93 197L88 199L82 198L77 196Z"/>
+      <path d="M79 191L86 189L90 193L84 195Z" fill="#23364b"/>`
+      :`<path fill="#435971" d="M76 188L85 185L93 191L89 198L79 197Z"/>
+      <path fill="url(#${id}alloy)" d="M69 199L73 189Q77 184 81 188L83 194L78 199L75 196L72 201Z"/>
+      <path d="M83 191L90 193M84 194L89 196" stroke="#0c1c2d"/>`}
+      <path d="M78 200L80 201 80 206 78 205Z M83 201H86V208H83Z M88 201L90 200 91 206 89 207Z M92 199L95 198 94 203 93 204Z" fill="#7c96b0" stroke-width=".55"/>
+      <path stroke="#58748e" d="M79 208V211M84 210V215M89 209L90 213M94 205V207" stroke-linecap="round" fill="none"/>
+      </g>
+      <path fill="url(#${id}alloy)" d="M72 180L87 176L89 182L74 186Z"/>
+      <path d="M75 182L86 179" stroke="#0b1a2b" stroke-width="1.7"/>
+      <path d="M77 181.5L83 180" stroke="#83edff" stroke-width="1.15"/>
+    </g>`;
+    const half=`<g transform="${upper}"><path d="${upperOutline}"/>${torso}${glove}</g>
       <g transform="scale(${female?1.09:1} 1)"><path d="M0 170L${female?24:31} 154 36 179${legOutline}"/>
       <path d="M0 165L${female?24:31} 152 32 161 0 175Z" fill="#3d5064"/>${legs}
       <g pointer-events="none">
         <path d="M0 168L9 166 7 176 0 179Z M12 289L21 282 31 289 26 298 16 298Z M13 368L28 364 29 373 38 385 34 388 13 386Z" fill="#445c72"/>
         <path d="M15 290L21 287 28 290M15 374L27 372M16 378L30 376M18 382L32 380M12 389L37 391" fill="none" stroke="${trim}" stroke-width="1.1"/>
       </g></g>`;
+    const helmet=`<g transform="scale(${female ? .93 : 1} 1)" stroke-width="1" pointer-events="none">
+      <path d="M-12 35L-10 50L0 59L10 50L12 35Z" fill="#141f2d"/>
+      <path d="M-8 46L0 51L8 46M-7 50L0 55L7 50" fill="none" stroke="#50677b"/>
+      <path d="M-18 22Q-18 3 0 3T18 22L16 35L8 46Q0 50 -8 46L-16 35Z" fill="url(#${id}alloy)"/>
+      <path d="M-15 13Q0 -3 15 13Q11 11 6 18H-6Q-11 11 -15 13Z" fill="#243952"/>
+      <path d="M-8 6Q0 2 8 6L4 15L0 17L-4 15Z" fill="url(#${id}alloy)"/>
+      <path d="M-16 21L-20 23V31L-15 35L-13 27Z M16 21L20 23V31L15 35L13 27Z" fill="#425b77"/>
+      ${back?`<path fill="#101e30" d="M-16 19L0 24L16 19L14 30L9 34H-9L-14 30Z"/>
+        <path fill="url(#${id}alloy)" d="M-13 22L0 26L13 22L11 28L0 32L-11 28Z"/>
+        <path d="M-10 34H10L7 44H-7Z" fill="#233449"/>
+        <path d="M-7 37H7M-6 40H6" stroke="#7590a7"/><path d="M-4 28H4" stroke="#91f9ff" stroke-width="1.5"/>`
+      :`<path d="M-17 18Q0 14 17 18L15 28L7 34L0 31L-7 34L-15 28Z" fill="#061425"/>
+        <path d="M-15 20L0 23L15 20L12 25L0 29L-12 25Z" stroke="none" fill="url(#${id}glass)"/>
+        <path d="M-13 21L0 24L13 21" stroke="#e6ffff" fill="none"/>
+        <path d="M-16 30L-10 32L-6 39L-8 44L-15 36Z M16 30L10 32L6 39L8 44L15 36Z" fill="#304961"/>
+        <path d="M-8 37L-4 31L0 29L4 31L8 37L5 45H-5Z" fill="url(#${id}alloy)"/>
+        <path d="M-5 36L0 34L5 36L3 40H-3Z" fill="#0b1b2c"/>
+        <path d="M-3 43H3" stroke="#c0e9ff"/>`}
+    </g>`;
     const palettes=[
       ["61301e","ce8c48","e9b977","a05c2b","61301e"],
       ["782514","f26832","ffd6a0","d94c24","812d19"],
@@ -154,13 +184,12 @@ const MuscleMap = (() => {
         <path d="M0 0H17L13 13Z M13 13L24 6V22Z" fill="#3932b7" opacity=".35"/>
         <path d="M0 19L13 13 17 0M0 0L13 13 24 6" stroke="white" fill="none" stroke-width=".6"/>
       </pattern>
-      <linearGradient id="${id}visor"><stop stop-color="#263448"/><stop offset=".48" stop-color="#819bb4"/><stop offset="1" stop-color="#283648"/></linearGradient>
+      <linearGradient id="${id}alloy" x2="90%" y2="35%"><stop stop-color="#344860"/><stop offset=".26" stop-color="#94b2cb"/><stop offset=".55" stop-color="#546f8b"/><stop offset=".85" stop-color="#273951"/><stop offset="1" stop-color="#66849d"/></linearGradient>
+      <linearGradient id="${id}glass" x2="0" y2="1"><stop stop-color="#0889ca"/><stop offset=".5" stop-color="#83ffff"/><stop offset="1" stop-color="#1171b4"/></linearGradient>
       </defs>
       <g fill="#202e41" stroke="#070e18" stroke-width="1.35" stroke-linejoin="round">
         <g>${half}</g><g transform="scale(-1 1)">${half}</g>
-        <path d="M-17 19Q-16 4 0 4Q16 4 17 19L15 36 7 47H-7L-15 36Z" fill="url(#${id}visor)"/>
-        <path d="M-11 10L-6 19H6L11 10 M-16 31L-9 37 -6 45H6L9 37 16 31" stroke="#142030" fill="none"/>
-        ${back?'<path d="M-13 29L0 34 13 29 9 39H-9Z"/>':'<path d="M-17 19L0 24 17 19 14 31 0 37 -14 31Z" fill="#06111c"/><path d="M-13 25L-2 28M13 25L2 28" stroke="#91f9ff" stroke-width="2"/>'}
+        ${helmet}
       </g></svg>`;
   }
 
