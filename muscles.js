@@ -164,7 +164,7 @@ const MuscleMap = (() => {
     const panels=[];
     function add(key,d) {
       const points=stats[key].points;
-      const colour=points?tier(points):"rest";
+      const colour=tier(points);
       panels.push(`<path data-muscle="${key}" fill="url(#${id}${colour})" d="${d}"><title>${labels[key]} · ${points} pts</title></path>`);
     }
     const half=female ? femaleFigure(back,add,panels) : maleFigure(back,add,panels);
@@ -178,8 +178,8 @@ const MuscleMap = (() => {
       ["99b9d0","d5ecfb"],["e9ac27","ffde6b"],["31bfb4","7fe7db"]
     ];
     return `<svg viewBox="-102 -3 204 404" aria-hidden="true">
-      <defs>${[...palettes,["b6b8ca","d8d8e5"]].map(([shadow,light],i)=>
-        `<linearGradient id="${id}${i===palettes.length?"rest":i}" x2=".22" y2="1">
+      <defs>${palettes.map(([shadow,light],i)=>
+        `<linearGradient id="${id}${i}" x2=".22" y2="1">
         <stop stop-color="#${light}"/><stop offset="1" stop-color="#${shadow}"/></linearGradient>`).join("")}</defs>
       <g stroke="#ffffff" stroke-opacity=".64" stroke-width="1" stroke-linejoin="round">
         ${half}<g transform="scale(-1 1)">${half}</g>${head}
@@ -204,7 +204,7 @@ const MuscleMap = (() => {
         const [material,,color]=stages[tier(stats[key].points)];
         return `<button type="button" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
       }).join("")}</div></div></div>
-      <details><summary>How muscles level up</summary><p>Grey marks muscles with no logged sets. Your first set reveals the Wood colour. Each logged set gives 2 points to primary muscles and 1 to supporting muscles. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
+      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each logged set gives 2 points to primary muscles and 1 to supporting muscles. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
       <p>These levels track exercise history. They don’t measure muscle size or strength and never affect your rank.</p></details>`;
     function select(key) {
       selected=key;
