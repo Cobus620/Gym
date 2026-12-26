@@ -1419,7 +1419,7 @@ function hydrateState(account) {
   switchShop("see-portraits");
   $("#collection-info").textContent="";
   $("#see-owned").textContent="My items";
-  for (const id of ["gem-balance","gem-today","gem-totals"]) $("#"+id).textContent = "";
+  for (const id of ["phone-balance","gem-balance","gem-today","gem-totals"]) $("#"+id).textContent = "";
   hideGemReward();
   clearBadges();
   $("#shop-note").textContent = "";
@@ -2071,6 +2071,8 @@ function renderGems() {
   const {amounts,earned,spent,balance} = wallet(state.sessions,state.profile,today);
   const daily = amounts.find(([date]) => date === today)?.[1] || 0;
   $("#gem-balance").textContent = "◆ " + balance;
+  $("#phone-balance").textContent = balance.toLocaleString();
+  $("#phone-shop").setAttribute("aria-label", "Shop · " + balance + " gems");
   const sets = (daily-(daily>=3*GEMS_PER_SET ? DAILY_BONUS : 0))/GEMS_PER_SET;
   renderBadges(today);
   $("#gem-today").textContent = sets + (sets===1?" set":" sets") + " today · " + daily + " gems earned";
@@ -2294,6 +2296,23 @@ function renderGoals() {
   }).join("");
 }
 
+// Calendar dates are local. Use calendar arithmetic across month and year boundaries.
+function weekFor(key) {
+  const start = dateFromKey(key);
+  start.setDate(start.getDate() - (start.getDay()+6)%7);
+  const end = new Date(start);
+  end.setDate(end.getDate()+6);
+  return [localDate(start),localDate(end)];
+}
+
+function selectTrainingDate(key) {
+  selectedDate = key;
+  const date = dateFromKey(key);
+  visibleMonth = new Date(date.getFullYear(),date.getMonth(),1);
+  renderCalendar();
+  renderSelectedDay();
+}
+
 function renderCalendar() {
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
@@ -2312,6 +2331,10 @@ function renderCalendar() {
   $("#n-days").replaceChildren();
   const today = localDate(new Date());
   const calendar = $("#calendar-days");
+  const [monday,sunday] = weekFor(selectedDate);
+  const shortDay = {day:"numeric",month:"short"};
+  $("#week-range").textContent = formatDate(monday,monday.slice(0,7) === sunday.slice(0,7) ? {day:"numeric"} : shortDay)
+    + " – " + formatDate(sunday,shortDay);
   calendar.innerHTML = "";
   for (let index = 0; index < 42; index += 1) {
     const date = new Date(start);
@@ -2335,16 +2358,10 @@ function renderCalendar() {
     ].filter(Boolean);
     button.setAttribute("aria-label", `${formatDate(key)}${labels.length ? `, ${labels.join(", ")}` : ""}`);
     button.setAttribute("aria-pressed", String(key === selectedDate));
-    button.addEventListener("click", () => {
-      selectedDate = key;
-      if (date.getMonth() !== visibleMonth.getMonth() || date.getFullYear() !== visibleMonth.getFullYear()) {
-        visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-      }
-      renderCalendar();
-      renderSelectedDay();
-    });
-    calendar.appendChild(button);
     const nutritionDay = button.cloneNode(true);
+    if (key >= monday && key <= sunday) button.classList.add("in-week");
+    button.addEventListener("click", () => selectTrainingDate(key));
+    calendar.appendChild(button);
     nutritionDay.addEventListener("click", () => Nutrition.go(key));
     $("#n-days").appendChild(nutritionDay);
   }
@@ -2901,6 +2918,7 @@ function openSession(date = selectedDate, template = null, mode = "log") {
     $("#profile-modal").showModal();
     return;
   }
+  $("#session-tips").setAttribute("aria-expanded","false");
   sessionMode = mode;
   editingTemplateId = mode === "edit-template" && template ? template.id : null;
   draftExercises = [];
@@ -2931,6 +2949,7 @@ function openSession(date = selectedDate, template = null, mode = "log") {
   $("#session-error").textContent = "";
   renderDraftExercises();
   $("#session-modal").showModal();
+  $("#session-modal").scrollTop = 0;
 }
 
 function renderSessionTemplateOptions() {
@@ -3064,8 +3083,11 @@ function showTourStep(index) {
   $("#tour-step").textContent = nav.textContent.trim() + " · " + (index+1) + " / " + TOUR_STEPS.length;
   $("#tour-title").textContent = title;
   $("#tour-copy").textContent = index === 0 && phoneScreen?.matches
-    ? "Use the bottom bar for Home, Progress, Nutrition and Shop. Tap More for the other tabs or your avatar for My profile. Replay this tour anytime from your profile."
+    ? "Tap + to log a session, the gem balance for Shop or your avatar for Profile. More opens your other tabs, including saved routines."
     : copy;
+  if (phoneScreen?.matches && selector === ".calendar-panel") {
+    $("#tour-copy").textContent = "Pick a day or use the arrows to change weeks. Month shows the full calendar and colour key. The centre shows workouts or rest, the ring shows nutrition.";
+  }
   $("#tour-bar").style.width = (index+1)*100/TOUR_STEPS.length + "%";
   $("#tour-back").disabled = index === 0;
   $("#tour-next").textContent = index === TOUR_STEPS.length-1 ? "Finish" : "Next →";
@@ -3108,6 +3130,9 @@ function showView(viewName) {
   });
   $("#more-tabs").classList.toggle("active", !primaryTabs.includes(viewName));
   $("#page-title").textContent = names[viewName] || "Overview";
+  if (viewName === "overview" && phoneScreen?.matches && $("#home-calendar").dataset.range === "week" && state.profile) {
+    selectTrainingDate(selectedDate);
+  }
   if (viewName === "progress") renderProgress();
   if (viewName === "level-up") renderLevelUp();
   if (viewName === "saved-sessions") renderSavedSessions();
@@ -3125,7 +3150,7 @@ function showView(viewName) {
 // Reuse the same navigation labels, icons and view handlers on phones.
 const phoneScreen = window.matchMedia?.("(max-width: 740px)");
 const moreMenu = $("#phone-menu");
-const primaryTabs = ["overview", "progress", "nutrition", "gems"];
+const primaryTabs = ["overview", "progress", "nutrition"];
 function navigateTo(view) {
   showView(view);
   if (phoneScreen?.matches) window.scrollTo({top:0, behavior:"instant"});
@@ -3161,15 +3186,25 @@ moreMenu.addEventListener("click", event => {
   const box = moreMenu.getBoundingClientRect();
   if (event.clientY < box.top || event.clientX < box.left || event.clientX > box.right) moreMenu.close();
 });
-// Keep the install action accessible without crowding the sticky phone header.
-function placeInstallAction() {
+// Move the real log control so keyboard access and tour targets follow the layout.
+function placePhoneActions() {
   if (moreMenu.open) moreMenu.close();
   const install = $("#install-app");
-  if (phoneScreen?.matches) moreMenu.append(install);
-  else $("#open-session").before(install);
+  const log = $("#open-session");
+  if (phoneScreen?.matches) {
+    moreMenu.append(install);
+    $('.nav-link[data-view="nutrition"]').before(log);
+    if (isAuthenticated && state.profile && $("#home-calendar").dataset.range === "week") {
+      selectTrainingDate(selectedDate);
+    }
+  } else {
+    $(".topbar-right").append(log);
+    log.before(install);
+  }
 }
-if (phoneScreen?.matches) placeInstallAction();
-phoneScreen?.addEventListener?.("change", placeInstallAction);
+if (phoneScreen?.matches) placePhoneActions();
+phoneScreen?.addEventListener?.("change", placePhoneActions);
+$("#phone-shop").addEventListener("click", () => navigateTo("gems"));
 $("#install-app").addEventListener("click", () => { if (moreMenu.open) moreMenu.close(); });
 for (const button of $$("[data-jump]")) {
   button.addEventListener("click", () => {
@@ -3185,7 +3220,27 @@ $("#earn-info").addEventListener("click", event => {
   button.setAttribute("aria-expanded",String(!open));
   button.textContent = open ? "How to earn" : "Hide details";
 });
+$("#session-tips").addEventListener("click", event => {
+  const button = event.currentTarget;
+  button.setAttribute("aria-expanded",String(button.getAttribute("aria-expanded") !== "true"));
+});
 $("#open-session").addEventListener("click", () => openSession());
+$("#calendar-range").addEventListener("click", () => {
+  const calendar = $("#home-calendar");
+  const expanded = calendar.dataset.range === "week";
+  calendar.dataset.range = expanded ? "month" : "week";
+  $("#calendar-range").textContent = expanded ? "Week" : "Month";
+  $("#calendar-range").setAttribute("aria-expanded",String(expanded));
+  selectTrainingDate(selectedDate);
+});
+$("#jump-today").addEventListener("click", () => selectTrainingDate(localDate(new Date())));
+for (const [id,delta] of [["#week-prev",-7],["#week-next",7]]) {
+  $(id).addEventListener("click", () => {
+    const date = dateFromKey(selectedDate);
+    date.setDate(date.getDate()+delta);
+    selectTrainingDate(localDate(date));
+  });
+}
 $("#log-selected-day").addEventListener("click", () => openSession(selectedDate));
 $("#create-session-template").addEventListener("click", () => openSession(selectedDate, null, "new-template"));
 $("#saved-sessions-list").addEventListener("click", async (event) => {

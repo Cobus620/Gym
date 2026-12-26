@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#100d12" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=32" />
+    <link rel="stylesheet" href="styles.css?v=33" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -118,10 +118,13 @@
           <button class="phone-only" id="phone-profile" type="button" aria-label="My profile"><span class="avatar"></span></button>
           <div class="breadcrumb"><span>RISE</span><span class="crumb-slash">/</span><strong id="page-title">Overview</strong></div>
           <div class="topbar-right">
+            <button class="phone-only" id="phone-shop" type="button" aria-label="Open shop">
+              <img src="tab-gems.svg" width="21" height="21" alt=""><span id="phone-balance"></span>
+            </button>
             <span class="today-label" id="today-label"></span>
         <button type="button" class="button button-primary app-update" hidden>Update app</button>
             <button class="button button-secondary install-app-button" id="install-app" type="button" hidden>Install app</button>
-            <button class="button button-primary top-log-button" id="open-session"><span>＋</span> Log session</button>
+            <button class="button button-primary top-log-button" id="open-session"><span aria-hidden="true">＋</span><span class="log-label">Log session</span></button>
           </div>
         </header>
         <div class="sync-status" id="sync-status" role="status" hidden></div>
@@ -162,7 +165,14 @@
           </section>
 
           <div class="dashboard-grid">
-            <section class="panel calendar-panel">
+            <section class="panel calendar-panel" id="home-calendar" data-range="week">
+              <div class="phone-only week-tools">
+                <button type="button" id="week-prev" aria-label="Previous week">‹</button>
+                <strong id="week-range" aria-live="polite"></strong>
+                <button type="button" id="week-next" aria-label="Next week">›</button>
+                <button type="button" id="jump-today">Today</button>
+                <button type="button" id="calendar-range" aria-expanded="false" aria-controls="calendar-days">Month</button>
+              </div>
               <div class="panel-heading">
                 <div><h2>Training calendar</h2></div>
                 <div class="calendar-controls">
@@ -289,7 +299,7 @@
             <div><p class="eyebrow"><span class="status-dot"></span> DAILY FOOD LOG</p><h1>Nutrition</h1></div>
             <div class="n-line">
               <button class="n-link" data-n="today">Today</button>
-              <label class="field">LOG DATE<input id="nutrition-date" type="date" required></label>
+              <label class="field"><span class="wide-caption">LOG DATE</span><input aria-label="Log date" id="nutrition-date" type="date" required></label>
             </div>
           </div>
           <nav class="phone-only phone-jumps" aria-label="Nutrition sections">
@@ -719,8 +729,10 @@
         <div class="modal-top"><span class="modal-kicker">TRAINING LOG</span><button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button></div>
         <p class="eyebrow"><span class="status-dot"></span> MAKE IT COUNT</p>
         <h2>Log a session.</h2>
-        <p class="modal-intro">Choose an exercise and log your sets. Cardio duration is in minutes; distance activities can also be logged by kilometres alone. Flutter kicks, planks, side planks and dead hangs use seconds.</p>
-        <label class="field date-field" id="session-template-picker-field">LOAD A SAVED SESSION
+        <button type="button" class="phone-only text-button" id="session-tips" aria-expanded="false" aria-controls="logging-tips">How to log sets</button>
+        <p class="modal-intro" id="logging-tips">Choose an exercise and log your sets. Cardio duration is in minutes; distance activities can also be logged by kilometres alone. Flutter kicks, planks, side planks and dead hangs use seconds.</p>
+        <div class="session-context">
+        <label class="field date-field" id="session-template-picker-field"><span class="wide-caption">LOAD A SAVED SESSION</span><span class="phone-only">ROUTINE</span>
           <select id="session-template-picker" name="savedSession">
             <option value="">Start with a blank session</option>
           </select>
@@ -729,6 +741,7 @@
           <input id="session-template-name" name="templateName" type="text" maxlength="60" placeholder="e.g. Upper body A" />
         </label>
         <label class="field date-field" id="session-date-field">SESSION DATE<input id="session-date" name="date" type="date" required /></label>
+        </div>
         <div class="exercise-entry">
           <label class="field">SEARCH EXERCISES<input id="exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
           <label class="field">EXERCISE
@@ -777,6 +790,6 @@
     <script src="./nutrition.js?v=11"></script>
     <script src="./friends.js?v=2"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=45"></script>
+    <script src="./app.js?v=46"></script>
   </body>
 </html>
