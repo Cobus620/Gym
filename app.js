@@ -1867,7 +1867,7 @@ function renderStrengthProgression() {
   const current = prs.length ? Math.max(...prs.map((entry) => entry.value)) : baseline.value;
   const delta = current - baseline.value;
   const pct = baseline.value > 0 ? (delta / baseline.value) * 100 : 0;
-  summary.innerHTML = `<div class="progression-summary-row"><span>BASELINE</span><strong>${baseline.value.toFixed(preset.metric === "kg" ? 1 : 0)}</span><span>${preset.unit}</span></div><div class="progression-summary-row"><span>CURRENT BEST</span><strong>${current.toFixed(preset.metric === "kg" ? 1 : 0)}</span><span>${preset.unit}</span></div><div class="progression-summary-row progression-summary-gain"><span>IMPROVEMENT</span><strong>${delta >= 0 ? "+" : ""}${delta.toFixed(preset.metric === "kg" ? 1 : 0)}</span><span>${preset.unit}${baseline.value > 0 ? ` · ${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%` : ""}</span></div>`;
+  summary.innerHTML = `<div class="progression-summary-row"><span>BASELINE</span><strong>${baseline.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row"><span>CURRENT BEST</span><strong>${current.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row progression-summary-gain"><span>IMPROVEMENT</span><strong>${delta >= 0 ? "+" : ""}${delta.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}${baseline.value > 0 ? ` · ${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%` : ""}</span></div>`;
   container.innerHTML = entries.map((entry) => {
     const detail = preset.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
     return `<div class="progression-row"><span>${formatDate(entry.date)}</span><div><strong>${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><span class="progression-type ${entry.baseline ? "baseline" : "pr"}">${entry.baseline ? "Baseline" : "New PR"}</span><span class="progression-detail">${entry.baseline ? "" : detail}</span></div>`;
@@ -1881,7 +1881,7 @@ function drawProgressionChart(container, preset, entries) {
   const wrap = document.createElement("div");
   wrap.className = "progression-chart-wrap";
   container.appendChild(wrap);
-  const width = Math.max(wrap.clientWidth || 700, 300);
+  const width = Math.max(wrap.clientWidth || 700, 260);
   const height = 300;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("width", width);
@@ -1904,11 +1904,11 @@ function drawProgressionChart(container, preset, entries) {
   max += range * 0.08;
   const fullRange = max - min;
   const left = 56;
-  const right = 20;
+  const right = 40;
   const top = 30;
-  const bottom = 56;
+  const bottom = height - 46;
   const plotW = width - left - right;
-  const plotH = height - top - bottom;
+  const plotH = bottom - top;
   const n = entries.length;
   const points = entries.map((entry, i) => ({
     x: n === 1 ? left + plotW / 2 : left + (i / (n - 1)) * plotW,
@@ -1918,18 +1918,10 @@ function drawProgressionChart(container, preset, entries) {
   const baselineY = bottom - ((baseline.value - min) / fullRange) * plotH;
   const baselineLine = document.createElementNS("http://www.w3.org/2000/svg", "path");
   baselineLine.setAttribute("d", `M ${left} ${baselineY} L ${left + plotW} ${baselineY}`);
-  baselineLine.setAttribute("stroke", "#777d73");
+  baselineLine.setAttribute("stroke", "var(--muted-copy)");
   baselineLine.setAttribute("stroke-width", "1");
   baselineLine.setAttribute("stroke-dasharray", "4,3");
   svg.appendChild(baselineLine);
-  const baselineLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
-  baselineLabel.setAttribute("x", left + 6);
-  baselineLabel.setAttribute("y", baselineY - 6);
-  baselineLabel.setAttribute("fill", "#92978d");
-  baselineLabel.setAttribute("font-size", "8");
-  baselineLabel.setAttribute("font-family", "var(--mono)");
-  baselineLabel.textContent = "Baseline";
-  svg.appendChild(baselineLabel);
   if (n >= 2) {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     let d = `M ${points[0].x} ${points[0].y}`;
@@ -1950,20 +1942,22 @@ function drawProgressionChart(container, preset, entries) {
     path.setAttribute("stroke-linejoin", "round");
     svg.appendChild(path);
   }
-  const xLabels = n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1].filter((value, index, array) => array.indexOf(value) === index);
+  const middle = Math.floor((n-1)/2);
+  const xLabels = n === 1 ? [0] : points[middle].x >= 185 && width-points[middle].x >= 185
+    ? [0,middle,n-1] : [0,n-1];
   xLabels.forEach((i) => {
-    const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+    const anchor = n === 1 ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle";
     const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    text.setAttribute("x", points[i].x);
+    text.setAttribute("x", anchor === "start" ? 10 : anchor === "end" ? width-10 : points[i].x);
     text.setAttribute("y", height - 12);
-    text.setAttribute("fill", "#777d73");
-    text.setAttribute("font-size", "8");
-    text.setAttribute("font-family", "var(--mono)");
+    text.setAttribute("fill", "var(--muted-copy)");
     text.setAttribute("text-anchor", anchor);
     text.textContent = formatDate(entries[i].date);
     svg.appendChild(text);
   })
-  points.forEach((point) => {
+  // Keep every point interactive, but leave room between printed values.
+  let lastLabelX = -Infinity;
+  points.forEach((point,index) => {
     const entry = point.entry;
     const isBaseline = entry.baseline;
     const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -1982,14 +1976,14 @@ function drawProgressionChart(container, preset, entries) {
     circle.addEventListener("focus", () => showProgressionTooltip(circle, point.x, point.y, svg, preset, entry));
     circle.addEventListener("blur", hideProgressionTooltip);
     svg.appendChild(circle);
+    if (index && index < n-1 && (point.x-lastLabelX < 84 || points[n-1].x-point.x < 72)) return;
+    lastLabelX = point.x;
     const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
     label.setAttribute("x", point.x);
     label.setAttribute("y", point.y - (isBaseline ? 14 : 10));
     label.setAttribute("text-anchor", "middle");
-    label.setAttribute("fill", isBaseline ? "#92978d" : "var(--lime)");
-    label.setAttribute("font-size", "8");
-    label.setAttribute("font-family", "var(--mono)");
-    label.textContent = isBaseline ? "BASELINE" : `${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}`;
+    label.setAttribute("fill", isBaseline ? "var(--muted-copy)" : "var(--lime)");
+    label.textContent = isBaseline ? "Baseline" : `${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}`;
     svg.appendChild(label);
   });
 }
@@ -2009,19 +2003,19 @@ function ensureProgressionTooltip() {
 function showProgressionTooltip(circle, x, y, svg, preset, entry) {
   const tooltip = ensureProgressionTooltip();
   const detail = entry.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
-  tooltip.innerHTML = `<strong>${escapeHtml(preset.name)}</strong><div style="margin-top:2px">${entry.baseline ? "Original baseline" : "New PR"} · <span style="color:var(--lime)">${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}</span></div><div style="margin-top:2px;font-size:8px;color:#92978d">${formatDate(entry.date)} · ${entry.baseline ? "" : detail}</div>`;
+  tooltip.innerHTML = `<strong>${escapeHtml(preset.name)}</strong><div style="margin-top:2px">${entry.baseline ? "Original baseline" : "New PR"} · <span style="color:var(--lime)">${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}</span></div><div style="margin-top:2px;color:var(--muted-copy)">${formatDate(entry.date)} · ${entry.baseline ? "" : detail}</div>`;
   const ctm = svg.getScreenCTM();
   const pt = svg.createSVGPoint();
   pt.x = x;
   pt.y = y;
   const screen = pt.matrixTransform(ctm);
   tooltip.style.visibility = "visible";
-  let left = screen.x + window.scrollX - tooltip.offsetWidth / 2;
-  let top = screen.y + window.scrollY - tooltip.offsetHeight - 14;
+  let left = screen.x - tooltip.offsetWidth / 2;
+  let top = screen.y - tooltip.offsetHeight - 14;
   const rect = tooltip.getBoundingClientRect();
   if (left < 10) left = 10;
   if (left + rect.width > window.innerWidth - 10) left = window.innerWidth - rect.width - 10;
-  if (top < 10) top = screen.y + window.scrollY + 14;
+  if (top < 10) top = screen.y + 14;
   tooltip.style.left = `${Math.max(0, left)}px`;
   tooltip.style.top = `${Math.max(0, top)}px`;
 }
