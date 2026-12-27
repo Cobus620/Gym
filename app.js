@@ -2085,6 +2085,9 @@ function resumeProfileSetup() {
 }
 
 function setPasswordSetupVisible(visible) {
+  $("#setup-policies").hidden=true;
+  $("#accept-policies").disabled=!visible;
+  $("#accept-policies").checked=false;
   const fields = $("#password-setup-fields");
   fields.hidden = !visible;
   fields.querySelectorAll("input").forEach((input) => {
@@ -3661,7 +3664,7 @@ const TOUR_STEPS = [
   ["gems", ".gem-summary", "Shop", "Your gems, achievements, avatars, backgrounds and My items."],
   ["timer", "#timer-builder", "Timer", "Your training rounds, rests and saved timers."],
   ["friends", "#friends-view .panel", "Friends", "Friend requests, chat and shared calendars."],
-  ["profile", "#edit-profile", "My profile", "Your baselines, account settings, backups and tutorial replay."]
+  ["profile", "#edit-profile", "My profile", "Your baselines, Data & privacy, backups and tutorial replay."]
 ];
 
 const tour = $("#app-tour");
@@ -3958,6 +3961,7 @@ const setupPages = [
   ["Baseline · Lifts", "Choose your lifts. Enter known maxes in kg or leave them blank. Your first session will give us an estimate."],
   ["Personal bests · Optional", "Add any maxes you know or continue without them. Use estimated one-rep maxes in kg, added weight for weighted bodyweight moves and best single-set reps for bodyweight."],
   ["Choose your look", "Pick a starter avatar. Unlock more in the shop."],
+  ["Terms & privacy", "Open each document in a new tab to read the full conditions. Test versions · 27 December 2026."],
   ["Secure your account", "Use an email you can access to sign in and recover your password."]
 ];
 let setupPage = 1;
@@ -4034,6 +4038,8 @@ function endSetup() {
   $$("#profile-form [data-setup]").forEach(section => section.hidden = false);
   $("#manual-starts").hidden=true;
   $("#optional-starts").hidden=true;
+  $("#setup-policies").hidden=true;
+  $("#accept-policies").disabled=true;
 }
 
 function advanceSetup() {
@@ -4041,11 +4047,13 @@ function advanceSetup() {
   for (let page = 1; page <= setupPage; page++) {
     if (page>=3 && page<=5 && !$("#enter-maxes").checked) continue;
     const fields = $$('#profile-form [data-setup="' + page + '"] :is(input,select)');
-    const invalid = fields.find(field => field.checkValidity?.() === false ||
-      (field.hasAttribute("required") && !field.value.trim()));
+    const invalid = fields.find(field => !field.disabled && (field.checkValidity?.() === false ||
+      (field.hasAttribute("required") && (field.type==="checkbox" ? !field.checked : !field.value.trim()))));
     if (invalid) {
       showSetupPage(page);
-      $("#profile-error").textContent = invalid.validationMessage || "Complete this field to continue.";
+      $("#profile-error").textContent = invalid.id==="accept-policies"
+        ? "Tick the box to accept the terms and acknowledge the privacy policy before continuing."
+        : invalid.validationMessage || "Complete this field to continue.";
       const group=invalid.closest("details");
       if (group) group.open=true;
       invalid.focus();
@@ -4787,6 +4795,9 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const oldWeights = state.weighIns.slice();
   const nextProfile = {
     ...oldProfile,
+    ...(creatingAccount ? {policyAcceptance:{
+      termsVersion:"2026-12-27-test",privacyVersion:"2026-12-27-test",acceptedAt:new Date().toISOString()
+    }} : {}),
     age: Number(formData.get("age")),
     gender: formData.get("gender"),
     activity: Number(formData.get("activity")),

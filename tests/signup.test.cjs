@@ -22,7 +22,7 @@ test("signup blocks invalid pages and rechecks previous steps before saving", ()
   const source = app.slice(app.indexOf("function advanceSetup()"), app.indexOf('$("#setup-back").addEventListener'));
   const fields = {1:[{value:" ",hasAttribute:()=>true,closest:()=>null,focus(){}}], 2:[{checkValidity:()=>false,closest:()=>null,focus(){}}]};
   const ctx = vm.createContext({
-    setupPage:1,setupPages:Array(7),$:()=>({checked:true}),$$:selector=>fields[selector.match(/\d/)[0]] || [],
+    setupPage:1,setupPages:Array(8),$:()=>({checked:true}),$$:selector=>fields[selector.match(/\d/)[0]] || [],
     showSetupPage(page){ctx.setupPage=page;}
   });
   const advance = () => vm.runInContext(source+"advanceSetup()",ctx);
@@ -34,7 +34,7 @@ test("signup blocks invalid pages and rechecks previous steps before saving", ()
   assert.equal(advance(),false);
   assert.equal(ctx.setupPage,2);
   fields[2]=[];
-  for(let i=3;i<=7;i++){
+  for(let i=3;i<=8;i++){
     assert.equal(advance(),false);
     assert.equal(ctx.setupPage,i);
   }
@@ -106,12 +106,39 @@ test("a signup retry verifies the password before encrypting a new profile", asy
 test("signup skips all strength pages by default even after going back",()=>{
   const source=app.slice(app.indexOf("function advanceSetup()"),app.indexOf('$("#setup-back").addEventListener'));
   const ctx=vm.createContext({
-    setupPage:2,setupPages:Array(7),$:()=>({checked:false}),
+    setupPage:2,setupPages:Array(8),$:()=>({checked:false}),
     $$:selector=>{assert.doesNotMatch(selector,/setup="[345]"/);return [];},
     showSetupPage(page){ctx.setupPage=page;}
   });
   assert.equal(vm.runInContext(source+"advanceSetup()",ctx),false);
   assert.equal(ctx.setupPage,6);
   assert.equal(vm.runInContext("advanceSetup()",ctx),false);
+  assert.equal(ctx.setupPage,7);
+  assert.equal(vm.runInContext("advanceSetup()",ctx),false);
+  assert.equal(ctx.setupPage,8);
   assert.equal(vm.runInContext("advanceSetup()",ctx),true);
+});
+
+test("policy acceptance is unchecked by default and required again on final submit",()=>{
+  const html=fs.readFileSync(require.resolve("../index.html"),"utf8");
+  const policies=html.match(/<section id="setup-policies"[^]*?<\/section>/)[0];
+  assert.match(policies,/href="\.\/terms.html"/);
+  assert.match(policies,/href="\.\/privacy.html"/);
+  const input=policies.match(/<input[^>]*id="accept-policies"[^>]*>/)[0];
+  assert.match(input,/required/);
+  assert.doesNotMatch(input,/checked/);
+  const box={id:"accept-policies",type:"checkbox",checked:false,value:"on",hasAttribute:()=>true,closest:()=>null,focus(){}};
+  const ctx=vm.createContext({setupPage:7,setupPages:Array(8),$:()=>({checked:false}),
+    $$:s=>s.includes('data-setup="7"')?[box]:[],showSetupPage(page){ctx.setupPage=page;}});
+  const source=app.slice(app.indexOf("function advanceSetup()"),app.indexOf('$("#setup-back").addEventListener'));
+  vm.runInContext(source,ctx);
+  assert.equal(ctx.advanceSetup(),false);
+  assert.equal(ctx.setupPage,7);
+  box.checked=true;
+  assert.equal(ctx.advanceSetup(),false);
+  assert.equal(ctx.setupPage,8);
+  assert.equal(ctx.advanceSetup(),true);
+  box.checked=false;
+  assert.equal(ctx.advanceSetup(),false);
+  assert.equal(ctx.setupPage,7);
 });

@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=43" />
+    <link rel="stylesheet" href="styles.css?v=44" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -651,7 +651,7 @@
           <span id="setup-counter" class="modal-kicker"></span>
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
-        <progress id="setup-progress" max="7" value="1" aria-label="Account setup"></progress>
+        <progress id="setup-progress" max="8" value="1" aria-label="Account setup"></progress>
         <p class="eyebrow"><span class="status-dot"></span> LET’S SET YOUR BASELINE</p>
         <h2 id="profile-modal-title">Start your story.</h2>
         <p class="modal-intro">A few starting numbers help ASCND measure how far you go. You can update your profile later.</p>
@@ -678,7 +678,22 @@
           <div class="avatar-picker-heading"><strong>CHOOSE YOUR AVATAR</strong><span id="avatar-count"></span></div>
           <div class="avatar-picker" id="avatar-picker" role="group" aria-label="Choose an avatar"></div>
         </div>
-        <div data-setup="7" class="password-setup-fields" id="password-setup-fields">
+        <section id="setup-policies" data-setup="7" aria-label="Account agreements" hidden>
+          <a href="./terms.html" target="_blank" rel="noopener">
+            <strong>Terms of service <span aria-hidden="true">↗</span></strong>
+            <span>Account security, training and nutrition estimates, member conduct, content rights, rewards and leaving ASCND.</span>
+          </a>
+          <a href="./privacy.html" target="_blank" rel="noopener">
+            <strong>Privacy policy <span aria-hidden="true">↗</span></strong>
+            <span>What we collect, device and cloud storage, Friends and chat, external services, data retention and deletion.</span>
+          </a>
+          <p>Under 18? Review both documents with a parent or guardian and get their permission before continuing.</p>
+          <label class="remember-device">
+            <input type="checkbox" id="accept-policies" required disabled autocomplete="off">
+            <span>I agree to the Terms of Service and acknowledge the Privacy Policy.</span>
+          </label>
+        </section>
+        <div data-setup="8" class="password-setup-fields" id="password-setup-fields">
           <div class="avatar-picker-heading"><strong>SECURE YOUR ACCOUNT</strong><span>At least 8 characters.</span></div>
           <div class="form-grid">
             <label class="field field-wide">EMAIL ADDRESS<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
@@ -693,7 +708,7 @@
           <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         </div>
         <p class="account-switch-prompt">Already have an ASCND account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p data-setup="7" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private. By creating an account you agree to the terms. <br><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
+        <p data-setup="8" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private.</p>
       </form>
     </dialog>
 
@@ -915,6 +930,6 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=15"></script>
     <script src="./timer.js?v=1"></script>
-    <script src="./app.js?v=56"></script>
+    <script src="./app.js?v=57"></script>
   </body>
 </html>

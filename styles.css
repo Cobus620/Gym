@@ -1651,3 +1651,15 @@ body:has(#tm-live[open]) { overflow:hidden; }
 #day-editor .input-with-action { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 #day-editor .input-with-action input { height:46px; }
 #day-editor .max-exercise-search { display:block; margin-block:16px; }
+
+#setup-policies:not([hidden]) { display:grid; gap:16px; margin-top:8px; }
+#setup-policies a {
+  display:grid; gap:6px; padding:16px; border:1px solid #45424c;
+  border-radius:14px; background:#19181f; text-decoration:none;
+}
+#setup-policies strong { display:flex; justify-content:space-between; color:#fff; font-size:1.05rem; }
+#setup-policies strong span { color:#ff8796; }
+#setup-policies a:hover, #setup-policies a:focus-visible { border-color:#ff8796; }
+#setup-policies a > span, #setup-policies p { font-size:.95rem; color:#ccc9d2; line-height:1.5; margin:0; }
+#setup-policies label { margin:0; padding:10px 2px; align-items:flex-start; color:white; font-size:1rem; }
+#setup-policies input { width:21px; height:21px; margin-top:2px; accent-color:#e12644; }
