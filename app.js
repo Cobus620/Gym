@@ -643,7 +643,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { backupId:null, draft:null, profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], timerLayouts: [], restDays: [], goals: [] };
+  return { backupId:null, draft:null, profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], timerLayouts: [], plans: [], restDays: [], goals: [] };
 }
 
 function loadStoredData() {
@@ -856,8 +856,9 @@ function combineHistory(base, local, remote) {
       }
       return out;
     }
+    if (path==="plans") { a ??= []; b ??= []; c ??= []; }
     if (path==="timerLayouts" && !a) a=[];
-    if (["timerLayouts","sessions","weighIns","nutritionEntries","maxEntries","savedSessions","restDays","goals",
+    if (["plans","timerLayouts","sessions","weighIns","nutritionEntries","maxEntries","savedSessions","restDays","goals",
          "nutrition.foods","nutrition.meals","nutrition.favourites","profile.achievements"].includes(path)
         && [a,b,c].every(Array.isArray)) {
       function indexed(rows) {
@@ -1523,6 +1524,7 @@ function registerServiceWorker() {
 function hydrateState(account) {
   if (typeof RoundTimer!=="undefined") RoundTimer.sync(account.profile);
   Friends.close();
+  $("#day-plans").replaceChildren();
   $("#muscle-map").replaceChildren();
   $("#muscle-map").onclick=null;
   $("#n-day-records").replaceChildren();
@@ -1555,6 +1557,7 @@ function hydrateState(account) {
   state.nutritionEntries = Array.isArray(account.nutritionEntries) ? account.nutritionEntries : [];
   state.maxEntries = Array.isArray(account.maxEntries) ? account.maxEntries : [];
   state.prHistory = Array.isArray(account.prHistory) ? account.prHistory : [];
+  state.plans = Array.isArray(account.plans) ? account.plans : [];
   state.timerLayouts = Array.isArray(account.timerLayouts) ? account.timerLayouts : [];
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
   state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
@@ -1720,6 +1723,7 @@ function collectPrCandidates() {
   const out = [];
   const today=localDate(new Date());
   for (const session of state.sessions) {
+    if (session.maxId) continue; // Its linked max entry supplies the exact value.
     if (!session.date || session.date>today) continue;
     const byExercise = new Map();
     for (const exercise of session.exercises) {
@@ -1929,7 +1933,7 @@ function rankActivity(sessions,today,profile={},maxEntries=[]) {
   }
   const weeks=new Map(), best=new Map();
   let consistency=days.size*15, records=0;
-  // Manual records share the workout ledger but never create a training day.
+  // Linked PRs already contribute a training day through their workout.
   const trained=new Set(days.keys());
   for (const entry of maxEntries) {
     const preset=rankPresetForEntry(entry);
@@ -2002,7 +2006,7 @@ function rankProgress(profile,markers,sessions,today,maxEntries=[]) {
 const formatXP=points=>points.toLocaleString("en-US")+" XP";
 
 function currentWeight() {
-  const checkins = [...state.weighIns].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const checkins = state.weighIns.filter(w=>w.date<=localDate(new Date())).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   return checkins.length ? Number(checkins[checkins.length - 1].weight) : Number(state.profile?.weight);
 }
 
@@ -2378,6 +2382,7 @@ function inCollection() { return shopMode==="see-owned"; }
 
 function switchShop(mode) {
   shopMode=mode;
+  $("#shop-back").hidden=mode==="see-portraits";
   for (const button of $$(".shop-switch button")) button.setAttribute("aria-pressed",String(button.id===mode));
   $("#portrait-shop").hidden=mode==="see-walls";
   $("#wall-section").hidden=mode==="see-portraits";
@@ -2574,6 +2579,17 @@ function weekFor(key) {
   return [localDate(start),localDate(end)];
 }
 
+// Local calendar boundaries, including month changes and DST.
+function dayWindow(now=new Date()) {
+  const offset=n=>localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+n));
+  return {yesterday:offset(-1),today:offset(0),tomorrow:offset(1)};
+}
+function canLogDay(date, days=dayWindow()) {
+  return date===days.yesterday || date===days.today || date===days.tomorrow;
+}
+function canRest(date, days=dayWindow()) {
+  return date===days.tomorrow && !getSessionsOn(date).length && !state.plans.some(p=>p.date===date);
+}
 function selectTrainingDate(key) {
   selectedDate = key;
   const date = dateFromKey(key);
@@ -2590,6 +2606,7 @@ function renderCalendar() {
   const offset = (firstDay.getDay() + 6) % 7;
   const start = new Date(year, month, 1 - offset);
   const workoutDays = new Set(state.sessions.map((session) => session.date));
+  const planDays = new Set(state.plans.map(p=>p.date));
   const restDays = new Set(state.restDays || []);
   const days = new Map();
   for (const entry of state.nutritionEntries) {
@@ -2616,11 +2633,13 @@ function renderCalendar() {
     if (key === today) button.classList.add("today");
     if (key === selectedDate) button.classList.add("selected");
     if (workoutDays.has(key)) button.classList.add("has-session");
+    if (planDays.has(key)) button.classList.add("has-plan");
     const status = NutritionModel.dayStatus(state,key,days.get(key) || []);
     if (status) button.classList.add(status === "complete" ? "has-nutrition" : "nutrition-partial");
     if (restDays.has(key) && !workoutDays.has(key)) button.classList.add("has-rest");
     button.textContent = String(date.getDate());
     const labels = [
+      planDays.has(key) ? "workout planned" : "",
       workoutDays.has(key) ? "training logged" : "",
       status === "complete" ? "nutrition targets met" : status ? "food logged" : "",
       restDays.has(key) && !workoutDays.has(key) ? "rest planned" : ""
@@ -2641,7 +2660,122 @@ function renderCalendar() {
   $("#calendar-count").textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
 }
 
+function workoutReward(session,today) {
+  const previous=state.sessions.filter(s=>s.date===session.date).reduce((sum,s)=>sum+sessionGems(s,today),0);
+  const base=sessionGems(session,today);
+  return base+(previous<3*GEMS_PER_SET && previous+base>=3*GEMS_PER_SET ? DAILY_BONUS : 0);
+}
+
+function renderPlans(date,days) {
+  const list=$("#day-plans");
+  list.replaceChildren();
+  for(const plan of state.plans.filter(p=>p.date===date)) {
+    const row=document.createElement("article");
+    row.className="day-session";
+    const ready=date===days.today || date===days.yesterday;
+    row.innerHTML=`<div class="day-session-head"><strong>Planned workout</strong>
+      ${ready ? '<button class="button button-primary" type="button">Log</button>' : ""}
+      <button class="remove-log" type="button">Remove</button></div>
+      ${plan.exercises.map(e=>`<div class="day-exercise"><span>${escapeHtml(e.name)}</span><span>${escapeHtml(formatExerciseResult(e))}</span></div>`).join("")}`;
+    row.querySelector(".button")?.addEventListener("click",()=>resolvePlan(plan,true));
+    row.querySelector(".remove-log").addEventListener("click",()=>resolvePlan(plan,false));
+    list.appendChild(row);
+  }
+}
+
+async function resolvePlan(plan,log) {
+  const days=dayWindow();
+  if(writingVault || !state.plans.includes(plan) || plan.date!==selectedDate) return;
+  if(log && (plan.date>days.today || !canLogDay(plan.date) || state.restDays.includes(plan.date))) {
+    renderOverview();
+    return;
+  }
+  if(!log && !confirm("Remove this planned workout?")) return;
+  const previous=state.plans;
+  const session={...plan,createdAt:new Date().toISOString()};
+  const reward=log ? workoutReward(session,days.today) : 0;
+  if(reward) prepareRewardAudio();
+  state.plans=previous.filter(p=>p!==plan);
+  if(log) state.sessions.push(session);
+  try { await saveState(); }
+  catch(error) {
+    state.plans=previous;
+    if(log) state.sessions.pop();
+    window.alert(error.message);
+    return;
+  }
+  render();
+  if(reward) showGemReward(reward);
+}
+
+function requireDay() {
+  if(canLogDay(selectedDate)) return true;
+  $("#day-help").textContent="Select yesterday, today or tomorrow to log.";
+  return false;
+}
+
+// Move the existing forms into a dialog so validation and saves stay identical.
+const dayEditor=$("#day-editor");
+let editorHome;
+function editorDate(selector) {
+  return dayEditor.open && dayEditor.contains($(selector)) ? dayEditor.dataset.date : dayWindow().today;
+}
+function finishDayEditor(selector) {
+  if(!dayEditor.open || !dayEditor.contains($(selector))) return false;
+  dayEditor.close();
+  return true;
+}
+function openDayEditor(selector,focus) {
+  if(!requireDay()) return;
+  if(selector===".max-log-panel" && (selectedDate>dayWindow().today || state.restDays.includes(selectedDate))) {
+    $("#day-help").textContent="Log a PR after training, today or yesterday. Cancel rest first if needed.";
+    return;
+  }
+  const panel=$(selector);
+  editorHome=document.createElement("div");
+  panel.before(editorHome);
+  $("#day-slot").appendChild(panel);
+  dayEditor.dataset.date=selectedDate;
+  $("#day-caption").textContent=formatDate(selectedDate);
+  if(selector===".goal-form-panel") $("#goal-date").value=selectedDate<dayWindow().today ? dayWindow().today : selectedDate;
+  if(selector===".max-log-panel") updateMaxFields();
+  dayEditor.showModal();
+  $(focus).focus({preventScroll:true});
+}
+dayEditor.addEventListener("close",()=>{
+  if(editorHome) editorHome.replaceWith($("#day-slot").firstElementChild);
+  editorHome=null;
+});
+$("#day-back").addEventListener("click",()=>dayEditor.close());
+$("#day-pr").addEventListener("click",()=>openDayEditor(".max-log-panel","#max-exercise-search"));
+$("#day-weight").addEventListener("click",()=>openDayEditor(".checkin-card","#checkin-weight"));
+$("#day-goal").addEventListener("click",()=>openDayEditor(".goal-form-panel","#goal-description"));
+$("#marker-back").addEventListener("click",()=>navigateTo("progress"));
+$("#shop-back").addEventListener("click",()=>{
+  switchShop("see-portraits");
+  renderGems();
+  window.scrollTo({top:0});
+});
+for(const button of $$("[data-home]")) button.addEventListener("click",()=>window.scrollTo({top:0}));
+
+let displayedToday;
+function refreshDayBoundary() {
+  const today=dayWindow().today;
+  if(!isAuthenticated || !state.profile || displayedToday===today) return;
+  // Never move a food entry or an open editor onto a different date.
+  if(selectedDate===displayedToday && $("#overview-view").classList.contains("active") && !$("dialog[open]")) {
+    selectedDate=today;
+    visibleMonth=dateFromKey(today);
+  }
+  renderOverview();
+  if(sessionMode==="log" && $("#session-modal").open) updateSessionDate();
+}
+window.addEventListener("focus",refreshDayBoundary);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refreshDayBoundary(); });
+window.setInterval?.(refreshDayBoundary,30000);
+
 function renderSelectedDay() {
+  displayedToday=dayWindow().today;
   const sessions = getSessionsOn(selectedDate);
   const weighIns = state.weighIns.filter((checkin) => checkin.date === selectedDate);
   const nutritionEntries = state.nutritionEntries.filter((entry) => entry.date === selectedDate);
@@ -2650,25 +2784,27 @@ function renderSelectedDay() {
   const isToday = selectedDate === localDate(new Date());
   $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
-  const restButton = $("#toggle-rest-day");
-  if (restButton) {
-    const today = dateFromKey(localDate(new Date()));
-    const selected = dateFromKey(selectedDate);
-    const maxRestDate = new Date(today);
-    maxRestDate.setDate(maxRestDate.getDate() + 3);
-    const canPlan = planned || (!sessions.length && selected >= today && selected <= maxRestDate);
-    restButton.disabled = !canPlan;
-    restButton.classList.toggle("is-rest", isRestDay);
-    $("#toggle-rest-label").textContent = planned ? "Remove rest day" : "Plan rest day";
-    restButton.title = canPlan ? "" : "Rest days can only be planned on non-training days from today up to 3 days ahead";
-  }
+  const days=dayWindow(), allowed=canLogDay(selectedDate,days), future=selectedDate>days.today;
+  $("#jump-today").hidden=isToday;
+  for(const button of $$("#day-actions button")) button.disabled=!allowed;
+  $("#toggle-rest-day").disabled=!planned && !canRest(selectedDate,days);
+  $("#day-pr").disabled=!allowed || future || planned;
+  $("#log-selected-day").disabled=!allowed || planned;
+  $("#today-label").textContent=formatDate(selectedDate,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
+  $("#log-selected-day").textContent=future ? "Plan exercise" : "Exercise";
+  $("#toggle-rest-label").textContent=planned ? "Cancel rest" : "Rest";
+  $("#day-help").textContent=!allowed ? "History only. Log yesterday, today or tomorrow." :
+    planned ? "Rest planned. Cancel rest to add a workout." :
+    future ? "Plan training or rest. Tap Log on the day to count a workout." :
+    "Select tomorrow to plan a workout or rest.";
+  renderPlans(selectedDate, days);
   const content = $("#selected-day-content");
   const records = $("#n-day-records");
   records.replaceChildren();
   $("#n-day-logs summary").textContent = "Manage logs · " + formatDate(selectedDate);
   if (!sessions.length && !weighIns.length && !nutritionEntries.length && !isRestDay) {
     records.textContent = "No activity logged.";
-    content.innerHTML = `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No activity logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
+    content.innerHTML = state.plans.some(p=>p.date===selectedDate) ? "" : `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No activity logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
     return;
   }
   const removals = [];
@@ -2680,14 +2816,19 @@ function renderSelectedDay() {
   const restMarkup = isRestDay
     ? `<article class="day-session rest-day-detail"><div class="day-session-head"><strong>Rest day planned</strong><span>Recovery</span></div></article>`
     : "";
+  function removeWorkout(session) {
+    state.sessions=state.sessions.filter(s=>s!==session);
+    if(session.maxId) state.maxEntries=state.maxEntries.filter(m=>m.id!==session.maxId);
+  }
   function removeSet(session, exercise) {
+    if(session.maxId) return removeWorkout(session);
     const rest = session.exercises.filter(e => e !== exercise);
     state.sessions = rest.length ? state.sessions.map(s => s === session ? {...s,exercises:rest} : s)
       : state.sessions.filter(s => s !== session);
   }
   const sessionMarkup = sessions.map((session) => {
     const summary = `${session.exercises.length} ${session.exercises.length === 1 ? "set" : "sets"}`;
-    return `<article class="day-session"><div class="day-session-head"><strong>Training session</strong><span>${summary}</span>${removeButton("whole session", () => { state.sessions = state.sessions.filter(s => s !== session); }, "Remove session")}</div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span>${removeButton(exercise.name + " set", () => removeSet(session, exercise))}</div>`).join("")}</article>`;
+    return `<article class="day-session"><div class="day-session-head"><strong>${session.maxId ? "Personal record" : "Training session"}</strong><span>${summary}</span>${removeButton("whole session", () => removeWorkout(session), "Remove session")}</div>${session.exercises.map((exercise) => `<div class="day-exercise"><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatExerciseResult(exercise))}</span>${removeButton(exercise.name + " set", () => removeSet(session, exercise))}</div>`).join("")}</article>`;
   }).join("");
   const nutritionMarkup = nutritionEntries.map((entry) => `<div class="day-exercise nutrition-day-entry"><span>${escapeHtml(nutritionEntryLabel(entry))}</span>${removeButton(nutritionEntryLabel(entry), () => { state.nutritionEntries = state.nutritionEntries.filter(e => e !== entry); })}</div>`).join("");
   const nutritionSection = nutritionMarkup
@@ -2700,11 +2841,11 @@ function renderSelectedDay() {
     box.querySelectorAll("[data-remove]").forEach(button => button.addEventListener("click", async () => {
       const item = removals[button.dataset.remove];
       if (date !== selectedDate || writingVault || !confirm(`Remove ${item.label} from ${formatDate(date)}?`)) return;
-      const {sessions, weighIns, nutritionEntries, prHistory} = state;
+      const {sessions, weighIns, nutritionEntries, prHistory, maxEntries} = state;
       item.change();
       try { await saveState(); }
       catch (error) {
-        Object.assign(state, {sessions, weighIns, nutritionEntries, prHistory});
+        Object.assign(state, {sessions, weighIns, nutritionEntries, prHistory, maxEntries});
         window.alert(error.message || "Could not remove log.");
       }
       render();
@@ -3287,6 +3428,16 @@ $("#discard-draft").addEventListener("click",async()=>{
   openSession(selectedDate);
 });
 
+function updateSessionDate() {
+  const input=$("#session-date"), days=dayWindow();
+  input.min=sessionMode==="log" ? days.yesterday : "";
+  input.max=sessionMode==="log" ? days.tomorrow : "";
+  if(sessionMode!=="log") return;
+  const plan=input.value===days.tomorrow;
+  $("#session-modal h2").textContent=plan ? "Plan a session." : "Log a session.";
+  $("#session-submit span").textContent=plan ? "Save plan" : "Log session";
+}
+$("#session-date").addEventListener("change",updateSessionDate);
 function openSession(date = selectedDate, template = null, mode = "log") {
   if (!state.profile) {
     $("#profile-modal").showModal();
@@ -3301,7 +3452,7 @@ function openSession(date = selectedDate, template = null, mode = "log") {
   $("#exercise-search").value = "";
   renderExerciseOptions($("#exercise-name"));
   updateExerciseLoadControls(true);
-  $("#session-date").value = date;
+  $("#session-date").value = canLogDay(date) ? date : "";
   $("#session-date-field").hidden = mode !== "log";
   $("#session-date").required = mode === "log";
   $("#session-template-picker-field").hidden = mode !== "log";
@@ -3325,8 +3476,19 @@ function openSession(date = selectedDate, template = null, mode = "log") {
   $("#draft-notice").hidden=true;
   if (mode==="log" && state.draft) {
     if (template && !window.confirm("Replace your unfinished workout with this routine?")) return;
-    if (!template) { restoreDraft(state.draft); renderDraftExercises(); }
+    if (!template) {
+      restoreDraft(state.draft);
+      if ($("#session-date").value!==date && canLogDay(date) && canLogDay($("#session-date").value)) {
+        $("#draft-status").textContent="Resumed a draft for "+formatDate($("#session-date").value)+". Check the session date before saving.";
+      }
+      if (!canLogDay($("#session-date").value)) {
+        $("#session-date").value="";
+        $("#draft-status").textContent="Older draft · choose a new date to continue.";
+      }
+      renderDraftExercises();
+    }
   }
+  updateSessionDate();
   $("#session-modal").showModal();
   if (mode==="log" && template) queueDraft(true);
   $("#session-modal").scrollTop = 0;
@@ -3430,7 +3592,7 @@ const TOUR_STEPS = [
   ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. The best set in your first session for each baseline exercise sets your starting point. Unfinished workouts save automatically. Reopen Log session to resume or discard one."],
   ["overview", "#open-session", "Make each set count", "Choose bodyweight or additional weight where available. Cardio uses time and, for some activities, distance. Add each exercise, adjust individual sets, then choose Log session to save the workout."],
   ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
-  ["overview", ".selected-day-panel", "Manage a day", "Log a workout or food for the selected date. You can remove exercise, food and weight records here. Plan a rest day for today or up to three days ahead."],
+  ["overview", ".selected-day-panel", "Manage a day", "Log yesterday, today or tomorrow. New PRs count as workouts. Select tomorrow to plan rest or exercise. Faded workouts count only after you tap Log on the day."],
   ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
   ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Each set earns points based on reps and weight compared with your starting strength. Main muscles earn twice the supporting credit. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
   ["progress", "#rank-panel", "Follow your rank", "Earn Rank XP from strength milestones, training days and personal records. See your points here and expand How your rank is earned for the rules. Your highest rank, theme and avatar unlocks stay with you."],
@@ -3502,6 +3664,7 @@ $("#tour-skip").addEventListener("click", finishTour);
 tour.addEventListener("cancel", event => { event.preventDefault(); finishTour(); });
 
 function showView(viewName) {
+  $("#marker-back").hidden=true;
   paintBackdrop(viewName);
   const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Shop", timer: "Timer", friends: "Friends", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
@@ -3590,8 +3753,16 @@ phoneScreen?.addEventListener?.("change", placePhoneActions);
 $("#phone-shop").addEventListener("click", () => navigateTo("gems"));
 $("#install-app").addEventListener("click", () => { if (moreMenu.open) moreMenu.close(); });
 for (const button of $$("[data-jump]")) {
+  const section=$(button.dataset.jump);
+  const home=section.closest(".view");
+  const back=document.createElement("button");
+  back.type="button"; back.className="tab-return";
+  back.textContent=home.id==="nutrition-view" ? "← Nutrition" : "← Progress";
+  back.addEventListener("click",()=>{ button.focus({preventScroll:true}); window.scrollTo({top:0}); });
+  if(section.id==="muscle-map") section.before(back);
+  else (section.closest(".panel") || section).prepend(back);
   button.addEventListener("click", () => {
-    const target = $(button.dataset.jump);
+    const target = section.id==="muscle-map" ? back : section.closest(".panel") || section;
     target.setAttribute("tabindex","-1");
     target.focus({preventScroll:true});
     target.scrollIntoView({block:"start"});
@@ -3624,7 +3795,9 @@ for (const [id,delta] of [["#week-prev",-7],["#week-next",7]]) {
     selectTrainingDate(localDate(date));
   });
 }
-$("#log-selected-day").addEventListener("click", () => openSession(selectedDate));
+$("#log-selected-day").addEventListener("click", () => {
+  if (requireDay()) openSession(selectedDate);
+});
 $("#create-session-template").addEventListener("click", () => openSession(selectedDate, null, "new-template"));
 $("#saved-sessions-list").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-template-action]");
@@ -3663,12 +3836,8 @@ $("#next-month").addEventListener("click", () => {
 });
 Nutrition.init();
 $("#toggle-rest-day").addEventListener("click", async () => {
-  const today = dateFromKey(localDate(new Date()));
-  const selected = dateFromKey(selectedDate);
-  const latest = new Date(today);
-  latest.setDate(latest.getDate() + 3);
-  if (!state.restDays.includes(selectedDate) && (selected < today || selected > latest || getSessionsOn(selectedDate).length)) {
-    window.alert("Rest days can only be planned on non-training days from today up to 3 days ahead.");
+  if (!state.restDays.includes(selectedDate) && !canRest(selectedDate)) {
+    $("#day-help").textContent="Rest can only be planned for tomorrow, on a day without training.";
     return;
   }
   const previousRestDays = [...(state.restDays || [])];
@@ -3712,6 +3881,7 @@ $("#goal-form").addEventListener("submit", async (event) => {
   }
   $("#goal-error").textContent = "";
   $("#goal-form").reset();
+  finishDayEditor("#goal-form");
   renderGoalBanner();
   renderGoals();
 });
@@ -4876,6 +5046,10 @@ $("#session-form").addEventListener("submit", async (event) => {
     $("#session-error").textContent = "Choose a date for your session.";
     return;
   }
+  if (!canLogDay(date) || state.restDays.includes(date)) {
+    $("#session-error").textContent="Choose yesterday, today or tomorrow. Cancel planned rest before adding exercise.";
+    return;
+  }
   const session = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     date,
@@ -4888,17 +5062,16 @@ $("#session-form").addEventListener("submit", async (event) => {
   const oldDraft=state.draft;
   state.draft=null;
   const today=localDate(new Date());
-  const previous=state.sessions.filter(s=>s.date===date).reduce((sum,s)=>sum+sessionGems(s,today),0);
-  const base=sessionGems(session,today);
-  const reward=base+(previous<3*GEMS_PER_SET && previous+base>=3*GEMS_PER_SET ? DAILY_BONUS : 0);
+  const planning=date>today;
+  const reward=planning ? 0 : workoutReward(session,today);
   if (reward) prepareRewardAudio();
-  state.sessions.push(session);
+  const collection=planning ? state.plans : state.sessions;
+  collection.push(session);
   try {
     await saveState();
   } catch (error) {
     state.draft=oldDraft;
-    state.sessions.pop();
-    console.error("Could not save the training session.", error);
+    collection.pop();
     $("#session-error").textContent = error.message || "The session could not be saved.";
     return;
   }
@@ -4918,7 +5091,9 @@ $("#checkin-form").addEventListener("submit", async (event) => {
     window.alert("Enter a body weight between 1 and 500 kg.");
     return;
   }
-  const checkin = { id:crypto.randomUUID(), date: localDate(new Date()), weight };
+  const date=editorDate("#checkin-form");
+  if(!canLogDay(date)) return window.alert("Choose yesterday, today or tomorrow.");
+  const checkin = { id:crypto.randomUUID(), date, weight };
   state.weighIns.push(checkin);
   try {
     await saveState();
@@ -4929,7 +5104,7 @@ $("#checkin-form").addEventListener("submit", async (event) => {
     return;
   }
   render();
-  showView("profile");
+  finishDayEditor("#checkin-form");
 });
 
 function openMarker(name) {
@@ -4937,6 +5112,7 @@ function openMarker(name) {
   renderExerciseOptions($("#max-exercise"));
   $("#max-exercise").value=name || OPTIONAL_PRESETS.find(p=>!validStartingValue(state.profile,p))?.exercise || "Bench press";
   showView("level-up");
+  $("#marker-back").hidden=false;
   $(name ? "#max-value" : "#max-exercise-search").focus();
 }
 $("#add-marker").addEventListener("click",()=>openMarker());
@@ -4972,19 +5148,29 @@ $("#max-form").addEventListener("submit", async (event) => {
     metric: preset.metric,
     ...(lift ? { liftKey: lift.key } : {}),
     value,
-    date: localDate(new Date()),
+    date: editorDate("#max-form"),
     createdAt: new Date().toISOString()
   };
+  if (!canLogDay(entry.date) || entry.date>dayWindow().today || state.restDays.includes(entry.date)) {
+    $("#max-error").textContent="Record a PR on a training day, today or yesterday.";
+    return;
+  }
   const submitButton = $("#max-form button[type=\"submit\"]");
   submitButton.disabled = true;
   const previousStarts=state.profile.maxStarts;
   if (first) state.profile.maxStarts={...previousStarts,[preset.exercise]:{value,date:entry.date,createdAt:entry.createdAt}};
   else state.maxEntries.push(entry);
+  // A PR is one performed set. Optional starting values remain profile data.
+  const workout={id:crypto.randomUUID(),date:entry.date,createdAt:entry.createdAt,maxId:entry.id,
+    exercises:[{name:preset.exercise,weight:isBodyweight?0:value,reps:isBodyweight?value:1,isBodyweight}]};
+  const reward=first ? 0 : workoutReward(workout,dayWindow().today);
+  if(reward) prepareRewardAudio();
+  if(!first) state.sessions.push(workout);
   try {
     await saveState();
   } catch (error) {
     if (first) state.profile.maxStarts=previousStarts;
-    else state.maxEntries.pop();
+    else { state.maxEntries.pop(); state.sessions.pop(); }
     console.error("Could not save the strength max.", error);
     $("#max-error").textContent = error.message || "The new max could not be saved.";
     return;
@@ -4994,7 +5180,8 @@ $("#max-form").addEventListener("submit", async (event) => {
   $("#max-error").textContent = "";
   $("#max-value").value = "";
   render();
-  showView("level-up");
+  finishDayEditor("#max-form");
+  if(reward) showGemReward(reward);
 });
 
 renderExerciseOptions($("#exercise-name"));

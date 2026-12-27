@@ -301,6 +301,7 @@ const Nutrition = (() => {
 
   function draw() {
     $("#nutrition-date").value = selectedDate;
+    $('[data-n="today"]').textContent=selectedDate===today() ? "Today" : "Go to today";
     $("#nutrition-date-title").textContent = (selectedDate===today()?"Today · ":"")+formatDate(selectedDate);
     wheel();
     meals();
@@ -344,6 +345,7 @@ const Nutrition = (() => {
     el("picker-home").after(el("picker"));
   }
   function openDayFood() {
+    if (!requireDay()) return;
     if (pending || !isAuthenticated || !state.profile) return;
     resetPicker();
     el("custom").open = false;
@@ -392,6 +394,7 @@ const Nutrition = (() => {
     if (owner===activeAccountId) after?.();
   }
   function log(items) {
+    if (!canLogDay(selectedDate)) return window.alert("Choose yesterday, today or tomorrow to log food.");
     if (!items.length) return;
     const signature = JSON.stringify([selectedDate,items]);
     if (signature===lastAdd && Date.now()-lastTime<1800) return;

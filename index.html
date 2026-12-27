@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=40" />
+    <link rel="stylesheet" href="styles.css?v=41" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -172,7 +172,7 @@
                 <button type="button" id="week-prev" aria-label="Previous week">‹</button>
                 <strong id="week-range" aria-live="polite"></strong>
                 <button type="button" id="week-next" aria-label="Next week">›</button>
-                <button type="button" id="jump-today">Today</button>
+                <button type="button" id="jump-today">Go to today</button>
                 <button type="button" id="calendar-range" aria-expanded="false" aria-controls="calendar-days">Month</button>
               </div>
               <div class="panel-heading">
@@ -189,6 +189,7 @@
               <div class="calendar-days" id="calendar-days"></div>
               <div class="calendar-legend"><div class="day-key">
                   <span><i class="key-train"></i>Trained</span>
+                  <span><i class="key-plan"></i>Planned workout</span>
                   <span><i class="key-rest"></i>Planned rest</span>
                   <span><i class="key-log"></i>Food logged</span>
                   <span><i class="key-done"></i>Nutrition met</span>
@@ -201,9 +202,16 @@
                 <span class="date-badge" id="selected-date-badge"></span>
               </div>
               <div class="selected-day-content" id="selected-day-content"></div>
-              <button class="button button-secondary full-button" id="log-selected-day"><span>＋</span> Log workout</button>
-              <button class="button button-secondary full-button" id="log-day-food" type="button"><span>＋</span> Log food</button>
-              <button class="button button-secondary full-button rest-day-button" id="toggle-rest-day" type="button"><span>◷</span> <span id="toggle-rest-label">Plan rest day</span></button>
+              <div id="day-plans"></div>
+              <div id="day-actions">
+                <button type="button" class="button" id="log-selected-day">Exercise</button>
+                <button type="button" class="button" id="log-day-food">Food</button>
+                <button type="button" class="button" id="toggle-rest-day"><span id="toggle-rest-label">Rest</span></button>
+                <button type="button" class="button" id="day-weight">Bodyweight</button>
+                <button type="button" class="button" id="day-pr">New PR</button>
+                <button type="button" class="button" id="day-goal">Goals</button>
+              </div>
+              <p id="day-help" role="status"></p>
             </section>
           </div>
 
@@ -273,9 +281,10 @@
         <section class="view" id="level-up-view">
           <div class="view-intro">
             <h1>Level up</h1>
-            <p class="subheading">Record a new one-rep max or a bodyweight rep best to update your strength progress.</p>
+            <p class="subheading">A new PR counts as one workout. Optional starting maxes only set your baseline.</p>
           </div>
           <section class="panel max-log-panel">
+            <button class="tab-return" id="marker-back" hidden>← Progress</button>
             <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Record a max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
             <p class="checkin-copy">Your first session for each of the six baseline exercises sets its starting value unless you enter one first. Add optional bests here. Workout sets can improve them automatically using estimated one-rep maxes or unweighted reps.</p>
             <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
@@ -412,13 +421,14 @@
                 <div class="calendar-days" id="n-days"></div>
                 <div class="day-key">
                   <span><i class="key-train"></i>Trained</span>
+                  <span><i class="key-plan"></i>Planned workout</span>
                   <span><i class="key-rest"></i>Planned rest</span>
                   <span><i class="key-log"></i>Food logged</span>
                   <span><i class="key-done"></i>Nutrition met</span>
                 </div>
                 <p id="n-legend"></p>
               </section>
-              <section class="panel"><p class="eyebrow">YOUR LIBRARY</p><h2>Saved foods &amp; meals</h2><div id="n-library"></div></section>
+              <section class="panel"><button class="tab-return" data-home="nutrition">← Nutrition</button><p class="eyebrow">YOUR LIBRARY</p><h2>Saved foods &amp; meals</h2><div id="n-library"></div></section>
             </div>
           </div>
         </section>
@@ -463,6 +473,7 @@
                 <button id="see-owned" aria-pressed="false" aria-controls="portrait-shop wall-section">My items</button>
               </div>
             </div>
+            <button class="tab-return" id="shop-back" hidden>← Shop</button>
             <p id="collection-info" hidden></p>
             <p id="shop-note" role="status"></p>
             <section id="badge-gallery" hidden>
@@ -507,11 +518,12 @@
                 </div>
                 <p id="tm-help" class="tm-muted">Tap rests only uses the round count and rest time. Each rest waits for your tap.</p>
               </section>
-              <section class="panel"><p class="eyebrow">MY TIMERS</p><h2>Saved layouts</h2>
+              <section class="panel"><button class="tab-return" data-home="timer">← Timer</button><p class="eyebrow">MY TIMERS</p><h2>Saved layouts</h2>
                 <div id="tm-saved"></div>
               </section>
             </div>
             <section class="panel" id="timer-layout">
+              <button class="tab-return" data-home="timer">← Timer</button>
               <p class="eyebrow" id="tm-total"></p><h2>Round order</h2>
               <button class="button button-primary" id="tm-start">Start timer</button>
               <p class="tm-muted">Auto starts immediately. Tap waits for you. Keep the timer open for sound cues.</p>
@@ -818,6 +830,13 @@
         <button class="button button-primary" id="n-use-product">Save &amp; select</button>
       </form>
     </dialog>
+    <dialog class="modal" id="day-editor" aria-labelledby="day-caption">
+      <div class="modal-form">
+        <button class="text-button" type="button" id="day-back">← Overview</button>
+        <p class="eyebrow" id="day-caption"></p>
+        <div id="day-slot"></div>
+      </div>
+    </dialog>
     <dialog class="modal" id="n-day-dialog" aria-labelledby="n-day-heading">
       <div class="n-head"><h2 id="n-day-heading"></h2>
         <button type="button" class="icon-button" id="n-day-close" aria-label="Close food log">×</button>
@@ -887,10 +906,10 @@
     <script src="./foods.js?v=3"></script>
     <script src="./nutrition-model.js?v=3"></script>
     <script src="./barcode.js?v=4"></script>
-    <script src="./nutrition.js?v=14"></script>
-    <script src="./friends.js?v=3"></script>
+    <script src="./nutrition.js?v=15"></script>
+    <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=13"></script>
     <script src="./timer.js?v=1"></script>
-    <script src="./app.js?v=53"></script>
+    <script src="./app.js?v=54"></script>
   </body>
 </html>

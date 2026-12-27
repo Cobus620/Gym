@@ -211,7 +211,7 @@ const Friends = (() => {
       hideDetail();
       detail.hidden=false;
       const info=person(personCard,id);
-      action(info,"Close",hideDetail,false);
+      action(info,"← Friends",()=>{ hideDetail(); window.scrollTo({top:0}); },false);
       detail.appendChild(info);
       const body=document.createElement("div");
       detail.appendChild(body);
