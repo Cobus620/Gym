@@ -643,7 +643,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { backupId:null, draft:null, profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
+  return { backupId:null, draft:null, profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], timerLayouts: [], restDays: [], goals: [] };
 }
 
 function loadStoredData() {
@@ -856,7 +856,8 @@ function combineHistory(base, local, remote) {
       }
       return out;
     }
-    if (["sessions","weighIns","nutritionEntries","maxEntries","savedSessions","restDays","goals",
+    if (path==="timerLayouts" && !a) a=[];
+    if (["timerLayouts","sessions","weighIns","nutritionEntries","maxEntries","savedSessions","restDays","goals",
          "nutrition.foods","nutrition.meals","nutrition.favourites","profile.achievements"].includes(path)
         && [a,b,c].every(Array.isArray)) {
       function indexed(rows) {
@@ -1520,6 +1521,7 @@ function registerServiceWorker() {
 }
 
 function hydrateState(account) {
+  if (typeof RoundTimer!=="undefined") RoundTimer.sync(account.profile);
   Friends.close();
   $("#muscle-map").replaceChildren();
   $("#muscle-map").onclick=null;
@@ -1553,6 +1555,7 @@ function hydrateState(account) {
   state.nutritionEntries = Array.isArray(account.nutritionEntries) ? account.nutritionEntries : [];
   state.maxEntries = Array.isArray(account.maxEntries) ? account.maxEntries : [];
   state.prHistory = Array.isArray(account.prHistory) ? account.prHistory : [];
+  state.timerLayouts = Array.isArray(account.timerLayouts) ? account.timerLayouts : [];
   state.savedSessions = Array.isArray(account.savedSessions) ? account.savedSessions : [];
   state.restDays = Array.isArray(account.restDays) ? account.restDays : [];
   state.goals = Array.isArray(account.goals) ? account.goals : [];
@@ -2018,6 +2021,7 @@ function render() {
   }
   $("#profile-modal").close();
   const progress=getProgress();
+  if (typeof RoundTimer!=="undefined") RoundTimer.refresh();
   renderProfileBits(progress);
   renderOverview(progress);
   renderProgress(progress);
@@ -3403,6 +3407,7 @@ const tabColors = {
   "saved-sessions": "Violet",
   "nutrition": "Emerald",
   "goals": "Cyan",
+  "timer": "Gold",
   "profile": "Fuchsia"
 };
 function paintBackdrop(view) {
@@ -3421,7 +3426,7 @@ function paintBackdrop(view) {
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
-  ["overview", ".welcome-row", "Welcome to ASCND", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all nine tabs. You can skip it and replay it from My profile."],
+  ["overview", ".welcome-row", "Welcome to ASCND", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all ten tabs. You can skip it and replay it from My profile."],
   ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. The best set in your first session for each baseline exercise sets your starting point. Unfinished workouts save automatically. Reopen Log session to resume or discard one."],
   ["overview", "#open-session", "Make each set count", "Choose bodyweight or additional weight where available. Cardio uses time and, for some activities, distance. Add each exercise, adjust individual sets, then choose Log session to save the workout."],
   ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
@@ -3436,6 +3441,7 @@ const TOUR_STEPS = [
   ["goals", "#goal-form", "Set a countdown", "Describe a milestone and choose its date. Your nearest goal appears on Overview. Return here to manage all your countdowns."],
   ["gems", ".gem-summary", "Earn gems from training", "Each logged set earns " + GEMS_PER_SET + " gems. Your third set of the day adds a " + DAILY_BONUS + "-gem bonus. Recent earnings shows what you earned. Deleting sets adjusts your balance."],
   ["gems", "#shop-panel", "Make ASCND yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
+  ["timer", "#timer-builder", "Time your rounds", "Set training and rest times, then build intervals. Choose Tap rests only to start each break with a tap. Reorder rounds and save a layout to reuse it."],
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
   ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Expand Starting strength to see your automatically calculated baselines. You can enter known values in Edit profile."],
   ["profile", "#manage-recovery", "Protect your history", "Save a backup code in Password & recovery. Reset password accepts the link from your email. Use a remembered device, your backup code or your previous password to unlock older logs."],
@@ -3497,7 +3503,7 @@ tour.addEventListener("cancel", event => { event.preventDefault(); finishTour();
 
 function showView(viewName) {
   paintBackdrop(viewName);
-  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Shop", friends: "Friends", profile: "My profile" };
+  const names = { overview: "Overview", progress: "Progress", "level-up": "Level Up", "saved-sessions": "Saved sessions", nutrition: "Nutrition", goals: "Goals", gems: "Shop", timer: "Timer", friends: "Friends", profile: "My profile" };
   $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${viewName}-view`));
   $$(".nav-link").forEach(link => {
     const current = link.dataset.view === viewName;
@@ -3509,6 +3515,7 @@ function showView(viewName) {
   if (viewName === "overview" && phoneScreen?.matches && $("#home-calendar").dataset.range === "week" && state.profile) {
     selectTrainingDate(selectedDate);
   }
+  if (viewName === "timer") RoundTimer.open();
   if (viewName === "progress") renderProgress();
   if (viewName === "level-up") renderLevelUp();
   if (viewName === "saved-sessions") renderSavedSessions();
@@ -3886,11 +3893,12 @@ $("#lock-account").addEventListener("click", async () => {
   if (lockError) window.alert(lockError.message || "ASCND could not fully clear the remembered login.");
 });
 $("#reset-account").addEventListener("click", async () => {
-  if (!window.confirm("Reset your account? This permanently removes all sessions, nutrition entries, weight check-ins, strength records, rest days, goals, saved sessions, gem purchases and friend connections.")) return;
+  if (!window.confirm("Reset your account? This permanently removes all sessions, nutrition entries, weight check-ins, strength records, rest days, goals, saved sessions, timers, gem purchases and friend connections.")) return;
   if (state.profile?.community && !(await Friends.disconnect())) return;
   const resetState = emptyState();
   const previousState = { ...state };
   Object.assign(state, resetState);
+  RoundTimer.clear();
   Nutrition.clear();
   try {
     await saveState();

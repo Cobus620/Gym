@@ -4,7 +4,7 @@ Existing RISE logins, recovery codes and .rise backups remain valid. Keep the or
 
 ASCND is a lightweight gym-session tracker that runs in your browser without a build step and can be installed as a Progressive Web App from its **Install app** button. Its futuristic wordmark sits over an original red wolf silhouette. Rank-ups change the app's color palette, emblem, and rank-card effects. Choose a mythic avatar during setup or change yours from your profile. Search the exercise list while logging workouts, choose the number of sets and adjust each set's weight and reps, and choose bodyweight or added weight for bodyweight movements. Recent exercises are starred in the workout picker. The cardio group includes running and sprinting by time, distance, or both, plus timed bag work, sparring, kickboxing, and boxing. Flutter kicks, planks, and dead hangs record duration in seconds. Save reusable workout templates from the Saved sessions tab or load them while logging; loaded workouts can be edited before they are recorded. Record one-rep or rep maxes from the Level Up tab. Use Nutrition to track food by portion and meal, inspect the daily wheel and review date-specific totals. Set dated goals with overview countdowns, plan rest days up to three days ahead, and queue changes made offline to sync when the connection returns.
 
-The installed app icons use transparent safe-area padding around `Wolf2UP.ico` so phone launcher masks do not crop the circular wolf badge. The installed app label is **ASCND**.
+The Obsidian Wolf icon has a padded maskable variant for mobile launchers and a multi-size ICO for desktop browsers. The installed app label is **ASCND**.
 
 ## Run it
 
@@ -103,3 +103,9 @@ Profile → Data & privacy exports private records (excluding Friends), download
 Independent record changes merge relative to a known encrypted common version. Divergent changes to a single record require comparing snapshots and selecting a version. The other remains under Saved copies locally. Do not clear browser data until resolved. Login and private document deletion are separate operations. If interrupted, check both services before retrying.
 
 Before public use add verified operator details, private support contact and retention terms, review POPIA and youth consent with local counsel, and test access controls in a separate Firebase project. The optional Firebase Auth deletion trigger in functions/ needs a trusted Firebase deployment and billing setup. Test first with disposable accounts. Install dependencies under functions, then deploy only functions:cleanupRiseAccount to the intended project. This removes both sides of chat history for deleted accounts and scans link references including orphaned subcollections. Check project location, quotas, costs and execution time before deployment. It does not run retroactively. Never place administrator keys in this repository.
+
+## Round timer
+
+Open Timer (More → Timer on phones). Enter the number of work rounds and durations as seconds or m:ss. Build intervals inserts rest between training rounds. Tap rests only builds independent breaks. Each row can be reordered and set to Train or Rest with an Auto or Tap start. Save by name to keep a layout in the encrypted account. Loading a saved layout replaces the editor. Running the timer does not log a workout or earn gems.
+
+The full-screen clock uses deadlines to catch up after delays, stopping at each Tap round. Keep the app open for cues. Screen wake lock and audio depend on device support. Closing or refreshing ends the current countdown.

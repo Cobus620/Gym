@@ -9,14 +9,14 @@
     <meta name="apple-mobile-web-app-title" content="ASCND" />
     <meta name="application-name" content="ASCND" />
     <title>ASCND — Train beyond limits</title>
-    <link rel="manifest" href="manifest.webmanifest?v=9" />
-    <link rel="icon" href="Wolf2UP.ico?v=3" sizes="any" />
-    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest?v=10" />
+    <link rel="icon" href="Wolf2UP.ico?v=10" sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=10" />
     <link rel="preload" href="./Inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=37" />
+    <link rel="stylesheet" href="styles.css?v=38" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -82,7 +82,7 @@
     <div class="app-shell">
       <aside class="sidebar">
         <a class="brand" href="#" aria-label="ASCND home">
-          <span class="brand-mark" aria-hidden="true"><span>↗</span></span>
+          <img class="brand-mark" src="./icon-192.png?v=10" alt="">
           <span class="brand-wordmark">ASCND<span class="brand-period">_</span></span>
         </a>
         <div class="side-label">WORKSPACE</div>
@@ -94,6 +94,7 @@
           <button class="nav-link" data-view="nutrition"><img class="nav-icon" src="tab-nutrition.webp" alt="" aria-hidden="true" /> Nutrition</button>
           <button class="nav-link" data-view="goals"><img class="nav-icon" src="tab-goals.webp" alt="" aria-hidden="true" /> Goals</button>
           <button class="nav-link" data-view="gems"><img class="nav-icon" src="tab-gems.svg" alt="" /> Shop</button>
+          <button class="nav-link" data-view="timer"><img class="nav-icon" src="tab-timer.svg" alt=""> Timer</button>
           <button class="nav-link" data-view="friends"><img class="nav-icon" src="tab-friends.svg" alt="" /> Friends</button>
           <button class="nav-link" data-view="profile"><img class="nav-icon" src="tab-my-profile.webp" alt="" aria-hidden="true" /> My profile</button>
           <button class="phone-only" id="more-tabs" type="button" aria-haspopup="dialog" aria-controls="phone-menu">
@@ -488,6 +489,48 @@
           </dialog>
           <section class="panel"><h2>Recent earnings</h2><div id="gem-history"></div></section>
         </section>
+        <section class="view" id="timer-view">
+          <div class="view-intro"><h1>Timer</h1><p class="subheading">Build an interval workout or time your rests between sets.</p></div>
+          <div class="interval-grid">
+            <div>
+              <section class="panel" id="timer-builder">
+                <p class="eyebrow">QUICK SETUP</p><h2>Round timer</h2>
+                <div class="timer-fields">
+                  <label class="field">Rounds<input type="number" id="tm-count" value="3" min="1" max="50" inputmode="numeric"></label>
+                  <label class="field">Train<input id="tm-work" value="3:00" aria-label="Training duration"></label>
+                  <label class="field">Rest<input id="tm-rest" value="1:00" aria-label="Rest duration"></label>
+                </div>
+                <p class="tm-muted">Enter minutes:seconds or seconds. Use 0 for no rest.</p>
+                <div class="tm-actions">
+                  <button id="tm-build" class="button button-secondary">Build intervals</button>
+                  <button id="tm-taps" class="button button-secondary">Tap rests only</button>
+                </div>
+                <p id="tm-help" class="tm-muted">Tap rests only uses the round count and rest time. Each rest waits for your tap.</p>
+              </section>
+              <section class="panel"><p class="eyebrow">MY TIMERS</p><h2>Saved layouts</h2>
+                <div id="tm-saved"></div>
+              </section>
+            </div>
+            <section class="panel" id="timer-layout">
+              <p class="eyebrow" id="tm-total"></p><h2>Round order</h2>
+              <button class="button button-primary" id="tm-start">Start timer</button>
+              <p class="tm-muted">Auto starts immediately. Tap waits for you. Keep the timer open for sound cues.</p>
+              <div id="tm-rows"></div>
+              <div class="tm-actions"><button class="button" id="tm-add">+ Round</button><button class="button" id="tm-add-tap">+ Tap rest</button></div>
+              <div class="tm-actions"><input id="tm-name" placeholder="Layout name" maxlength="48" aria-label="Layout name"><button class="button button-secondary" id="tm-save">Save layout</button></div>
+            </section>
+          </div>
+          <p id="tm-status" role="status"></p>
+        </section>
+        <dialog id="tm-live" aria-label="Round timer">
+          <button id="tm-face" type="button">
+            <span id="tm-position"></span>
+            <span id="tm-ring"><span id="tm-kind"></span><strong id="tm-clock"></strong></span>
+            <strong id="tm-action" aria-live="polite"></strong>
+            <span id="tm-next"></span>
+          </button>
+          <div class="tm-actions"><button class="button" id="tm-stop">End</button><button class="button button-primary" id="tm-pause">Pause</button><button class="button" id="tm-skip">Next</button></div>
+        </dialog>
         <section class="view" id="friends-view">
           <header class="view-intro"><div><p class="eyebrow">COMMUNITY</p><h1>Friends</h1></div></header>
           <p role="status" id="social-note"></p>
@@ -582,7 +625,7 @@
 
     <dialog class="modal setup-screen" id="setup-welcome" aria-labelledby="welcome-heading">
       <div class="modal-form">
-        <img class="welcome-icon" src="./icon-192.png?v=8" width="112" height="112" alt="">
+        <img class="welcome-icon" src="./icon-192.png?v=10" width="112" height="112" alt="">
         <h1 id="welcome-heading">Welcome to <strong>ASCND</strong></h1>
         <button type="button" class="button button-primary" id="get-started">Get started</button>
         <button type="button" class="text-button" id="welcome-login">Already a member? Log in</button>
@@ -592,7 +635,7 @@
     <dialog class="modal" id="profile-modal" aria-labelledby="profile-modal-title">
       <form class="modal-form" id="profile-form">
         <div class="modal-top">
-          <div class="modal-logo">A</div>
+          <img class="modal-logo" src="./icon-192.png?v=10" alt="">
           <span id="setup-counter" class="modal-kicker"></span>
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
@@ -725,7 +768,7 @@
 
     <dialog class="modal setup-screen" id="auth-modal" aria-labelledby="auth-title">
       <form class="modal-form" id="auth-form">
-        <div class="modal-top"><div class="modal-logo">A</div>
+        <div class="modal-top"><img class="modal-logo" src="./icon-192.png?v=10" alt="">
         </div>
         <p class="eyebrow"><span class="status-dot"></span> ASCND ACCOUNT ACCESS</p>
         <button type="button" class="button button-primary app-update" hidden>Update app</button>
@@ -832,7 +875,7 @@
     <dialog class="modal install-modal" id="install-modal">
       <div class="modal-form">
         <div class="modal-top">
-          <div class="modal-logo">A</div>
+          <img class="modal-logo" src="./icon-192.png?v=10" alt="">
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
         <p class="eyebrow"><span class="status-dot"></span> TAKE ASCND WITH YOU</p>
@@ -847,6 +890,7 @@
     <script src="./nutrition.js?v=14"></script>
     <script src="./friends.js?v=3"></script>
     <script src="./muscles.js?v=13"></script>
-    <script src="./app.js?v=52"></script>
+    <script src="./timer.js?v=1"></script>
+    <script src="./app.js?v=53"></script>
   </body>
 </html>
