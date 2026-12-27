@@ -751,6 +751,7 @@
       <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. RISE sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
       <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline></video></div>
       <button type="button" id="n-zoom" class="n-link" hidden>Zoom in</button>
+      <p role="status" id="n-scan-status"></p>
       <form id="n-lookup" class="n-line">
         <label class="field">Barcode number<input required id="n-code" type="text" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Type the digits"></label>
         <button class="button button-secondary">Look up</button>
@@ -758,7 +759,6 @@
       <button type="button" class="n-link" id="n-camera-toggle">Start camera</button>
       <button type="button" class="n-link" id="n-photo-pick">Choose a barcode photo</button>
       <input type="file" id="n-photo" accept="image/*" hidden>
-      <p role="status" id="n-scan-status"></p>
       <form id="n-review" hidden>
         <div class="n-grid">
           <label class="field">Product name<input id="n-product" maxlength="96" required></label>
@@ -841,8 +841,8 @@
 
     <script src="./foods.js?v=3"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=2"></script>
-    <script src="./nutrition.js?v=13"></script>
+    <script src="./barcode.js?v=3"></script>
+    <script src="./nutrition.js?v=14"></script>
     <script src="./friends.js?v=3"></script>
     <script src="./muscles.js?v=13"></script>
     <script src="./app.js?v=50"></script>

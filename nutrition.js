@@ -549,9 +549,11 @@ const Nutrition = (() => {
       await RiseBarcode.camera(el("video"),signal,code=>{
         el("code").value=code;
         lookupCode();
+      },message=>{
+        if (!signal.aborted) el("scan-status").textContent=message;
       });
       if (signal.aborted) return;
-      el("scan-status").textContent="Scanning… Keep the whole barcode in view. Move back slightly if the bars look blurry.";
+      el("scan-status").textContent="Scanning… Line up the bars across the centre line. Leave white space at both ends.";
       const track=el("video").srcObject?.getVideoTracks?.()[0];
       let zoom;
       try { zoom=track?.getCapabilities?.().zoom; } catch { return; }
@@ -612,7 +614,7 @@ const Nutrition = (() => {
         if(request!==controller || scanOwner!==activeAccountId) return;
         if(info) source="Open Food Facts · ODbL";
         status.textContent=info ? "Check the values per 100 g or 100 ml and serving size against your label. Fill any gaps." :
-          "Product not found. Enter the label values to save it for next time.";
+          "Barcode read. No matching product found. Enter the label values to save it for next time.";
       } catch {
         if(request!==controller || scanOwner!==activeAccountId) return;
         status.textContent="Lookup unavailable. Retry or enter the values from the label.";

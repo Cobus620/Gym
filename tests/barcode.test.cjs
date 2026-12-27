@@ -91,3 +91,43 @@ test("software fallback scans sideways labels and requires two matching rows",()
   sideways=false; copies=1;
   assert.equal(B.readFrame(video,canvas),"");
 });
+
+test("soft edges under uneven light still decode across fractional camera pixels",()=>{
+  for (const scale of [1.6,1.9,2.1,2.4,2.7,3.1,3.4,4.1]) {
+    const raw=labelRow(scale*20,100);
+    for (const blur of [5,10,15,20,25,30]) for(let offset=0;offset<20;offset+=2) {
+      const row=[];
+      for(let i=offset+blur;i<raw.length-blur;i+=20) {
+        let v=0;
+        for(let j=-blur;j<=blur;j++) v+=raw[i+j]*(blur+1-Math.abs(j));
+        row.push(Math.round(v/(blur+1)**2));
+      }
+      assert.equal(B.decodeRow(row),"4006381333931",JSON.stringify({scale,blur,offset}));
+    }
+  }
+});
+
+test("a stalled native reader falls back to actual frame pixels and releases the camera",async()=>{
+  const row=labelRow(3);
+  let stopped=false,found;
+  const nav={mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped=true;}}]})}};
+  class Detector {
+    static async getSupportedFormats(){return ["ean_13"];}
+    detect(){return new Promise(()=>{});}
+  }
+  const ctx={drawImage(){},getImageData(x,y,w,h){
+    const data=new Uint8Array(w*h*4);
+    for(let i=0;i<w*2;i++) data.fill(row[i%w],i*4,i*4+3);
+    return {data};
+  }};
+  const scanner=Function("navigator","document","BarcodeDetector",source+";return RiseBarcode")(
+    nav,{createElement:()=>({getContext:()=>ctx})},Detector);
+  const video={readyState:2,videoWidth:row.length,videoHeight:480,play:async()=>{}};
+  const controller=new AbortController();
+  try {
+    await scanner.camera(video,controller.signal,code=>{found=code;});
+    assert.equal(found,"4006381333931");
+    assert.equal(video.srcObject,null);
+    assert.ok(stopped);
+  } finally {controller.abort();}
+});

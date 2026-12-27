@@ -89,19 +89,45 @@ const RiseBarcode = (() => {
     const sums=[0];
     for (const n of row) sums.push(sums.at(-1)+n);
     const radius=Math.max(12,Math.round(row.length/24));
-    return thresholdRow(row,i=>{
+    const local=thresholdRow(row,i=>{
       const a=Math.max(0,i-radius),b=Math.min(row.length,i+radius+1);
       return (sums[b]-sums[a])/(b-a)-3;
     });
+    if (local) return local;
+    // Estimate local ink and paper levels from short overlapping tiles. A bright
+    // window or dark background beside a small label can swamp a global cut.
+    const span=24, mid=[];
+    for(let x=0;x<row.length;x+=span) {
+      let min=255,max=0;
+      for(let j=Math.max(0,x-span);j<Math.min(row.length,x+span*2);j++) {
+        min=Math.min(min,row[j]);
+        max=Math.max(max,row[j]);
+      }
+      mid.push((min+max)/2);
+    }
+    const cut=i=>{
+      const t=Math.max(0,i/span-.5), k=Math.floor(t);
+      return mid[k]+((mid[k+1]??mid[k])-mid[k])*(t-k);
+    };
+    return thresholdRow(row,cut,true);
   }
-  function thresholdRow(row,threshold) {
+  function thresholdRow(row,threshold,interpolate=false) {
     let index=0;
     const runs=[0];
     let dark=false;
+    let previous=0;
     for(const intensity of row) {
-      const black=intensity<threshold(index++);
-      if(black!==dark) { runs.push(0); dark=black; }
+      const diff=intensity-threshold(index++);
+      const black=diff<0;
+      if(black!==dark) {
+        // The edge of a defocused bar usually falls between two camera pixels.
+        const shift=interpolate && index>1 ? previous/(previous-diff)-.5 : 0;
+        runs[runs.length-1]+=shift;
+        runs.push(-shift);
+        dark=black;
+      }
       runs[runs.length-1]++;
+      previous=diff;
     }
     if(dark) runs.push(0);
     for(const direction of [0,1]) {
@@ -120,14 +146,16 @@ const RiseBarcode = (() => {
     const w=source.videoWidth || source.naturalWidth, h=source.videoHeight || source.naturalHeight;
     if(!w || !h) return "";
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
-    const lines=photo ? 51 : 13;
+    const lines=photo ? 61 : 25;
     for(const sideways of [false,true]) {
       const length=sideways?h:w, breadth=sideways?w:h;
       const width=canvas.width=Math.min(length,photo?3200:1920);
       canvas.height=lines;
       if(sideways) { ctx.translate(width,0); ctx.rotate(Math.PI/2); }
       for(let i=0;i<lines;i++) {
-        const at=Math.floor(breadth*(.5+(i-(lines-1)/2)*(photo ? .018 : .043)));
+        // Start at the guide and work outwards, with more samples near it.
+        const offset=Math.ceil(i/2)/((lines-1)/2);
+        const at=Math.floor(breadth*(.5+(i%2?-1:1)*offset*(.16+.29*offset)));
         if(angle) {
           ctx.save();
           ctx.setTransform(1,0,0,1,0,0);
@@ -174,9 +202,9 @@ const RiseBarcode = (() => {
     try {
       const image=new Image();
       await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
-      const reader=await nativeReader();
+      const reader=await bounded(nativeReader(),700);
       if(reader) {
-        const result=await readNative(reader,image).catch(()=>"");
+        const result=await bounded(readNative(reader,image),1200).catch(()=>"");
         if(result) return result;
       }
       const canvas=document.createElement("canvas");
@@ -187,7 +215,17 @@ const RiseBarcode = (() => {
       return "";
     } finally { URL.revokeObjectURL(url); }
   }
-  async function camera(video,signal,found) {
+  // Some browsers expose the detector but never settle a detection promise.
+  // Drop it after one timeout so the bundled reader can keep scanning.
+  async function bounded(request,ms) {
+    let timer;
+    try {
+      return await Promise.race([request,new Promise(resolve=>{
+        timer=setTimeout(()=>resolve(null),ms);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  async function camera(video,signal,found,feedback=()=>{}) {
     const media=navigator.mediaDevices;
     if (!media?.getUserMedia) throw Error("No camera API");
     let stream;
@@ -216,23 +254,36 @@ const RiseBarcode = (() => {
         track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
     } catch { /* Optional autofocus. */ }
     const canvas=document.createElement("canvas");
-    let detector=await nativeReader();
-    let frame=0;
+    let detector=await bounded(nativeReader(),650);
+    let frame=0, attempts=0, errors=0;
     async function scan() {
       if(signal.aborted) return;
       let code="";
       if(video.readyState>=2) {
         if(detector) {
-          try { code=await readNative(detector,video); }
+          try {
+            code=await bounded(readNative(detector,video),450);
+            if(code===null) detector=null;
+          }
           catch { detector=null; }
         }
         if(!code && !signal.aborted) {
-          try { code=readFrame(video,canvas,false,[0,0,.24,0,0,-.24][frame++%6]); } catch { /* Wait for the next frame. */ }
+          try {
+            code=readFrame(video,canvas,false,[0,.18,0,-.18,0,.36,0,-.36][frame++%8]);
+            errors=0;
+          } catch { errors++; }
         }
       }
       if(signal.aborted) return;
       if(code) { signal.removeEventListener("abort",stop); stop(); found(code); }
-      else timer=setTimeout(scan,180);
+      else {
+        attempts++;
+        if (errors===3 || (attempts%16===0 && (video.readyState<2 || errors)))
+          feedback("Camera frames unavailable. Restart the camera, choose a barcode photo or enter the digits.");
+        else if (attempts%16===0)
+          feedback("No code yet. Keep both white margins visible. Move back to focus, then zoom in if available. Avoid glare.");
+        timer=setTimeout(scan,160);
+      }
     }
     await scan();
   }
