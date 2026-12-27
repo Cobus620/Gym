@@ -17,33 +17,34 @@ const RoundTimer=(()=>{
     return rows;
   }
   function clock(rows,now,signal=()=>{}) {
-    let index=-1,mode,deadline,left,warned;
+    let index=-1,mode,deadline,left,lastBeep;
     function advance(t) {
       const row=rows[++index];
       if (!row) {mode="done";left=0;return;}
-      warned=false;
+      lastBeep=0;
       left=row.duration*1000;
       mode=row.tap?"waiting":"running";
       deadline=t+left;
     }
     advance(now);
-    function tick(t) {
-      // Collapse missed transitions into one bell after a delayed browser tick.
+    function tick(t,skipping=false) {
+      // Collapse missed transitions into one bell sequence after a delayed browser tick.
       const before=index;
       while(mode==="running" && t>=deadline) advance(deadline);
       if(index!==before) signal("bell");
       if(mode==="running") {
         left=deadline-t;
-        if(!warned && rows[index].duration>=60 && left<=10000) {
-          warned=true;
-          if(left>9000) signal("clap");
+        const remaining=Math.ceil(left/1000);
+        if(!skipping && remaining<=3 && remaining!==lastBeep) {
+          lastBeep=remaining;
+          signal("beep");
         }
       }
       return {index,mode,left};
     }
     function action(key,t) {
       const before=index;
-      tick(t);
+      tick(t,key==="next");
       if (before!==index || mode==="done") return;
       if (key==="next") advance(t);
       if (key==="pause" && mode==="running") mode="paused";
@@ -169,17 +170,14 @@ const RoundTimer=(()=>{
     const item={id:match?.id||crypto.randomUUID(),name,rows:structuredClone(rows)};
     return persist([...state.timerLayouts.filter(x=>x!==match),item],"Layout saved.");
   }
-  const clips=new Map(), playing=new Set();
+  const playing=new Set();
+  let bellBytes,bellBuffer,decoding;
   function preload() {
-    if(typeof fetch!=="function") return;
-    for(const name of ["bell","clap"]) {
-      if(clips.has(name)) continue;
-      const clip={};
-      clips.set(name,clip);
-      clip.bytes=fetch("./round-"+name+".wav").then(response=>{
+    if(!bellBytes && typeof fetch==="function") {
+      bellBytes=fetch("./round-bell.wav").then(response=>{
         if(!response.ok) throw Error("Sound unavailable");
         return response.arrayBuffer();
-      }).catch(()=>{ clips.delete(name); return null; });
+      }).catch(()=>{ bellBytes=null; return null; });
     }
   }
   function enableSound() {
@@ -187,30 +185,58 @@ const RoundTimer=(()=>{
       audio??=new (window.AudioContext||window.webkitAudioContext)();
       if(audio.state!=="running") audio.resume().catch(()=>{});
       preload();
-      for(const [name,clip] of clips) {
-        if(clip.loading) continue;
-        clip.loading=clip.bytes.then(async bytes=>{
-          if(bytes) clip.buffer=await audio.decodeAudioData(bytes);
-        }).catch(()=>clips.delete(name));
+      if(!bellBuffer && !decoding && bellBytes) {
+        decoding=bellBytes.then(async bytes=>{
+          if(bytes) bellBuffer=await audio.decodeAudioData(bytes);
+        }).catch(()=>{bellBytes=null;}).finally(()=>{decoding=null;});
       }
+      return decoding;
     } catch { /* Timing remains available without Web Audio. */ }
   }
   function silence() {
     for(const source of playing) source.stop();
     playing.clear();
   }
+  function play(source,gain,time) {
+    source.connect(gain);
+    gain.connect(audio.destination);
+    source.onended=()=>playing.delete(source);
+    source.start(time);
+    playing.add(source);
+  }
   function cue(name) {
-    const buffer=clips.get(name)?.buffer;
-    if(!audio || !buffer) return;
+    if(!audio) return;
     try {
       const now=audio.currentTime;
-      for(const offset of name==="clap" ? [0,.32] : [0]) {
-        const source=audio.createBufferSource();
-        source.buffer=buffer;
-        source.connect(audio.destination);
-        source.onended=()=>playing.delete(source);
-        source.start(now+offset);
-        playing.add(source);
+      if(name==="beep") {
+        const tone=audio.createOscillator(), gain=audio.createGain();
+        tone.frequency.value=660;
+        gain.gain.setValueAtTime(0,now);
+        gain.gain.linearRampToValueAtTime(.24,now+.008);
+        gain.gain.setValueAtTime(.24,now+.14);
+        gain.gain.linearRampToValueAtTime(0,now+.18);
+        play(tone,gain,now);
+        tone.stop(now+.19);
+        return;
+      }
+      // Schedule all three strikes on the audio clock, independent of UI refreshes.
+      for(const offset of [0,.32,.64]) {
+        const t=now+offset, gain=audio.createGain();
+        if(bellBuffer) {
+          const bell=audio.createBufferSource();
+          bell.buffer=bellBuffer;
+          bell.playbackRate.value=1.22;
+          gain.gain.value=.85;
+          play(bell,gain,t);
+        } else {
+          // A very short round can finish before the sample has decoded.
+          const tone=audio.createOscillator();
+          tone.frequency.value=1320;
+          gain.gain.setValueAtTime(.22,t);
+          gain.gain.exponentialRampToValueAtTime(.001,t+.48);
+          play(tone,gain,t);
+          tone.stop(t+.5);
+        }
       }
     } catch { /* A suspended device must not interrupt the clock. */ }
   }

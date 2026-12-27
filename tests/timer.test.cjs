@@ -37,59 +37,61 @@ test("train and rest may be reordered with independent start modes",()=>{
   run.action("tap",7000);
   assert.equal(run.tick(8500).left,2500);
 });
-test("double-clap signal once at ten seconds for long rounds, bell at each expiry",()=>{
+test("countdown sounds once per displayed second on train and rest, even across pause",()=>{
   const heard=[];
-  const run=clock(plan(2,60,59),0,s=>heard.push(s));
-  run.tick(49999);
+  const run=clock(plan(2,60,5),0,s=>heard.push(s));
+  for(const t of [50000,56999]) run.tick(t);
   assert.deepEqual(heard,[]);
-  run.tick(50030);
-  run.action("pause",50050);
-  run.action("pause",51050);
-  run.tick(51900);
-  assert.deepEqual(heard,["clap"]);
-  run.tick(61000);
-  run.tick(110000);
-  assert.deepEqual(heard,["clap","bell"]);
-  run.tick(120000);
-  run.tick(170000);
-  run.tick(180000);
-  run.tick(181000);
-  assert.deepEqual(heard,["clap","bell","bell","clap","bell"]);
+  run.tick(57000);
+  run.action("pause",57200);
+  run.tick(90000);
+  run.action("pause",90200);
+  run.tick(90999);
+  assert.deepEqual(heard,["beep"]);
+  for(const t of [91000,92100,92999,93000,95000,96000,97000,98000]) run.tick(t);
+  assert.deepEqual(heard,Array(2).fill(["beep","beep","beep","bell"]).flat());
 });
 test("tap rests wait for the gesture, skips stay silent and stale cues do not pile up",()=>{
   const heard=[];
-  const run=clock(plan(4,0,90,true),0,s=>heard.push(s));
+  const run=clock(plan(2,0,2,true),0,s=>heard.push(s));
   run.tick(100000);
   run.action("tap",100000);
-  run.action("next",105000);
-  assert.deepEqual(heard,[]);
+  run.tick(100000);
+  run.action("next",101000);
+  run.tick(102000);
+  assert.deepEqual(heard,["beep"]);
   run.action("tap",110000);
-  run.tick(190010);
-  run.tick(200000);
+  run.tick(110000);
+  run.tick(111000);
+  run.tick(112000);
   run.tick(500000);
-  assert.deepEqual(heard,["clap","bell"]);
+  assert.deepEqual(heard,["beep","beep","beep","bell"]);
   clock(plan(3,60,0),0,s=>heard.push(s)).tick(180000);
-  assert.deepEqual(heard,["clap","bell","bell"]);
+  assert.deepEqual(heard,["beep","beep","beep","bell","bell"]);
 });
-test("audio schedules two wood strikes 320 ms apart and a single boxing bell",async()=>{
+test("audio schedules three short tones and three evenly spaced bell strikes",async()=>{
   const starts=[];
   class AudioContext {
     state="running";
-    currentTime=1;
+    currentTime=0;
     decodeAudioData(bytes){return bytes}
-    createBufferSource(){return {connect(){},start(t){starts.push([this.buffer,t])}}}
+    createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}}
+    createBufferSource(){return {playbackRate:{},connect(){},start(t){starts.push([this.buffer,t])}}}
+    createOscillator(){return {frequency:{},connect(){},stop(){},start(t){starts.push([this.frequency.value,t])}}}
   }
-  const audio=Function("window","fetch",code.replace("return {open,sync","return {enableSound,cue,clips,open,sync")+";return RoundTimer")(
+  const timer=Function("window","fetch",code.replace("return {open,sync","return {enableSound,cue,getAudio:()=>audio,open,sync")+";return RoundTimer")(
     {AudioContext},async url=>({ok:true,arrayBuffer:()=>url})
   );
-  audio.enableSound();
-  await Promise.all(Array.from(audio.clips.values(),clip=>clip.loading));
-  audio.cue("clap");
-  audio.cue("bell");
-  assert.deepEqual(starts,[["./round-clap.wav",1],["./round-clap.wav",1.32],["./round-bell.wav",1]]);
-  const shell=require("node:fs").readFileSync(require.resolve("../service-worker.js"),"utf8");
-  for(const [path] of starts) {
-    assert.ok(shell.includes(path));
-    assert.equal(require("node:fs").readFileSync(require.resolve("../"+path)).toString("ascii",8,12),"WAVE");
+  await timer.enableSound();
+  const run=clock(plan(1,3,0),0,timer.cue);
+  for(let second=0;second<=3;second++){
+    timer.getAudio().currentTime=second;
+    run.tick(second*1000);
   }
+  const path="./round-bell.wav";
+  assert.deepEqual(starts,[[660,0],[660,1],[660,2],[path,3],[path,3.32],[path,3.64]]);
+  const shell=require("node:fs").readFileSync(require.resolve("../service-worker.js"),"utf8");
+  assert.ok(shell.includes(path));
+  assert.ok(!shell.includes("round-clap"));
+  assert.equal(require("node:fs").readFileSync(require.resolve("../"+path)).toString("ascii",8,12),"WAVE");
 });
