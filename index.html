@@ -276,7 +276,7 @@
           </div>
           <section class="panel max-log-panel">
             <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Record a max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
-            <p class="checkin-copy">The six baselines are already tracked. Add optional bests here. Workout sets can improve them automatically using estimated one-rep maxes or unweighted reps.</p>
+            <p class="checkin-copy">Your first session for each of the six baseline exercises sets its starting value unless you enter one first. Add optional bests here. Workout sets can improve them automatically using estimated one-rep maxes or unweighted reps.</p>
             <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
             <form id="max-form" class="max-form">
               <label class="field">EXERCISE
@@ -608,14 +608,15 @@
           <label data-setup="1" class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
           <label data-setup="2" class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
           <details data-setup="2" class="field-wide fold"><summary>Which activity level fits me?</summary><div id="activity-guide"></div></details>
-          <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
-          <label data-setup="3" class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
-          <label data-setup="3" class="field">HANGING LEG RAISES<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="5" required /></label>
-          <label data-setup="3" class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="8" required /></label>
-          <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Use your estimated max in kg for each lift.</span></div>
-          <label data-setup="4" class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="60" required /></label>
-          <label data-setup="4" class="field">DEADLIFT<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="90" required /></label>
-          <label data-setup="4" class="field field-wide">BARBELL SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
+          <div data-setup="2" class="field-wide" id="manual-starts" hidden><label class="remember-device"><input type="checkbox" id="enter-maxes"><span>Enter my strength maxes now (optional)</span></label></div>
+          <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>Leave blank to use the best set from your first session.</span></div>
+          <label data-setup="3" class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="Auto" /></label>
+          <label data-setup="3" class="field">HANGING LEG RAISES<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="Auto" /></label>
+          <label data-setup="3" class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="Auto" /></label>
+          <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Leave blank to estimate from your first session.</span></div>
+          <label data-setup="4" class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label>
+          <label data-setup="4" class="field">DEADLIFT<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label>
+          <label data-setup="4" class="field field-wide">BARBELL SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label>
         </div>
         <section id="optional-starts" data-setup="5" hidden></section>
         <div data-setup="6" class="avatar-picker-block">
@@ -846,6 +847,6 @@
     <script src="./nutrition.js?v=14"></script>
     <script src="./friends.js?v=3"></script>
     <script src="./muscles.js?v=13"></script>
-    <script src="./app.js?v=51"></script>
+    <script src="./app.js?v=52"></script>
   </body>
 </html>

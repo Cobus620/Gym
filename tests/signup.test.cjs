@@ -22,7 +22,7 @@ test("signup blocks invalid pages and rechecks previous steps before saving", ()
   const source = app.slice(app.indexOf("function advanceSetup()"), app.indexOf('$("#setup-back").addEventListener'));
   const fields = {1:[{value:" ",hasAttribute:()=>true,closest:()=>null,focus(){}}], 2:[{checkValidity:()=>false,closest:()=>null,focus(){}}]};
   const ctx = vm.createContext({
-    setupPage:1,setupPages:Array(7),$:()=>({}),$$:selector=>fields[selector.match(/\d/)[0]] || [],
+    setupPage:1,setupPages:Array(7),$:()=>({checked:true}),$$:selector=>fields[selector.match(/\d/)[0]] || [],
     showSetupPage(page){ctx.setupPage=page;}
   });
   const advance = () => vm.runInContext(source+"advanceSetup()",ctx);
@@ -101,4 +101,17 @@ test("a signup retry verifies the password before encrypting a new profile", asy
   }};
   await assert.rejects(register(cloud,email,"wrong"),/invalid credential/);
   assert.equal(await register(cloud,email,"test-secret"),user);
+});
+
+test("signup skips all strength pages by default even after going back",()=>{
+  const source=app.slice(app.indexOf("function advanceSetup()"),app.indexOf('$("#setup-back").addEventListener'));
+  const ctx=vm.createContext({
+    setupPage:2,setupPages:Array(7),$:()=>({checked:false}),
+    $$:selector=>{assert.doesNotMatch(selector,/setup="[345]"/);return [];},
+    showSetupPage(page){ctx.setupPage=page;}
+  });
+  assert.equal(vm.runInContext(source+"advanceSetup()",ctx),false);
+  assert.equal(ctx.setupPage,6);
+  assert.equal(vm.runInContext("advanceSetup()",ctx),false);
+  assert.equal(vm.runInContext("advanceSetup()",ctx),true);
 });

@@ -30,6 +30,8 @@ The service worker stores the app shell. When a new version has downloaded, **Up
 
 ## How ranks work
 
+Signup defaults to four steps. Select **Enter my strength maxes now** to enter any known values. Each blank baseline uses the best matching set from the earliest logged session or a first manual max in Level Up. Loaded lifts use the estimated one-rep max and unweighted movements use the best single set. This starting result earns no improvement XP. Editing, backdating or removing workouts recalculates automatic starts. Explicit starting values take priority.
+
 Strength, consistency and other personal records earn Rank XP. The proposed 50/30/20 split is a balance target. Points are paid in full and the actual mix depends on training.
 
 - Earn 50 XP per full 5% above the starting max for each of bench press, deadlift and barbell squat. Each extra pull-up, dip or hanging leg raise above the starting rep count earns 50 XP. Improving all six gives 250 XP once.

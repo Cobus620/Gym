@@ -109,3 +109,33 @@ test("a late start leaves previous workouts alone, including earlier sets that d
   assert.equal(compute(data).records,20);
   assert.deepEqual(data.prHistory.map(p=>p.value),[10,12]);
 });
+
+test("missing baselines use the strongest matching set of the first session, then reward improvements",()=>{
+  const data={profile:{createdAt:date(0),dips:0},sessions:[],maxEntries:[]};
+  assert.equal(compute(data).markers.length,1);
+  data.sessions.push(workout(0,[
+    {name:"Bench press",weight:20,reps:8},{name:"Bench press",weight:50,reps:6},
+    {name:"Pull-ups",weight:5,reps:12,isBodyweight:true},{name:"Pull-ups",weight:0,reps:3,isBodyweight:true},
+    {name:"Dips",reps:1},{name:"Incline bench press",weight:70,reps:3}
+  ]));
+  const first=compute(data);
+  assert.equal(first.trainingProfile.benchPressMax,60);
+  assert.equal(first.trainingProfile.pullups,3);
+  assert.equal(first.trainingProfile.dips,0);
+  assert.equal(first.strength,50);
+  assert.equal(first.consistency,15);
+  data.sessions.unshift(workout(1,[{name:"Bench press",weight:63,reps:1},{name:"Pull-ups",reps:4}]));
+  assert.equal(compute(data).strength,150);
+  assert.equal(compute(data).trainingProfile.benchPressMax,60);
+  data.sessions.pop();
+  assert.equal(compute(data).strength,0);
+  assert.equal(compute(data).trainingProfile.benchPressMax,63);
+  assert.equal(data.profile.benchPressMax,undefined);
+});
+
+test("manual first max and future sessions do not create free strength XP",()=>{
+  const data={profile:{},sessions:[workout(200)],maxEntries:[{exerciseName:"Barbell squats",date:date(1),value:70,metric:"kg"}]};
+  assert.equal(compute(data).strength,0);
+  assert.equal(compute(data).trainingProfile.squatMax,70);
+  assert.equal(compute(data).markers.length,1);
+});
