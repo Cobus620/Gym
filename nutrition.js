@@ -341,9 +341,6 @@ const Nutrition = (() => {
   // Keep a single picker and one save path for Overview and Nutrition.
   function returnPicker() {
     if (el("picker").parentElement !== el("day-dialog")) return;
-    el("meal-field").appendChild(el("meal"));
-    el("meal-field").hidden = false;
-    el("group").hidden = false;
     el("picker-home").after(el("picker"));
   }
   function openDayFood() {
@@ -351,10 +348,6 @@ const Nutrition = (() => {
     resetPicker();
     el("custom").open = false;
     el("day-heading").textContent = "Food · " + formatDate(selectedDate);
-    // Use Category for the meal in Overview, keeping all foods searchable.
-    el("group").hidden = true;
-    el("group").before(el("meal"));
-    el("meal-field").hidden = true;
     el("day-dialog").appendChild(el("picker"));
     el("day-dialog").showModal();
     el("day-dialog").scrollTop = 0;

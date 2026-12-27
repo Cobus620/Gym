@@ -648,7 +648,7 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 #n-summary small { width: 100%; color: #b6bdae; font-size: var(--label-size); }
 #n-summary span { color: var(--tone); font-weight: 600; }
 .n-dashboard i { display: inline-block; width: 8px; height: 8px; background: var(--tone); border-radius: 50%; margin-right: 7px; }
-.n-link, .n-stack summary { color: var(--lime); background: none; border: none; cursor: pointer; font-size: var(--label-size); font-weight: 600; padding: 8px 4px; text-align: left; }
+.n-link, .n-stack summary, #n-day-dialog #n-custom summary { color: var(--lime); background: none; border: none; cursor: pointer; font-size: var(--label-size); font-weight: 600; padding: 8px 4px; text-align: left; }
 .n-link:hover { text-decoration: underline; }
 .n-stack details, .n-meal { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; }
 .n-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 12px; margin: 14px 0; }
@@ -817,6 +817,8 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 #n-day-dialog { width:min(94vw,630px); padding:16px; }
 #n-day-dialog > .n-head { margin-bottom:10px; }
 #n-day-dialog h2 { font-size:18px; margin:0; }
+#n-day-dialog #n-custom { margin-top:18px; padding-top:10px; border-top:1px solid var(--border); }
+#n-day-dialog #n-custom summary { line-height:1.5; }
 #n-day-dialog #n-picker { padding:0; background:none; border:none; }
 #n-day-dialog [hidden], #shop-panel [hidden] { display:none !important; }
 #n-day-dialog :is(.field, input, select) { min-width:0; }
