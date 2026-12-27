@@ -1872,6 +1872,7 @@ function registerServiceWorker() {
 }
 
 function hydrateState(account) {
+  if (typeof ProgressCard !== "undefined") ProgressCard.clear();
   if (typeof RoundTimer!=="undefined") RoundTimer.sync(account.profile);
   Friends.close();
   $("#day-plans").replaceChildren();
@@ -4005,7 +4006,7 @@ function paintBackdrop(view) {
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
   ["overview", ".welcome-row", "Overview", "Your calendar, quick logs and upcoming sessions."],
-  ["progress", "#muscle-map", "Progress", "Your muscle map, rank ladder and strength history."],
+  ["progress", "#muscle-map", "Progress", "Share your progress card here or explore your muscle map, rank and bests."],
   ["level-up", ".max-log-panel", "Level Up", "Your personal records and starting maxes."],
   ["saved-sessions", "#create-session-template", "Saved sessions", "Your reusable workout routines."],
   ["nutrition", "#n-wheel", "Nutrition", "Your daily totals, food log, recipes and barcode scanner."],

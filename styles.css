@@ -1663,3 +1663,21 @@ body:has(#tm-live[open]) { overflow:hidden; }
 #setup-policies a > span, #setup-policies p { font-size:.95rem; color:#ccc9d2; line-height:1.5; margin:0; }
 #setup-policies label { margin:0; padding:10px 2px; align-items:flex-start; color:white; font-size:1rem; }
 #setup-policies input { width:21px; height:21px; margin-top:2px; accent-color:#e12644; }
+
+/* Progress card preview */
+#progress-view > .view-intro, #progress-card header, #progress-card .card-options,
+#progress-card label, #open-card { display:flex; align-items:center; gap:10px; justify-content:space-between; }
+#open-card { justify-content:center; }
+#progress-card { padding:16px; background:#111218; max-height:94dvh; }
+#progress-card[open] { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+#progress-card h2, #card-status { margin:0; }
+#progress-card label { font-size:15px; white-space:nowrap; cursor:pointer; }
+#card-lifts { width:19px; height:19px; margin:0; accent-color:var(--lime); }
+#card-size { width:auto; min-width:0; }
+#progress-card [hidden] { display:none; }
+#card-image { max-width:100%; max-height:54vh; max-height:54dvh; margin:auto; border-radius:10px; }
+#card-status { font-size:14px; line-height:1.4; color:#cdd0db; }
+.card-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.card-actions .button { flex:1 1 auto; min-height:44px; padding:9px; font-size:14px; text-decoration:none; text-align:center; }
+#card-save:not([href]) { pointer-events:none; opacity:.5; }
+@media(max-width:760px) { #open-card { width:100%; } }

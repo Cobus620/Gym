@@ -472,5 +472,5 @@ const MuscleMap = (() => {
     }
     select(selected);
   }
-  return {render,score,tier,labels,moves,recordBonus};
+  return {render,score,tier,labels,stages,moves,recordBonus};
 })();
