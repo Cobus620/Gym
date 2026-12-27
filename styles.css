@@ -1323,7 +1323,7 @@ dialog.setup-screen {
     url("./backgrounds/Red-Clean.webp") center / cover, #0b090e;
 }
 .setup-screen .modal-form { overflow-wrap:anywhere; }
-.setup-screen .modal-logo { width:38px; height:38px; font-size:0; background:url("./icon-192.png?v=10") center / contain no-repeat; }
+.setup-screen .modal-logo { width:38px; height:38px; font-size:0; background:url("./icon-192.png?v=11") center / contain no-repeat; }
 .setup-screen .button.button-primary:enabled {
   color:white; background:linear-gradient(#e12b48,#b50e2b); --edge:#7d0b22;
   font-weight:750; font-size:1rem; border-radius:12px;
