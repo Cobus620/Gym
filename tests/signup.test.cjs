@@ -20,9 +20,9 @@ test("only a fresh online device starts on the welcome screen", () => {
 
 test("signup blocks invalid pages and rechecks previous steps before saving", () => {
   const source = app.slice(app.indexOf("function advanceSetup()"), app.indexOf('$("#setup-back").addEventListener'));
-  const fields = {1:[{value:" ",hasAttribute:()=>true,focus(){}}], 2:[{checkValidity:()=>false,focus(){}}]};
+  const fields = {1:[{value:" ",hasAttribute:()=>true,closest:()=>null,focus(){}}], 2:[{checkValidity:()=>false,closest:()=>null,focus(){}}]};
   const ctx = vm.createContext({
-    setupPage:1,setupPages:Array(6),$:()=>({}),$$:selector=>fields[selector.match(/\d/)[0]] || [],
+    setupPage:1,setupPages:Array(7),$:()=>({}),$$:selector=>fields[selector.match(/\d/)[0]] || [],
     showSetupPage(page){ctx.setupPage=page;}
   });
   const advance = () => vm.runInContext(source+"advanceSetup()",ctx);
@@ -34,7 +34,7 @@ test("signup blocks invalid pages and rechecks previous steps before saving", ()
   assert.equal(advance(),false);
   assert.equal(ctx.setupPage,2);
   fields[2]=[];
-  for(let i=3;i<=6;i++){
+  for(let i=3;i<=7;i++){
     assert.equal(advance(),false);
     assert.equal(ctx.setupPage,i);
   }
@@ -80,7 +80,7 @@ test("Get started opens signup and can return to an existing draft", () => {
   const profileModal = {open:false};
   const $ = id => ({
     addEventListener(type,fn){events[id+type]=fn;},
-    close(){}, focus(){},
+    close(){}, closest:()=>null,focus(){},
     click(){assert.equal(id,"#auth-create-account");starts++; profileModal.open=true;}
   });
   vm.runInNewContext(app.slice(app.indexOf("const welcomeScreen ="),app.indexOf('$("#setup-complete").addEventListener')),{$,profileModal});

@@ -11,6 +11,10 @@ const WEIGHTED_EXERCISES = [
   "Bicep curls",
   "Hammer curls",
   "Bench press",
+  "Power clean",
+  "Clean and jerk",
+  "Snatch",
+  "Hang clean",
   "Dumbbell press",
   "Incline bench press",
   "Incline dumbbell press",
@@ -192,6 +196,7 @@ const WEIGHTED_EXERCISES = [
 ];
 const BODYWEIGHT_EXERCISES = [
   "Push-ups",
+  "Muscle-ups",
   "Incline push-ups",
   "Decline push-ups",
   "Archer push-ups",
@@ -351,9 +356,23 @@ const RANK_PRESETS = [
   ...[["pullups","Pull-ups"],["dips","Dips"],["hangingLegRaises","Hanging leg raises"]]
     .map(([key,name])=>({key,profileField:key,name,exercise:name,metric:"reps",unit:"reps",kind:"reps"}))
 ];
+const OPTIONAL_GROUPS = [
+  {label:"Pressing", metric:"kg", exercises:["Military press","Shoulder press","Incline bench press","Decline bench press","Close-grip bench press","Dumbbell press","Incline dumbbell press","Push press","Weighted dips"]},
+  {label:"Pulling", metric:"kg", exercises:["Bent-over barbell rows","Pendlay rows","T-bar rows","Lat pulldowns","Seated cable rows","Barbell curls","Bicep curls","Weighted pull-ups","Weighted chin-ups"]},
+  {label:"Legs & hips", metric:"kg", exercises:["Front squats","Leg press","Hack squats","Romanian deadlifts","Sumo deadlift","Trap bar deadlift","Hip thrusts"]},
+  {label:"Olympic lifts & variations", metric:"kg", exercises:["Power clean","Hang clean","Clean and jerk","Snatch"]},
+  {label:"Bodyweight", metric:"reps", exercises:["Push-ups","Muscle-ups","Chin-ups","Sit-ups","Squats","Diamond push-ups","Handstand push-ups","Pistol squats","Inverted rows","Burpees","Toes to bar"]}
+];
+const OPTIONAL_PRESETS = OPTIONAL_GROUPS.flatMap(({metric,exercises})=>exercises.map(name=>({
+  key:"extra-"+name.toLowerCase().replaceAll(" ","-"), name, exercise:name, optional:true,
+  metric, unit:metric, kind:metric==="kg" ? "e1rm" : "reps",
+  legacyExercises:name==="Bicep curls" ? ["Bicep Curl"] : []
+})));
+const ALL_PRESETS = [...RANK_PRESETS,...OPTIONAL_PRESETS];
 const RANK_EXERCISE_GROUPS = [
-  { label: "BODYWEIGHT", exercises: RANK_PRESETS.filter((preset) => preset.metric === "reps").map((preset) => preset.exercise) },
-  { label: "WEIGHTED", exercises: RANK_PRESETS.filter((preset) => preset.metric === "kg").map((preset) => preset.exercise) }
+  { label: "Baseline · reps", exercises: RANK_PRESETS.filter((preset) => preset.metric === "reps").map((preset) => preset.exercise) },
+  { label: "Baseline · kg", exercises: RANK_PRESETS.filter((preset) => preset.metric === "kg").map((preset) => preset.exercise) },
+  ...OPTIONAL_GROUPS
 ];
 const RANKS = [
   { id: "sleeper", name: "Novice", threshold: 0, symbol: "◌", kicker: "RANK 01 · THE BEGINNING", motto: "Every journey begins with a first step." },
@@ -826,7 +845,8 @@ function combineHistory(base, local, remote) {
     if (path === "backupId" && !a) return c;
     if (path === "prHistory") return []; // Recomputed from the merged records.
     if (path === "profile.avatarRank" || path === "profile.rankCredit") return Math.max(b,c);
-    if (["profile","nutrition","nutrition.history",""].includes(path) &&
+    if (path==="profile.maxStarts" && !a) a={};
+    if (["profile","profile.maxStarts","nutrition","nutrition.history",""].includes(path) &&
         [a,b,c].every(x=>x && typeof x==="object" && !Array.isArray(x))) {
       const out = {};
       for (const k of new Set([...Object.keys(a),...Object.keys(b),...Object.keys(c)])) {
@@ -1636,6 +1656,11 @@ function maxEntryMetric(entry) {
 }
 
 function prTimestamp(entry) {
+  if (entry.baseline && entry.date) return new Date(entry.date+"T00:00:00").getTime()-1;
+  if (entry.createdAt && entry.date) {
+    const time=new Date(entry.createdAt);
+    return new Date(entry.date+"T00:00:00").setHours(time.getHours(),time.getMinutes(),time.getSeconds(),time.getMilliseconds());
+  }
   if (entry.createdAt) return new Date(entry.createdAt).getTime();
   if (entry.date) return dateFromKey(entry.date).getTime();
   return 0;
@@ -1643,11 +1668,19 @@ function prTimestamp(entry) {
 
 function rankPresetForName(name) {
   if (!name) return null;
-  for (const preset of RANK_PRESETS) {
+  for (const preset of ALL_PRESETS) {
     if (preset.exercise === name) return preset;
     if ((preset.legacyExercises || []).includes(name)) return preset;
   }
   return null;
+}
+
+function recordName(set) {
+  if (set.weight>0) {
+    if (set.name==="Squats" && !set.isBodyweight) return "Barbell squats";
+    if (["Pull-ups","Dips","Chin-ups"].includes(set.name)) return "Weighted "+set.name.toLowerCase();
+  }
+  return set.name;
 }
 
 function rankPresetForEntry(entry) {
@@ -1660,6 +1693,7 @@ function rankPresetForEntry(entry) {
 
 function prMetricForSet(set, preset) {
   if (preset.metric === "reps") {
+    if (set.weight>0) return null;
     const reps = Number(set.reps) || 0;
     return reps > 0 ? reps : null;
   }
@@ -1687,8 +1721,7 @@ function collectPrCandidates() {
     const byExercise = new Map();
     for (const exercise of session.exercises) {
       // Older RISE releases used Squats for a loaded barbell squat.
-      const legacySquat=exercise.name==="Squats" && !exercise.isBodyweight && exercise.weight>0;
-      const preset = rankPresetForName(legacySquat ? "Barbell squats" : exercise.name);
+      const preset = rankPresetForName(recordName(exercise));
       if (!preset) continue;
       const metric = prMetricForSet(exercise, preset);
       if (metric === null) continue;
@@ -1696,14 +1729,14 @@ function collectPrCandidates() {
       if (!existing || metric > existing.metric) byExercise.set(preset.key, { exercise, metric, date: session.date, createdAt: session.createdAt });
     }
     for (const [key, candidate] of byExercise) {
-      const preset = RANK_PRESETS.find((item) => item.key === key);
+      const preset = ALL_PRESETS.find((item) => item.key === key);
       out.push({
         exercise: key,
         exerciseName: preset ? preset.name : key,
         metric: candidate.metric,
         value: candidate.metric,
-        weight: preset.metric === "kg" ? candidate.metric : 0,
-        reps: preset.metric === "reps" ? candidate.metric : 0,
+        weight: Number(candidate.exercise.weight)||0,
+        reps: Number(candidate.exercise.reps),
         date: candidate.date,
         createdAt: candidate.createdAt,
         source: "workout"
@@ -1722,7 +1755,7 @@ function collectPrCandidates() {
       metric,
       value: metric,
       weight: preset.metric === "kg" ? metric : 0,
-      reps: preset.metric === "reps" ? metric : 0,
+      reps: preset.metric === "reps" ? metric : 1,
       date: entry.date || localDate(new Date()),
       createdAt: entry.createdAt || entry.date || "",
       source: "max"
@@ -1731,8 +1764,17 @@ function collectPrCandidates() {
   return out;
 }
 
+function markerStart(profile,preset) {
+  if (preset.optional) return profile.maxStarts?.[preset.exercise];
+  return {value:profile[preset.profileField],date:profile.createdAt};
+}
+function afterMarkerStart(start,entry) {
+  if (!start || entry.date<start.date) return false;
+  return entry.date!==start.date || !start.createdAt ||
+    Date.parse(entry.createdAt)>=Date.parse(start.createdAt);
+}
 function validStartingValue(profile,preset) {
-  const raw=profile[preset.profileField];
+  const raw=markerStart(profile,preset)?.value;
   if (raw==null || raw==="") return false;
   const value=Number(raw);
   return preset.metric==="kg" ? Number.isFinite(value) && value>0 : Number.isInteger(value) && value>=0;
@@ -1741,10 +1783,11 @@ function validStartingValue(profile,preset) {
 function buildPrHistory() {
   if (!state.profile) return [];
   const byKey = new Map();
-  const created = state.profile.createdAt || localDate(new Date());
-  for (const preset of RANK_PRESETS) {
-    const baseline = Number(state.profile[preset.profileField]);
+  for (const preset of ALL_PRESETS) {
     if (!validStartingValue(state.profile,preset)) continue;
+    const start=markerStart(state.profile,preset);
+    const created=start.date || localDate(new Date());
+    const baseline=Number(start.value);
     byKey.set(preset.key, [{
       id: `baseline-${preset.key}`,
       exercise: preset.key,
@@ -1754,17 +1797,18 @@ function buildPrHistory() {
       weight: preset.metric === "kg" ? baseline : 0,
       reps: preset.metric === "reps" ? baseline : 0,
       date: created,
-      createdAt: `${created}T12:00:00.000`,
+      createdAt: `${created}T00:00:00.000`,
       source: "profile",
       baseline: true
     }]);
   }
-  const candidates = collectPrCandidates().sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.date || "").localeCompare(b.date || "") || (a.source || "").localeCompare(b.source || ""));
+  const candidates = collectPrCandidates().sort((a, b) => a.date.localeCompare(b.date) || prTimestamp(a) - prTimestamp(b) || (a.source || "").localeCompare(b.source || ""));
   for (const candidate of candidates) {
     const list = byKey.get(candidate.exercise);
     if (!list) continue;
-    const baselineTime = new Date(list[0].createdAt || list[0].date).getTime();
-    if (candidate.date !== created && prTimestamp(candidate) < baselineTime) continue;
+    if (candidate.date < list[0].date) continue;
+    const start=state.profile.maxStarts?.[candidate.exerciseName];
+    if (start && !afterMarkerStart(start,candidate)) continue;
     const currentBest = Math.max(...list.map((entry) => entry.value));
     if (candidate.metric > currentBest) {
       list.push({
@@ -1798,11 +1842,11 @@ function getPrBest(exerciseKey) {
   return Math.max(...entries.map((entry) => entry.value));
 }
 
-function strengthMarkers() {
+function strengthMarkers(presets=RANK_PRESETS) {
   if (!state.profile) return [];
   const history = syncPrHistory();
   const markers = [];
-  for (const preset of RANK_PRESETS) {
+  for (const preset of presets) {
     const entries = history.filter((entry) => entry.exercise === preset.key);
     const baselineEntry = entries.find((entry) => entry.baseline);
     if (!baselineEntry) continue;
@@ -1831,7 +1875,7 @@ function markerGain(marker) {
 
 function getProgress() {
   const markers=strengthMarkers();
-  return {markers,...rankProgress(state.profile,markers,state.sessions,localDate(new Date()))};
+  return {markers,...rankProgress(state.profile,markers,state.sessions,localDate(new Date()),state.maxEntries)};
 }
 
 // XP is derived from dated history, so replaying a sync cannot pay a milestone twice.
@@ -1841,14 +1885,15 @@ function rankWeek(date) {
 }
 function rankRecord(set) {
   // Baseline exercises already pay strength XP. Compare other movements in like units.
-  if (rankPresetForName(set.name) || (set.name==="Squats" && !set.isBodyweight && set.weight>0)) return null;
+  const preset=rankPresetForName(recordName(set));
+  if (preset && !preset.optional) return null;
   if (set.distance>0) return ["km",Number(set.distance)];
   if (set.duration>0) return ["seconds",Number(set.duration)];
   if (set.weight>0) return ["kg",oneRepMax(set.weight,set.reps)];
   if (set.isBodyweight || BODYWEIGHT_EXERCISES.includes(set.name)) return ["reps",Number(set.reps)];
   return null;
 }
-function rankActivity(sessions,today) {
+function rankActivity(sessions,today,profile={},maxEntries=[]) {
   const days=new Map();
   for (const session of sessions) {
     const date=session.date;
@@ -1859,25 +1904,46 @@ function rankActivity(sessions,today) {
       const record=rankRecord(set);
       if (!record || !Number.isFinite(record[1])) continue;
       const [unit,value]=record;
-      const id=set.name+"|"+unit;
+      const name=recordName(set);
+      const start=profile?.maxStarts?.[name];
+      const tracked=afterMarkerStart(start,session) && unit===rankPresetForName(name)?.metric;
+      const id=name+"|"+unit+(tracked?"|tracked":"");
       const daily=days.get(date);
-      if (value>(daily.get(id)?.value || 0)) daily.set(id,{name:set.name,value});
+      if (value>(daily.get(id)?.value || 0)) daily.set(id,{name,value,set,tracked});
     }
   }
   const weeks=new Map(), best=new Map();
   let consistency=days.size*15, records=0;
+  // Manual records share the workout ledger but never create a training day.
+  const trained=new Set(days.keys());
+  for (const entry of maxEntries) {
+    const preset=rankPresetForEntry(entry);
+    if (!preset?.optional || !entry.date || entry.date>today) continue;
+    const name=preset.exercise, start=profile?.maxStarts?.[name];
+    const value=prMetricForMaxEntry(entry,preset);
+    if (!afterMarkerStart(start,entry) || !value) continue;
+    if (!days.has(entry.date)) days.set(entry.date,new Map());
+    const daily=days.get(entry.date), id=name+"|"+preset.metric+"|tracked";
+    if (value>(daily.get(id)?.value||0)) daily.set(id,{name,value,tracked:true});
+  }
   for (const date of [...days.keys()].sort()) {
     const week=rankWeek(date);
     if (!weeks.has(week)) weeks.set(week,{days:0,paid:new Set()});
     const stats=weeks.get(week);
-    stats.days++;
-    for (const [id,{name,value}] of days.get(date)) {
-      const prior=best.get(id);
+    if (trained.has(date)) stats.days++;
+    const paidToday=new Set();
+    for (const [id,{name,value,set,tracked}] of days.get(date)) {
+      const prior=best.get(id) ?? (tracked ? profile.maxStarts[name].value : undefined);
       if (prior!==undefined && value<=prior+1e-7) continue;
       best.set(id,value); // Track records even after the weekly bonus limit.
-      if (prior===undefined || stats.paid.size>=3 || stats.paid.has(name)) continue;
-      stats.paid.add(name);
+      if (prior===undefined || paidToday.has(name)) continue;
+      if (!tracked) {
+        if (stats.paid.size>=3 || stats.paid.has(name)) continue;
+        stats.paid.add(name);
+      }
+      paidToday.add(name);
       records+=20;
+      if (set && typeof MuscleMap!=="undefined") records+=MuscleMap.recordBonus(set,profile);
     }
   }
   let previous,run=0;
@@ -1902,8 +1968,8 @@ function strengthXP(markers) {
   if (markers.length===6 && markers.every(m=>m.current>m.baseline)) strength+=250;
   return strength;
 }
-function rankProgress(profile,markers,sessions,today) {
-  const activity=rankActivity(sessions,today);
+function rankProgress(profile,markers,sessions,today,maxEntries=[]) {
+  const activity=rankActivity(sessions,today,profile,maxEntries);
   const strength=strengthXP(markers);
   const earned=strength+activity.consistency+activity.records;
   const saved=profile?.avatarRank;
@@ -1951,6 +2017,7 @@ function render() {
 }
 
 function resumeProfileSetup() {
+  $("#optional-starts").hidden=false;
   $("#profile-form").reset();
   selectedAvatar = AVATARS[0].id;
   setPasswordSetupVisible(false);
@@ -2684,7 +2751,7 @@ function renderProgress(progress = getProgress()) {
   $("#xp-sources").innerHTML=sources.map(([label,value])=>
     `<div><span>${label}</span><strong>${formatXP(value)}</strong></div>`).join("");
   const weekly=progress.weekDays>=3 ? "Weekly bonus earned" : `${progress.weekDays}/3 training days`;
-  $("#xp-week").textContent=`This week · ${weekly} · ${progress.weekRecords}/3 record bonuses`;
+  $("#xp-week").textContent=`This week · ${weekly} · ${progress.weekRecords}/3 other exercise bonuses`;
   $("#progress-fill").style.width = `${progress.progressToNext}%`;
   $("#progress-current-label").textContent = progress.current.name;
   $("#progress-next-label").textContent = progress.next
@@ -2697,19 +2764,21 @@ function renderProgress(progress = getProgress()) {
     const rewardText = index ? rewards.map(a => a.name).join(" · ") : "10 starters";
     return `<div class="ladder-level${active ? " active" : ""}${current ? " current" : ""}" data-rank="${rank.id}"${current ? ' aria-current="true"' : ""}><strong><span class="ladder-sigil" aria-hidden="true">${rank.symbol}</span>${rank.name}</strong><span>${formatXP(rank.threshold)}${current ? " · YOU" : ""}</span><small class="rank-rewards">${rewardText}</small></div>`;
   }).join("");
-  $("#strength-markers").innerHTML = progress.markers.map((marker) => {
-    const gain = markerGain(marker);
+  const available=OPTIONAL_PRESETS.filter(p=>!validStartingValue(state.profile,p));
+  $("#marker-choices").hidden=!available.length;
+  $("#marker-choices summary").textContent=`More exercises · ${available.length}`;
+  $("#marker-list").innerHTML=available.map(p=>`<button class="button button-secondary" type="button" data-pick-max="${p.exercise}">${p.name} · ${p.unit}</button>`).join("");
+  $("#strength-markers").innerHTML = [...progress.markers.filter(m=>m.exercise!=="hangingLegRaises"),...strengthMarkers(OPTIONAL_PRESETS)].map((marker) => {
+    const gain = marker.current-marker.baseline;
     const current = marker.current === null || marker.current === undefined
       ? "—"
       : marker.kind === "e1rm" ? `${marker.current.toFixed(1)}` : String(marker.current);
     const base = marker.kind === "e1rm" ? `${marker.baseline.toFixed(1)} kg` : `${marker.baseline} reps`;
     const prs = marker.prs || [];
     const latest = prs[prs.length - 1] || null;
-    const note = prs.length
-      ? `Baseline: ${base} · ${prs.length} new PR${prs.length > 1 ? "s" : ""} · latest ${latest ? formatDate(latest.date) : ""}`
-      : `Baseline: ${base} · no new PRs`;
-    const badge = prs.length ? `+${Math.round(gain)}% · ${prs.length} PR${prs.length > 1 ? "s" : ""}` : "BASELINE";
-    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(marker.name)}</span><span>${badge}</span></div><div class="marker-values"><strong>${current}</strong><span>${escapeHtml(marker.unit)}</span></div><div class="marker-note">${note}</div></div>`;
+    const note = `Start · ${base}${latest ? " · "+formatDate(latest.date) : ""}`;
+    const badge = prs.length ? `+${gain.toFixed(marker.kind==="e1rm"?1:0)} ${marker.unit}` : "START";
+    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(marker.name)}</span><span>${badge}</span></div><div class="marker-values"><span>Best</span><strong>${current}</strong><span>${escapeHtml(marker.unit)}</span></div><div class="marker-note">${note}</div></div>`;
   }).join("");
   renderStrengthProgression();
 }
@@ -2722,7 +2791,7 @@ function renderStrengthProgression() {
   syncPrHistory();
   const graph = $("#progression-graph");
   if (graph) graph.innerHTML = "";
-  const presets = RANK_PRESETS.filter((preset) => state.prHistory.some((entry) => entry.exercise === preset.key && entry.baseline));
+  const presets = ALL_PRESETS.filter((preset) => state.prHistory.some((entry) => entry.exercise === preset.key && entry.baseline));
   if (!presets.length) {
     exercises.innerHTML = "";
     summary.innerHTML = "";
@@ -2730,12 +2799,19 @@ function renderStrengthProgression() {
     return;
   }
   if (!selectedProgressionExercise || !presets.some((preset) => preset.key === selectedProgressionExercise)) selectedProgressionExercise = presets[0].key;
-  exercises.innerHTML = presets.map((preset) => `<button type="button" class="progression-pill${preset.key === selectedProgressionExercise ? " active" : ""}" data-progression-exercise="${preset.key}">${escapeHtml(preset.name)}</button>`).join("");
+  if (presets.length>8) {
+    const picker=document.createElement("select");
+    picker.setAttribute("aria-label","Strength history exercise");
+    picker.innerHTML=presets.map(p=>`<option value="${p.key}">${escapeHtml(p.name)}</option>`).join("");
+    picker.value=selectedProgressionExercise;
+    picker.onchange=()=>{selectedProgressionExercise=picker.value;renderStrengthProgression();};
+    exercises.replaceChildren(picker);
+  } else exercises.innerHTML = presets.map((preset) => `<button type="button" class="progression-pill${preset.key === selectedProgressionExercise ? " active" : ""}" data-progression-exercise="${preset.key}">${escapeHtml(preset.name)}</button>`).join("");
   exercises.querySelectorAll("[data-progression-exercise]").forEach((button) => button.addEventListener("click", () => {
     selectedProgressionExercise = button.dataset.progressionExercise;
     renderStrengthProgression();
   }));
-  const preset = RANK_PRESETS.find((p) => p.key === selectedProgressionExercise);
+  const preset = ALL_PRESETS.find((p) => p.key === selectedProgressionExercise);
   const entries = state.prHistory.filter((entry) => entry.exercise === preset.key).sort((a, b) => prTimestamp(a) - prTimestamp(b) || (a.baseline ? -1 : 0) - (b.baseline ? -1 : 0) || (a.date || "").localeCompare(b.date || ""));
   const baseline = entries.find((entry) => entry.baseline);
   const prs = entries.filter((entry) => !entry.baseline);
@@ -2744,7 +2820,7 @@ function renderStrengthProgression() {
   const pct = baseline.value > 0 ? (delta / baseline.value) * 100 : (current>0 ? 100 : 0);
   summary.innerHTML = `<div class="progression-summary-row"><span>BASELINE</span><strong>${baseline.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row"><span>CURRENT BEST</span><strong>${current.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row progression-summary-gain"><span>IMPROVEMENT</span><strong>${delta >= 0 ? "+" : ""}${delta.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}${baseline.value > 0 ? ` · ${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%` : ""}</span></div>`;
   container.innerHTML = entries.map((entry) => {
-    const detail = preset.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
+    const detail = entry.source==="max" ? "Manual max" : preset.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
     return `<div class="progression-row"><span>${formatDate(entry.date)}</span><div><strong>${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><span class="progression-type ${entry.baseline ? "baseline" : "pr"}">${entry.baseline ? "Baseline" : "New PR"}</span><span class="progression-detail">${entry.baseline ? "" : detail}</span></div>`;
   }).join("");
   drawProgressionChart(graph, preset, entries);
@@ -2949,7 +3025,7 @@ function renderLevelUp() {
 function renderExerciseOptions(select, search = "") {
   const previousValue = select.value;
   const searchKey = value => value.toLowerCase().replace(/[\s’'–-]/g, "");
-  const normalizedSearch = searchKey(search);
+  const normalizedSearch = searchKey(search).replace("overheadpress","militarypress").replace(/^ohp$/,"militarypress").replace("backsquat","barbellsquat");
   const groups = select.id === "max-exercise" ? RANK_EXERCISE_GROUPS : EXERCISE_GROUPS;
   const recentExercises = select.id === "exercise-name" ? getRecentExerciseNames() : new Set();
   select.replaceChildren();
@@ -3074,8 +3150,17 @@ function updateExerciseLoadControls(reset = false) {
 }
 
 function updateMaxFields() {
-  const isBodyweight = BODYWEIGHT_EXERCISES.includes($("#max-exercise").value);
-  $("#max-value-label").textContent = isBodyweight ? "NEW REP MAX" : "NEW ONE-REP MAX";
+  const preset=rankPresetForName($("#max-exercise").value);
+  const isBodyweight=preset?.metric==="reps";
+  const start=preset && state.profile && markerStart(state.profile,preset);
+  const first=preset?.optional && !start;
+  $("#max-value").min=first && isBodyweight ? "0" : "1";
+  $("#max-form button[type=submit]").textContent=first ? "Save starting max" : "Save new max";
+  $("#max-error").textContent="";
+  const hint=preset?.name.startsWith("Weighted ") ? "Enter added weight only. " : "";
+  $("#max-hint").textContent=hint+(first ? "Your first entry sets your starting max. Beat it to earn XP." :
+    start?.value!=null ? `Start · ${start.value} ${preset.unit}  /  Best · ${Number(getPrBest(preset.key)).toFixed(isBodyweight?0:1)} ${preset.unit}` : "");
+  $("#max-value-label").textContent = isBodyweight ? "MAX REPS" : "ONE-REP MAX";
   $("#max-unit").textContent = isBodyweight ? "REPS" : "KG";
   $("#max-value").step = isBodyweight ? "1" : "0.1";
   $("#max-value").placeholder = isBodyweight ? "e.g. 25" : "e.g. 80";
@@ -3330,7 +3415,7 @@ const TOUR_STEPS = [
   ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
   ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Each set earns points based on reps and weight compared with your starting strength. Main muscles earn twice the supporting credit. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
   ["progress", "#rank-panel", "Follow your rank", "Earn Rank XP from strength milestones, training days and personal records. See your points here and expand How your rank is earned for the rules. Your highest rank, theme and avatar unlocks stay with you."],
-  ["level-up", ".max-log-panel", "Record a personal best", "Select a lift and enter a one-rep max in kilograms, or select a bodyweight exercise and enter your best rep count. Save new max updates your progress. Use Log session for everyday sets."],
+  ["level-up", ".max-log-panel", "Record a personal best", "Your first optional max sets your start. Beat it here or in Log session to earn XP. Compare your start and best under Progress → Strength markers. Everyday sets also level up the muscles used."],
   ["nutrition", "#n-wheel", "Read the nutrition wheel", "Choose a date and tap a ring to explore calories, protein, carbs or fat. Each ring tracks the day’s total. Where a target is available, a full ring means you reached it. Estimates depend on your profile."],
   ["nutrition", "#n-picker", "Add a food", "Search or browse a category, choose a food, then set the meal, portion and quantity. Check the preview before logging. Edit meals, save favourites or copy a previous day. The nutrition calendar lets you revisit any date."],
   ["nutrition", "#n-recipes", "Save recipes and scan labels", "Combine ingredients under a recipe name to log them together. Scan a barcode, choose a photo or type the digits to look up a product, check it against the label and save it. You can also enter a custom food manually."],
@@ -3627,12 +3712,18 @@ $$(".close-modal").forEach((button) => button.addEventListener("click", () => bu
 const setupPages = [
   ["About you", "You can update these details later."],
   ["Your starting point", "Choose the activity level that fits a typical week."],
-  ["Bodyweight exercises", "How many reps can you do in one set? Enter 0 for any you can’t do yet."],
-  ["Your starting lifts", "Use a recent estimate if you’re unsure. You don’t need to test your maximum today."],
+  ["Baseline · Bodyweight", "How many reps can you do in one set? Enter 0 for any you can’t do yet."],
+  ["Baseline · Lifts", "Use a recent estimate if you’re unsure. You don’t need to test your maximum today."],
+  ["Personal bests · Optional", "Add any maxes you know or continue without them. Use estimated one-rep maxes in kg, added weight for weighted bodyweight moves and best single-set reps for bodyweight."],
   ["Choose your look", "Pick a starter avatar. Unlock more in the shop."],
   ["Secure your account", "Use an email you can access to sign in and recover your password."]
 ];
 let setupPage = 1;
+$("#optional-starts").innerHTML=OPTIONAL_GROUPS.map(group=>
+  `<details class="fold"><summary>${group.label} · ${group.metric}</summary><div class="form-grid">${group.exercises.map(name=>
+    `<label class="field">${name} · ${group.metric}<input name="start-${rankPresetForName(name).key}" type="number" min="${group.metric==="kg"?1:0}" max="1000" step="${group.metric==="kg"?0.1:1}" placeholder="Optional"></label>`
+  ).join("")}</div></details>`
+).join("");
 const profileModal = $("#profile-modal");
 const profileForm = $("#profile-form");
 const profileIntro = $("#profile-form .modal-intro").textContent;
@@ -3662,6 +3753,7 @@ function endSetup() {
   $("#profile-form .modal-intro").textContent = profileIntro;
   $("#profile-form > .form-grid").hidden = false;
   $$("#profile-form [data-setup]").forEach(section => section.hidden = false);
+  $("#optional-starts").hidden=true;
 }
 
 function advanceSetup() {
@@ -3673,6 +3765,8 @@ function advanceSetup() {
     if (invalid) {
       showSetupPage(page);
       $("#profile-error").textContent = invalid.validationMessage || "Complete this field to continue.";
+      const group=invalid.closest("details");
+      if (group) group.open=true;
       invalid.focus();
       return false;
     }
@@ -4431,6 +4525,13 @@ $("#profile-form").addEventListener("submit", async (event) => {
     avatar: selectedAvatar,
     createdAt: state.profile?.createdAt || localDate(new Date())
   };
+  if (!oldProfile) {
+    nextProfile.maxStarts={};
+    for (const preset of OPTIONAL_PRESETS) {
+      const raw=formData.get("start-"+preset.key);
+      if (raw!=null && raw!=="") nextProfile.maxStarts[preset.exercise]={value:Number(raw),date:nextProfile.createdAt};
+    }
+  }
   if (!nextProfile.name || numericKeys.some((key) => !Number.isFinite(nextProfile[key]) || nextProfile[key] < 0)) {
     $("#profile-error").textContent = "Enter a name and valid numbers for every field.";
     return;
@@ -4794,6 +4895,18 @@ $("#checkin-form").addEventListener("submit", async (event) => {
   showView("profile");
 });
 
+function openMarker(name) {
+  $("#max-exercise-search").value="";
+  renderExerciseOptions($("#max-exercise"));
+  $("#max-exercise").value=name || OPTIONAL_PRESETS.find(p=>!validStartingValue(state.profile,p))?.exercise || "Bench press";
+  showView("level-up");
+  $(name ? "#max-value" : "#max-exercise-search").focus();
+}
+$("#add-marker").addEventListener("click",()=>openMarker());
+$("#marker-list").addEventListener("click",event=>{
+  const name=event.target.closest("[data-pick-max]")?.dataset.pickMax;
+  if (name) openMarker(name);
+});
 $("#max-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const exerciseName = $("#max-exercise").value;
@@ -4804,19 +4917,20 @@ $("#max-form").addEventListener("submit", async (event) => {
   }
   const isBodyweight = preset.metric === "reps";
   const lift = PROFILE_MAX_LIFTS.find((item) => item.exercise === exerciseName || (item.legacyExercises || []).includes(exerciseName));
+  const first=preset.optional && !validStartingValue(state.profile,preset);
   const value = Number($("#max-value").value);
-  if ($("#max-value").value === "" || !Number.isFinite(value) || value < 1 || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
+  if ($("#max-value").value === "" || !Number.isFinite(value) || value < (first && isBodyweight ? 0 : 1) || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
     $("#max-error").textContent = isBodyweight
       ? "Choose a bodyweight exercise and enter a whole-number rep max between 1 and 1000."
       : "Choose a weighted exercise and enter a one-rep max between 1 and 1000 kg.";
     return;
   }
-  if (!validStartingValue(state.profile,preset)) {
+  if (!first && !validStartingValue(state.profile,preset)) {
     $("#max-error").textContent = `Set a starting baseline for ${preset.name} in your profile first.`;
     return;
   }
   const currentBest = getPrBest(preset.key);
-  if (value <= currentBest) {
+  if (!first && value <= currentBest) {
     $("#max-error").textContent = `Not a new personal record. Your current best is ${currentBest.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}.`;
     return;
   }
@@ -4830,11 +4944,14 @@ $("#max-form").addEventListener("submit", async (event) => {
   };
   const submitButton = $("#max-form button[type=\"submit\"]");
   submitButton.disabled = true;
-  state.maxEntries.push(entry);
+  const previousStarts=state.profile.maxStarts;
+  if (first) state.profile.maxStarts={...previousStarts,[preset.exercise]:{value,date:entry.date,createdAt:entry.createdAt}};
+  else state.maxEntries.push(entry);
   try {
     await saveState();
   } catch (error) {
-    state.maxEntries.pop();
+    if (first) state.profile.maxStarts=previousStarts;
+    else state.maxEntries.pop();
     console.error("Could not save the strength max.", error);
     $("#max-error").textContent = error.message || "The new max could not be saved.";
     return;

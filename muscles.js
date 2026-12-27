@@ -17,6 +17,9 @@ const MuscleMap = (() => {
     for (const name of names.split("|")) moves.set(name,points);
   }
   assign("Bicep curls|Barbell curls|Preacher curls|Concentration curls|Incline dumbbell curls|Hammer curls","biceps","forearms");
+  assign("Power clean|Hang clean","glutes hams traps","quads lower forearms abs");
+  assign("Clean and jerk|Snatch","quads glutes traps","hams lower front side triceps abs forearms");
+  assign("Muscle-ups","lats triceps","biceps forearms mid lowerChest abs");
   assign("Reverse curls","forearms","biceps");
   assign("Forearm curls|Reverse wrist curls|Dead hangs","forearms");
   assign("Bench press|Dumbbell press|Push-ups|Archer push-ups|One-arm push-ups","upperChest lowerChest","front triceps");
@@ -140,6 +143,41 @@ const MuscleMap = (() => {
   // Compare like with like. A cable stack or a dumbbell is not a barbell max.
   const liftFields=new Map([["Bench press","benchPressMax"],["Barbell squats","squatMax"],["Deadlift","deadliftMax"]]);
   const repFields=new Map([["Pull-ups","pullups"],["Dips","dips"],["Hanging leg raises","hangingLegRaises"]]);
+  // Game credit only. Never convert a related movement into a lift record.
+  const anchors = {
+    benchPressMax:["upperChest","lowerChest","front","side"],
+    squatMax:["quads","calves","hips","inner","shins"],
+    deadliftMax:["hams","glutes","lower","traps"],
+    pullups:["biceps","lats","mid","rear","forearms"],
+    dips:["triceps"], hangingLegRaises:["abs","obliques","flexors"]
+  };
+  function relatedEffort(set,profile) {
+    const regions=moves.get(set.name);
+    if (!regions || !profile || !(set.reps>0)) return null;
+    let total=0, credits=0;
+    const load=Math.max(0,Number(set.weight)||0), body=Number(profile.weight)||0;
+    for (const [field,keys] of Object.entries(anchors)) {
+      const credit=keys.reduce((sum,key)=>sum+(regions[key]||0),0);
+      if (!credit || profile[field]==null || profile[field]==="") continue;
+      const start=Number(profile[field]);
+      let ratio;
+      if (field.endsWith("Max")) {
+        if (!(start>0)) continue;
+        ratio=(load || body*.6)/(.75*start)*Math.sqrt(set.reps/8);
+      } else {
+        if (!(start>=0)) continue;
+        ratio=Math.sqrt(set.reps/Math.max(1,start));
+        if (load && body) ratio*=set.isBodyweight ? 1+load/body : Math.sqrt(load/(body*.3));
+      }
+      total+=credit*Math.min(2,Math.max(.25,ratio));
+      credits+=credit;
+    }
+    return credits ? total/credits : null;
+  }
+  function recordBonus(set,profile) {
+    const effort=relatedEffort(set,profile);
+    return effort==null ? 0 : Math.min(5,Math.ceil(effort*3));
+  }
   function setFactor(set,profile,first) {
     const reps=Number(set.reps);
     if (!profile || !(reps>0)) return 1;
@@ -159,7 +197,9 @@ const MuscleMap = (() => {
       const load=(set.isBodyweight ? body : 0)+weight;
       const work=Math.max(1,load)*Math.sqrt(reps);
       if (!first.has(name)) first.set(name,work);
+      const effort=relatedEffort(set,profile);
       ratio=work/first.get(name);
+      if (effort!=null) ratio*=Math.pow(effort,.15);
     }
     // Bound each set. Extra load or reps cannot earn unlimited rewards.
     return Math.max(.5,Math.min(1.5,Math.sqrt(ratio)));
@@ -326,7 +366,7 @@ const MuscleMap = (() => {
         const [material,,color]=stages[level];
         return `<button type="button" data-tier="${level}" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
       }).join("")}</div></div></div>
-      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each set earns 1–3 points per main muscle and half that for supporting muscles. Reps and load are compared with your six starting values, including extra weight on bodyweight exercises. Other movements use their first logged set. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
+      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each set earns 1–3 points per main muscle and half that for supporting muscles. Reps and load are compared with your six starting values, including extra weight on bodyweight exercises. Other movements compare against your first set, with a small adjustment from the baselines for the muscles involved. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
       <p>These levels track exercise history. They don’t measure muscle size or strength and never affect your rank.</p></details>`;
     function select(key) {
       selected=key;
@@ -361,5 +401,5 @@ const MuscleMap = (() => {
     }
     select(selected);
   }
-  return {render,score,tier,labels,moves};
+  return {render,score,tier,labels,moves,recordBonus};
 })();

@@ -32,7 +32,8 @@ Strength, consistency and other personal records earn Rank XP. The proposed 50/3
 
 - Earn 50 XP per full 5% above the starting max for each of bench press, deadlift and barbell squat. Each extra pull-up, dip or hanging leg raise above the starting rep count earns 50 XP. Improving all six gives 250 XP once.
 - Earn 15 XP on each date with a valid workout and 30 more for three training dates in a Monday–Sunday week. Every four consecutive qualifying weeks gives 150 XP and every twelve also gives 500. Rest days maintain the daily streak without earning XP.
-- Beat an earlier day's best on any other exercise for 20 XP, once per exercise for up to three exercises per week. RISE compares estimated one-rep max, reps, distance or duration in like units. The first result sets the reference.
+- During setup or in Level Up, optionally save other starting maxes. Progress shows starting values, gains and bests. Hanging leg raises remain in the six and the chart. Each optional exercise earns 20 XP per new record day after registration. Manual and workout bests share a daily maximum. A manual entry alone never counts as training. Weighted pull-ups, dips and chin-ups use added kg separately from unweighted reps.
+- For exercises without a saved start, beat an earlier day's best on any other exercise for 20 XP, once per exercise for up to three exercises per week. RISE compares estimated one-rep max, reps, distance or duration in like units. The first result sets the reference. Workout records outside the six earn up to 5 additional XP based on the muscle-weighted baseline factor. This is a game heuristic, never an estimate of a different lift.
 - The app recalculates from workout history through today. Existing accounts retain their earned tier and receive a one-time credit for any difference between their historical XP and the start of that tier. Edits can reduce XP but the highest earned rank and its unlocks persist until account reset.
 
 | Rank | XP |
@@ -77,7 +78,7 @@ Run `node --test tests/*.test.cjs` from the project directory. The browser app i
 
 ## Shop and daily logs
 
-Upper and lower chest progress separately from saved workouts. Flat bench credits both equally. Incline favours upper chest and decline favours lower. Each main muscle earns twice the supporting points. A reference set earns two main points at eight reps with 75% of the starting max, at the starting rep count for bodyweight moves or at the first logged set for other exercises. The multiplier is bounded between 0.5 and 1.5. Changes to baselines recalculate the map. The ten-point daily limit applies independently to each region.
+Upper and lower chest progress separately from saved workouts. Flat bench credits both equally. Incline favours upper chest and decline favours lower. Each main muscle earns twice the supporting points. A reference set earns two main points at eight reps with 75% of the starting max, at the starting rep count for bodyweight moves or at the first logged set for other exercises. For other exercises a small adjustment (related effort raised to 0.15) weights the applicable six baselines by muscle involvement. The multiplier is bounded between 0.5 and 1.5. Changes to baselines recalculate the map. The ten-point daily limit applies independently to each region.
 
 The 99 avatars include 10 starters, 70 gem purchases, nine rank rewards and ten achievement rewards. The 40 backgrounds include 34 purchases and six achievement rewards. Equip backgrounds per tab or across the app.
 

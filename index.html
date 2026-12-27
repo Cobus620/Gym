@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=36" />
+    <link rel="stylesheet" href="styles.css?v=37" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -240,7 +240,7 @@
                 <summary>How your rank is earned</summary>
                 <p><b>Strength</b> · Earn 50 XP per 5% above your starting max on bench press, barbell squat or deadlift. Each extra rep above your starting pull-ups, dips or hanging leg raises earns 50 XP. Improve all six for 250 bonus XP.</p>
                 <p><b>Consistency</b> · Earn 15 XP for your first logged workout each day and 30 extra for training on three days in a Monday–Sunday week. Each block of four consecutive qualifying weeks earns 150 XP. Every twelve in a row adds another 500 XP. Planned rest preserves your daily streak.</p>
-                <p><b>Records</b> · Beat an earlier day’s best on a different exercise outside the six for 20 XP. Up to three distinct exercises can earn this bonus each week.</p>
+                <p><b>Records</b> · Each optional max earns 20 XP per day you beat your best. Other exercises earn 20 XP for beating an earlier day’s record, once each for up to three exercises per week. Workout records outside the six can earn up to 5 extra XP based on related starting strength.</p>
                 <p>Each milestone counts once. Editing your logs or starting values recalculates XP. Your highest rank stays unlocked. Previous rank credit protects progress earned before this update.</p>
               </details>
             </section>
@@ -252,9 +252,10 @@
           <section class="panel gains-panel">
             <div class="panel-heading">
               <div><p class="eyebrow">YOUR PERSONAL BESTS</p><h2>Strength markers</h2></div>
-              <span class="quiet-label">Compared to your starting profile</span>
+              <button type="button" class="button button-secondary" id="add-marker">+ Add max</button>
             </div>
           <div class="markers-grid" id="strength-markers"></div>
+          <details id="marker-choices" class="fold"><summary>More exercises</summary><div id="marker-list"></div></details>
         </section>
           <section class="panel progression-panel" id="strength-progression">
             <div class="panel-heading">
@@ -273,8 +274,8 @@
             <p class="subheading">Record a new one-rep max or a bodyweight rep best to update your strength progress.</p>
           </div>
           <section class="panel max-log-panel">
-            <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Upload a new max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
-            <p class="checkin-copy">Use kilograms for weighted exercises. For bodyweight exercises, record your best number of reps.</p>
+            <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Record a max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
+            <p class="checkin-copy">The six baselines are already tracked. Add optional bests here. Workout sets can improve them automatically using estimated one-rep maxes or unweighted reps.</p>
             <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
             <form id="max-form" class="max-form">
               <label class="field">EXERCISE
@@ -283,6 +284,7 @@
               <label class="field"><span id="max-value-label">NEW ONE-REP MAX</span> <span class="unit" id="max-unit">KG</span><input id="max-value" name="value" type="number" min="1" max="1000" step="0.1" placeholder="e.g. 80" required /></label>
               <button class="button button-primary" type="submit">Save new max</button>
             </form>
+            <p class="checkin-copy" id="max-hint" aria-live="polite"></p>
             <div class="modal-error" id="max-error" role="alert"></div>
             <div class="checkin-history" id="max-history"></div>
           </section>
@@ -593,7 +595,7 @@
           <span id="setup-counter" class="modal-kicker"></span>
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
-        <progress id="setup-progress" max="6" value="1" aria-label="Account setup"></progress>
+        <progress id="setup-progress" max="7" value="1" aria-label="Account setup"></progress>
         <p class="eyebrow"><span class="status-dot"></span> LET’S SET YOUR BASELINE</p>
         <h2 id="profile-modal-title">Start your story.</h2>
         <p class="modal-intro">A few starting numbers help RISE measure how far you go. You can update your profile later.</p>
@@ -614,11 +616,12 @@
           <label data-setup="4" class="field">DEADLIFT<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="90" required /></label>
           <label data-setup="4" class="field field-wide">BARBELL SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
         </div>
-        <div data-setup="5" class="avatar-picker-block">
+        <section id="optional-starts" data-setup="5" hidden></section>
+        <div data-setup="6" class="avatar-picker-block">
           <div class="avatar-picker-heading"><strong>CHOOSE YOUR AVATAR</strong><span id="avatar-count"></span></div>
           <div class="avatar-picker" id="avatar-picker" role="group" aria-label="Choose an avatar"></div>
         </div>
-        <div data-setup="6" class="password-setup-fields" id="password-setup-fields">
+        <div data-setup="7" class="password-setup-fields" id="password-setup-fields">
           <div class="avatar-picker-heading"><strong>SECURE YOUR ACCOUNT</strong><span>At least 8 characters.</span></div>
           <div class="form-grid">
             <label class="field field-wide">EMAIL ADDRESS<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
@@ -633,7 +636,7 @@
           <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         </div>
         <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p data-setup="6" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private. By creating an account you agree to the terms. <br><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
+        <p data-setup="7" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private. By creating an account you agree to the terms. <br><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
       </form>
     </dialog>
 
@@ -841,7 +844,7 @@
     <script src="./barcode.js?v=2"></script>
     <script src="./nutrition.js?v=13"></script>
     <script src="./friends.js?v=3"></script>
-    <script src="./muscles.js?v=12"></script>
-    <script src="./app.js?v=49"></script>
+    <script src="./muscles.js?v=13"></script>
+    <script src="./app.js?v=50"></script>
   </body>
 </html>

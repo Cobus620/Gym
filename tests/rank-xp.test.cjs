@@ -59,3 +59,53 @@ test("only improvements over earlier days count and at most three different exer
   assert.equal(rankActivity(logs,date(7)).records,60);
   assert.equal(rankActivity([...logs,session(8,9)].reverse(),date(8)).records,120);
 });
+
+test("optional zero starts, repeated manual and workout records share one reward per date",()=>{
+  const profile={createdAt:date(0),maxStarts:{"Push-ups":{value:0,date:date(1)}}};
+  const entry={date:date(1),exerciseName:"Push-ups",metric:"reps",value:4};
+  const data={profile,sessions:[],maxEntries:[entry,entry]};
+  assert.equal(compute(data).records,20);
+  assert.equal(compute(data).consistency,0);
+  data.sessions=[workout(1,[{name:"Push-ups",reps:4}]),workout(2,[{name:"Push-ups",reps:5}])];
+  assert.equal(compute(data).records,40);
+  assert.deepEqual(data.prHistory.map(p=>p.value),[0,4,5]);
+  assert.equal(compute(data).records,40);
+  data.sessions=[];
+  assert.equal(compute(data).records,20);
+});
+
+test("weighted reps use their own optional record and cannot change the unweighted baseline",()=>{
+  const profile={createdAt:date(0),pullups:3,maxStarts:{"Weighted pull-ups":{value:10,date:date(1)}}};
+  const data={profile,sessions:[workout(1,[{name:"Pull-ups",weight:12,reps:6,isBodyweight:true}])],maxEntries:[]};
+  const r=compute(data);
+  assert.equal(r.strength,0);
+  assert.equal(r.records,20);
+  const pr=data.prHistory.find(p=>!p.baseline);
+  assert.equal(pr.exerciseName,"Weighted pull-ups");
+  assert.equal(pr.weight,12);
+  assert.equal(pr.reps,6);
+  assert.ok(Math.abs(pr.value-14.4)<1e-6);
+});
+
+test("related baselines influence both muscle credit and workout record XP, without creating a core PR",()=>{
+  const muscle=require("node:fs").readFileSync(require.resolve("../muscles.js"),"utf8");
+  const {score,rankActivity}=Function(muscle+part("const WEIGHTED_EXERCISES","// Rows follow")+
+    part("function oneRepMax(","function currentWeight(")+part("function validRewardSet(","function sessionGems(")+
+    "return {score:MuscleMap.score,rankActivity}")();
+  const sessions=[10,15].map((weight,i)=>workout(i,[{name:"Bicep curls",weight,reps:8}]));
+  const low={pullups:2,weight:70},high={pullups:20,weight:70};
+  assert.ok(score(sessions,date(2),low).biceps.points>score(sessions,date(2),high).biceps.points);
+  assert.ok(rankActivity(sessions,date(2),low).records>rankActivity(sessions,date(2),high).records);
+  assert.equal(compute({profile:low,sessions,maxEntries:[]}).strength,0);
+});
+
+test("a late start leaves previous workouts alone, including earlier sets that day",()=>{
+  const start={value:10,date:date(1),createdAt:date(1)+"T12:00:00Z"};
+  const profile={createdAt:date(0),maxStarts:{"Push-ups":start}};
+  const data={profile,sessions:[workout(1,[{name:"Push-ups",reps:20}])],maxEntries:[]};
+  assert.equal(compute(data).records,0);
+  assert.deepEqual(data.prHistory.map(p=>p.value),[10]);
+  data.maxEntries.push({date:date(1),createdAt:date(1)+"T13:00:00Z",exerciseName:"Push-ups",metric:"reps",value:12});
+  assert.equal(compute(data).records,20);
+  assert.deepEqual(data.prHistory.map(p=>p.value),[10,12]);
+});

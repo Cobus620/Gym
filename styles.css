@@ -1517,3 +1517,16 @@ dialog.setup-screen {
 #xp-guide p {margin:12px 0 0}
 #xp-guide b {color:var(--lime)}
 #rank-panel .rank-next-copy {gap:8px;flex-wrap:wrap}
+
+#optional-starts { margin-block: 1rem; }
+#optional-starts details { padding: 14px; border: 1px solid #ffffff26; border-radius: 14px; background: #ffffff06; }
+#optional-starts details + details { margin-top: 10px; }
+#optional-starts summary { cursor: pointer; font-weight: 700; }
+#optional-starts .form-grid { margin-top: 18px; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 18px; }
+#optional-starts label { min-width: 0; line-height: 1.4; }
+#optional-starts input { width: 100%; }
+#progression-exercises select { max-width: 100%; width: min(100%,300px); }
+#max-hint { margin-top: 14px; font-weight: 600; }
+#strength-markers .marker-title { flex-wrap: wrap; gap: 6px; }
+#marker-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 10px; padding-top: 14px; }
+#marker-list button { white-space: normal; height: auto; min-height: 46px; }
