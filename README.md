@@ -28,7 +28,7 @@ The service worker stores the app shell. When a new version has downloaded, **Up
 
 ## How ranks work
 
-Pull-up, push-up, and dip rep bests are compared with the starting numbers in your profile. Bench press, bicep curl, and squat one-rep maxes are compared with their starting profile values. The Level Up tab records weighted one-rep maxes and bodyweight rep maxes; workout sessions also update strength markers. For other exercises, the app compares results with the first recorded session or max. The progress score is the average percentage improvement across available markers.
+Pull-up, hanging leg raise, and dip rep bests are compared with the starting numbers in your profile. Bench press, deadlift, and barbell squat one-rep maxes are compared with their starting profile values. The Level Up tab records weighted one-rep maxes and bodyweight rep maxes; workout sessions also update strength markers. Other exercises affect the muscle map only. The progress score is the average percentage improvement across available markers.
 
 Ranks unlock at these progress scores:
 
@@ -76,7 +76,7 @@ Run `node --test tests/*.test.cjs` from the project directory. The browser app i
 
 ## Shop and daily logs
 
-Upper and lower chest progress separately from saved workouts. Flat bench awards two points to each per set. Incline awards two upper and one lower, and decline reverses that split. The ten-point daily limit applies independently to each region.
+Upper and lower chest progress separately from saved workouts. Flat bench credits both equally. Incline favours upper chest and decline favours lower. Each main muscle earns twice the supporting points. A reference set earns two main points at eight reps with 75% of the starting max, at the starting rep count for bodyweight moves or at the first logged set for other exercises. The multiplier is bounded between 0.5 and 1.5. Changes to baselines recalculate the map. The ten-point daily limit applies independently to each region.
 
 The 99 avatars include 10 starters, 70 gem purchases, nine rank rewards and ten achievement rewards. The 40 backgrounds include 34 purchases and six achievement rewards. Equip backgrounds per tab or across the app.
 

@@ -342,28 +342,19 @@ const TIMED_EXERCISES = [
 const RECENT_EXERCISE_DAYS = 30;
 const LEGACY_EXERCISE_NAMES = { "Leg raises": "Lying leg raises" };
 const PROFILE_MAX_LIFTS = [
-  { key: "benchPress", profileField: "benchPressMax", name: "Bench Press", exercise: "Bench press", legacyExercises: [] },
-  { key: "bicepCurl", profileField: "bicepCurlMax", name: "Bicep Curl", exercise: "Bicep curls", legacyExercises: ["Dumbbell curls"] },
-  { key: "squat", profileField: "squatMax", name: "Squat", exercise: "Barbell squats", legacyExercises: ["Squats"] }
+  {key:"benchPress",profileField:"benchPressMax",name:"Bench press",exercise:"Bench press",legacyExercises:["Bench Press"]},
+  {key:"squat",profileField:"squatMax",name:"Barbell squat",exercise:"Barbell squats",legacyExercises:["Squat","Barbell squat"]},
+  {key:"deadlift",profileField:"deadliftMax",name:"Deadlift",exercise:"Deadlift",legacyExercises:[]}
 ];
 const RANK_PRESETS = [
-  { key: "pullups", name: "Pull-ups", exercise: "Pull-ups", metric: "reps", profileField: "pullups", unit: "reps", kind: "reps" },
-  { key: "pushups", name: "Push-ups", exercise: "Push-ups", metric: "reps", profileField: "pushups", unit: "reps", kind: "reps" },
-  { key: "dips", name: "Dips", exercise: "Dips", metric: "reps", profileField: "dips", unit: "reps", kind: "reps" },
-  { key: "benchPress", name: "Bench Press", exercise: "Bench press", metric: "kg", profileField: "benchPressMax", unit: "kg", kind: "e1rm" },
-  { key: "bicepCurl", name: "Bicep Curl", exercise: "Bicep curls", legacyExercises: ["Dumbbell curls"], metric: "kg", profileField: "bicepCurlMax", unit: "kg", kind: "e1rm" },
-  { key: "squat", name: "Squat", exercise: "Barbell squats", legacyExercises: ["Squats"], metric: "kg", profileField: "squatMax", unit: "kg", kind: "e1rm" }
+  ...PROFILE_MAX_LIFTS.map(lift=>({...lift,metric:"kg",unit:"kg",kind:"e1rm"})),
+  ...[["pullups","Pull-ups"],["dips","Dips"],["hangingLegRaises","Hanging leg raises"]]
+    .map(([key,name])=>({key,profileField:key,name,exercise:name,metric:"reps",unit:"reps",kind:"reps"}))
 ];
-const RANK_EXERCISES = RANK_PRESETS.map((preset) => preset.exercise);
 const RANK_EXERCISE_GROUPS = [
   { label: "BODYWEIGHT", exercises: RANK_PRESETS.filter((preset) => preset.metric === "reps").map((preset) => preset.exercise) },
   { label: "WEIGHTED", exercises: RANK_PRESETS.filter((preset) => preset.metric === "kg").map((preset) => preset.exercise) }
 ];
-const RANK_RELEVANT_NAMES = new Set();
-RANK_PRESETS.forEach((preset) => {
-  RANK_RELEVANT_NAMES.add(preset.exercise);
-  (preset.legacyExercises || []).forEach((name) => RANK_RELEVANT_NAMES.add(name));
-});
 const RANKS = [
   { id: "sleeper", name: "Novice", threshold: 0, symbol: "◌", kicker: "RANK 01 · THE BEGINNING", motto: "Every journey begins with a first step." },
   { id: "awakened", name: "Contender", threshold: 10, symbol: "✦", kicker: "RANK 02 · FIRST SPARK", motto: "You have entered the climb." },
@@ -1630,7 +1621,7 @@ function bestRepsFor(name) {
 }
 
 function oneRepMax(weight, reps) {
-  return Number(weight) * (1 + Number(reps) / 30);
+  return Number(reps) === 1 ? Number(weight) : Number(weight) * (1 + Number(reps) / 30);
 }
 
 function maxEntryExercise(entry) {
@@ -1677,7 +1668,7 @@ function prMetricForSet(set, preset) {
 }
 
 function prMetricForMaxEntry(entry, preset) {
-  const exerciseName = entry.exerciseName || "";
+  const exerciseName = maxEntryExercise(entry);
   if (exerciseName !== preset.exercise && !(preset.legacyExercises || []).includes(exerciseName)) return null;
   const metric = maxEntryMetric(entry);
   const value = Number(entry.value);
@@ -1691,7 +1682,9 @@ function collectPrCandidates() {
   for (const session of state.sessions) {
     const byExercise = new Map();
     for (const exercise of session.exercises) {
-      const preset = rankPresetForName(exercise.name);
+      // Older RISE releases used Squats for a loaded barbell squat.
+      const legacySquat=exercise.name==="Squats" && !exercise.isBodyweight && exercise.weight>0;
+      const preset = rankPresetForName(legacySquat ? "Barbell squats" : exercise.name);
       if (!preset) continue;
       const metric = prMetricForSet(exercise, preset);
       if (metric === null) continue;
@@ -1733,13 +1726,20 @@ function collectPrCandidates() {
   return out;
 }
 
+function validStartingValue(profile,preset) {
+  const raw=profile[preset.profileField];
+  if (raw==null || raw==="") return false;
+  const value=Number(raw);
+  return preset.metric==="kg" ? Number.isFinite(value) && value>0 : Number.isInteger(value) && value>=0;
+}
+
 function buildPrHistory() {
   if (!state.profile) return [];
   const byKey = new Map();
   const created = state.profile.createdAt || localDate(new Date());
   for (const preset of RANK_PRESETS) {
     const baseline = Number(state.profile[preset.profileField]);
-    if (!Number.isFinite(baseline) || baseline <= 0) continue;
+    if (!validStartingValue(state.profile,preset)) continue;
     byKey.set(preset.key, [{
       id: `baseline-${preset.key}`,
       exercise: preset.key,
@@ -1759,7 +1759,7 @@ function buildPrHistory() {
     const list = byKey.get(candidate.exercise);
     if (!list) continue;
     const baselineTime = new Date(list[0].createdAt || list[0].date).getTime();
-    if (prTimestamp(candidate) < baselineTime) continue;
+    if (candidate.date !== created && prTimestamp(candidate) < baselineTime) continue;
     const currentBest = Math.max(...list.map((entry) => entry.value));
     if (candidate.metric > currentBest) {
       list.push({
@@ -2658,7 +2658,7 @@ function renderStrengthProgression() {
   const prs = entries.filter((entry) => !entry.baseline);
   const current = prs.length ? Math.max(...prs.map((entry) => entry.value)) : baseline.value;
   const delta = current - baseline.value;
-  const pct = baseline.value > 0 ? (delta / baseline.value) * 100 : 0;
+  const pct = baseline.value > 0 ? (delta / baseline.value) * 100 : (current>0 ? 100 : 0);
   summary.innerHTML = `<div class="progression-summary-row"><span>BASELINE</span><strong>${baseline.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row"><span>CURRENT BEST</span><strong>${current.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row progression-summary-gain"><span>IMPROVEMENT</span><strong>${delta >= 0 ? "+" : ""}${delta.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}${baseline.value > 0 ? ` · ${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%` : ""}</span></div>`;
   container.innerHTML = entries.map((entry) => {
     const detail = preset.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
@@ -2835,14 +2835,12 @@ function renderProfile() {
   $("#profile-start-weight").textContent = Number(profile.weight).toFixed(Number(profile.weight) % 1 ? 1 : 0);
   $("#profile-rank").textContent = rank.current.name;
   $("#profile-progress").textContent = `${Math.round(rank.score)}% progress`;
-  $("#baseline-markers").innerHTML = [
-    ["Pull-ups", profile.pullups],
-    ["Push-ups", profile.pushups],
-    ["Dips", profile.dips]
-  ].map(([nameValue, value]) => `<div class="marker-card"><div class="marker-title"><span>${nameValue}</span><span>START</span></div><div class="marker-values"><strong>${escapeHtml(value)}</strong><span>reps</span></div><div class="marker-note">Your original benchmark</div></div>`).join("") + PROFILE_MAX_LIFTS.map((lift) => {
-    const value = Number(profile[lift.profileField]);
-    const hasBaseline = Number.isFinite(value) && value > 0;
-    return `<div class="marker-card"><div class="marker-title"><span>${escapeHtml(lift.name)}</span><span>START</span></div><div class="marker-values"><strong>${hasBaseline ? value.toFixed(value % 1 ? 1 : 0) : "—"}</strong><span>kg e1RM</span></div><div class="marker-note">${hasBaseline ? "Your original benchmark" : "Add a starting max in Edit profile"}</div></div>`;
+  const missing=RANK_PRESETS.filter(p=>!validStartingValue(profile,p));
+  $("#missing-starts").hidden=!missing.length;
+  $("#missing-starts").textContent=missing.length ? "Edit profile to add starting values for "+missing.map(p=>p.name).join(" and ")+"." : "";
+  $("#baseline-markers").innerHTML = RANK_PRESETS.map(p=>{
+    const ready=validStartingValue(profile,p);
+    return `<div class="marker-card"><div class="marker-title"><span>${p.name}</span><span>START</span></div><div class="marker-values"><strong>${ready?Number(profile[p.profileField]):"—"}</strong><span>${p.unit}</span></div><div class="marker-note">${ready?"Your original benchmark":"Add in Edit profile"}</div></div>`;
   }).join("");
   const history = [...state.weighIns].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   $("#checkin-history").innerHTML = history.map((entry) => `<div class="checkin-row"><span>${escapeHtml(formatDate(entry.date, { month: "short", day: "numeric", year: "numeric" }))}</span><strong>${Number(entry.weight).toFixed(Number(entry.weight) % 1 ? 1 : 0)} kg</strong></div>`).join("");
@@ -2851,7 +2849,7 @@ function renderProfile() {
 
 function renderLevelUp() {
   const maxHistory = [...state.maxEntries]
-    .filter((entry) => RANK_RELEVANT_NAMES.has(maxEntryExercise(entry)))
+    .filter(entry=>maxEntryExercise(entry))
     .sort((a, b) => (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""))
     .slice(0, 8);
   $("#max-history").innerHTML = maxHistory.map((entry) => {
@@ -3248,17 +3246,17 @@ const TOUR_STEPS = [
   ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
   ["overview", ".selected-day-panel", "Manage a day", "Log a workout or food for the selected date. You can remove exercise, food and weight records here. Plan a rest day for today or up to three days ahead."],
   ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
-  ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Logged sets give credit to main and supporting muscles. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
+  ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Each set earns points based on reps and weight compared with your starting strength. Main muscles earn twice the supporting credit. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
   ["progress", "#rank-panel", "Follow your rank", "Your strength markers compare personal bests with starting results. Open Lift history below the chart for individual records. Ranking up changes your theme and unlocks avatars."],
   ["level-up", ".max-log-panel", "Record a personal best", "Select a lift and enter a one-rep max in kilograms, or select a bodyweight exercise and enter your best rep count. Save new max updates your progress. Use Log session for everyday sets."],
   ["nutrition", "#n-wheel", "Read the nutrition wheel", "Choose a date and tap a ring to explore calories, protein, carbs or fat. Each ring tracks the day’s total. Where a target is available, a full ring means you reached it. Estimates depend on your profile."],
   ["nutrition", "#n-picker", "Add a food", "Search or browse a category, choose a food, then set the meal, portion and quantity. Check the preview before logging. Edit meals, save favourites or copy a previous day. The nutrition calendar lets you revisit any date."],
-  ["nutrition", "#n-recipes", "Save recipes and scan labels", "Combine ingredients under a recipe name to log them together. Scan a barcode to look up a product, check it against the label and save it. You can also enter a custom food manually."],
+  ["nutrition", "#n-recipes", "Save recipes and scan labels", "Combine ingredients under a recipe name to log them together. Scan a barcode, choose a photo or type the digits to look up a product, check it against the label and save it. You can also enter a custom food manually."],
   ["goals", "#goal-form", "Set a countdown", "Describe a milestone and choose its date. Your nearest goal appears on Overview. Return here to manage all your countdowns."],
   ["gems", ".gem-summary", "Earn gems from training", "Each logged set earns " + GEMS_PER_SET + " gems. Your third set of the day adds a " + DAILY_BONUS + "-gem bonus. Recent earnings shows what you earned. Deleting sets adjusts your balance."],
   ["gems", "#shop-panel", "Make RISE yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
-  ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. Expand Starting strength to review your baseline."],
+  ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Enter starting kg for bench, barbell squat and deadlift, and reps for pull-ups, dips and hanging leg raises. Expand Starting strength to review your baseline."],
   ["profile", "#manage-recovery", "Protect your history", "Save a backup code in Password & recovery. Reset password accepts the link from your email. Use a remembered device, your backup code or your previous password to unlock older logs."],
   ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Data & privacy lets you resolve sync conflicts, export or restore a backup and permanently delete your account."]
 ];
@@ -3718,10 +3716,10 @@ $("#edit-profile").addEventListener("click", () => {
   form.elements.activity.value = profile.activity ?? "";
   form.elements.weight.value = profile.weight;
   form.elements.pullups.value = profile.pullups;
-  form.elements.pushups.value = profile.pushups;
+  form.elements.hangingLegRaises.value = profile.hangingLegRaises ?? "";
   form.elements.dips.value = profile.dips;
   form.elements.benchPressMax.value = profile.benchPressMax || "";
-  form.elements.bicepCurlMax.value = profile.bicepCurlMax || "";
+  form.elements.deadliftMax.value = profile.deadliftMax || "";
   form.elements.squatMax.value = profile.squatMax || "";
   $("#profile-modal-title").textContent = "Update your profile.";
   $("#profile-submit-label").textContent = "Save changes";
@@ -4322,7 +4320,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   if (!isAuthenticated && !advanceSetup()) return;
   const formData = new FormData(form);
   const creatingAccount = !isAuthenticated;
-  const numericKeys = ["height", "weight", "pullups", "pushups", "dips", "benchPressMax", "bicepCurlMax", "squatMax"];
+  const numericKeys = ["height", "weight", "pullups", "hangingLegRaises", "dips", "benchPressMax", "deadliftMax", "squatMax"];
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
   const passwordConfirm = String(formData.get("passwordConfirm") || "");
@@ -4339,10 +4337,10 @@ $("#profile-form").addEventListener("submit", async (event) => {
     height: Number(formData.get("height")),
     weight: Number(formData.get("weight")),
     pullups: Number(formData.get("pullups")),
-    pushups: Number(formData.get("pushups")),
+    hangingLegRaises: Number(formData.get("hangingLegRaises")),
     dips: Number(formData.get("dips")),
     benchPressMax: Number(formData.get("benchPressMax")),
-    bicepCurlMax: Number(formData.get("bicepCurlMax")),
+    deadliftMax: Number(formData.get("deadliftMax")),
     squatMax: Number(formData.get("squatMax")),
     avatarRank: creatingAccount ? 0 : earnedAvatarRank(),
     avatar: selectedAvatar,
@@ -4356,7 +4354,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     $("#profile-error").textContent = "Check your height and weight values, then try again.";
     return;
   }
-  if (["benchPressMax", "bicepCurlMax", "squatMax"].some((key) => nextProfile[key] < 1 || nextProfile[key] > 1000)) {
+  if (["benchPressMax", "deadliftMax", "squatMax"].some((key) => nextProfile[key] < 1 || nextProfile[key] > 1000)) {
     $("#profile-error").textContent = "Enter a starting one-rep max between 1 and 1000 kg for each lift.";
     return;
   }
@@ -4728,8 +4726,7 @@ $("#max-form").addEventListener("submit", async (event) => {
       : "Choose a weighted exercise and enter a one-rep max between 1 and 1000 kg.";
     return;
   }
-  const baselineValue = Number(state.profile[preset.profileField]);
-  if (!Number.isFinite(baselineValue) || baselineValue <= 0) {
+  if (!validStartingValue(state.profile,preset)) {
     $("#max-error").textContent = `Set a starting baseline for ${preset.name} in your profile first.`;
     return;
   }
@@ -4739,7 +4736,7 @@ $("#max-form").addEventListener("submit", async (event) => {
     return;
   }
   const entry = {
-    id:crypto.randomUUID(), exerciseName: preset.name,
+    id:crypto.randomUUID(), exerciseName: preset.exercise,
     metric: preset.metric,
     ...(lift ? { liftKey: lift.key } : {}),
     value,

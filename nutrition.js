@@ -519,15 +519,18 @@ const Nutrition = (() => {
         break;
     }
   }
-  let camera, request, scanOwner, recipeMode, reviewed;
+  let camera, request, scanOwner, recipeMode, reviewed, scanGeneration=0;
   const nutrients=["scan-kcal","scan-protein","scan-carbs","scan-fat"];
   function stopCamera() {
     camera?.abort();
     camera=null;
     el("camera").hidden=true;
+    el("zoom").hidden=true;
+    el("zoom").onclick=null;
     el("camera-toggle").textContent="Start camera";
   }
   function resetScan() {
+    scanGeneration++;
     request?.abort();
     request=null;
     reviewed=null;
@@ -554,11 +557,32 @@ const Nutrition = (() => {
         el("code").value=code;
         lookupCode();
       });
-      if (!signal.aborted) el("scan-status").textContent="Scanning… You can also type the digits below the barcode.";
-    } catch {
+      if (signal.aborted) return;
+      el("scan-status").textContent="Scanning… Keep the whole barcode in view. Move back slightly if the bars look blurry.";
+      const track=el("video").srcObject?.getVideoTracks?.()[0];
+      let zoom;
+      try { zoom=track?.getCapabilities?.().zoom; } catch { return; }
+      if (zoom?.max>1 && zoom.min<=1) {
+        const button=el("zoom");
+        button.hidden=false;
+        button.textContent="Zoom in";
+        let enlarged=false;
+        button.onclick=async()=>{
+          const target=enlarged ? 1 : Math.min(zoom.max,2);
+          try {
+            await track.applyConstraints({advanced:[{zoom:target}]});
+            if (signal.aborted) return;
+            enlarged=!enlarged;
+            button.textContent=enlarged?"Reset zoom":"Zoom in";
+          } catch { if (!signal.aborted) button.hidden=true; }
+        };
+      }
+    } catch (error) {
       if (signal.aborted) return;
       stopCamera();
-      el("scan-status").textContent="Camera unavailable. Type the barcode or allow camera access and retry.";
+      const reason=error.name==="NotAllowedError" ? "Allow camera access in your browser’s site settings and tap Start camera." :
+        error.name==="NotReadableError" ? "Close other apps using the camera and retry." : "Camera unavailable on this device.";
+      el("scan-status").textContent=reason+" You can also choose a photo or enter the number.";
     }
   }
   function openScan(recipe) {
@@ -654,6 +678,28 @@ const Nutrition = (() => {
   }
   function initScanner() {
     el("scan-close").onclick=endScan;
+    el("photo-pick").onclick=()=>{
+      stopCamera();
+      el("scan-status").textContent="Choose a clear photo or tap Start camera to scan live.";
+      el("photo").click();
+    };
+    el("photo").onchange=async event=>{
+      const file=event.target.files?.[0];
+      if(!file) return;
+      event.target.value="";
+      stopCamera();
+      resetScan();
+      const current=scanGeneration;
+      el("scan-status").textContent="Reading photo on this device…";
+      const code=await RiseBarcode.photo(file).catch(()=>"");
+      if(current!==scanGeneration || !scanOwner || scanOwner!==activeAccountId) return;
+      if (!code) {
+        el("scan-status").textContent="Couldn’t read this photo. Crop around the whole barcode or type the digits.";
+        return;
+      }
+      el("code").value=code;
+      lookupCode();
+    };
     el("scan").addEventListener("close",()=>{ if(!el("scan").open) endScan(); });
     el("camera-toggle").onclick=()=>{
       if(camera) { stopCamera(); el("scan-status").textContent="Enter the barcode number."; }

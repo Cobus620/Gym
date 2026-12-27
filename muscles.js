@@ -137,18 +137,48 @@ const MuscleMap = (() => {
   assign("Ski erg","lats triceps","abs");
 
   const tier = points => stages.filter(([,threshold])=>points>=threshold).length-1;
-  function score(sessions,today) {
+  // Compare like with like. A cable stack or a dumbbell is not a barbell max.
+  const liftFields=new Map([["Bench press","benchPressMax"],["Barbell squats","squatMax"],["Deadlift","deadliftMax"]]);
+  const repFields=new Map([["Pull-ups","pullups"],["Dips","dips"],["Hanging leg raises","hangingLegRaises"]]);
+  function setFactor(set,profile,first) {
+    const reps=Number(set.reps);
+    if (!profile || !(reps>0)) return 1;
+    const name=set.name==="Squats" && !set.isBodyweight && set.weight>0 ? "Barbell squats" :
+      ({"Weighted pull-ups":"Pull-ups","Weighted dips":"Dips"})[set.name] || set.name;
+    const weight=Math.max(0,Number(set.weight)||0);
+    const lift=Number(profile[liftFields.get(name)]);
+    const start=profile[repFields.get(name)];
+    const body=Number(profile.weight)||0;
+    let ratio;
+    if (lift>0 && weight>0) {
+      // Eight reps at 75% of the initial max receive standard set credit.
+      ratio=weight/(.75*lift)*Math.sqrt(reps/8);
+    } else if (repFields.has(name) && start!=null && start!=="") {
+      ratio=Math.sqrt(reps/Math.max(1,Number(start))) * (body>0 ? 1+weight/body : 1);
+    } else {
+      const load=(set.isBodyweight ? body : 0)+weight;
+      const work=Math.max(1,load)*Math.sqrt(reps);
+      if (!first.has(name)) first.set(name,work);
+      ratio=work/first.get(name);
+    }
+    // Bound each set. Extra load or reps cannot earn unlimited rewards.
+    return Math.max(.5,Math.min(1.5,Math.sqrt(ratio)));
+  }
+  function score(sessions,today,profile) {
+    const first=new Map();
     const stats = Object.fromEntries(Object.keys(labels).map(k=>[k,{points:0,sets:0,days:new Map()}]));
-    for (const {date,exercises} of sessions) {
-      if (!date || date>today) continue;
+    const ordered=sessions.filter(s=>s.date && s.date<=today).sort((a,b)=>
+      a.date.localeCompare(b.date) || (a.createdAt||"").localeCompare(b.createdAt||""));
+    for (const {date,exercises} of ordered) {
       for (const set of exercises) {
         if (!(set.reps>0 || set.duration>0 || set.distance>0)) continue;
+        const factor=setFactor(set,profile,first);
         for (const [key,credit] of Object.entries(moves.get(set.name)||{})) {
           const stat=stats[key];
           const prior=stat.days.get(date)||0;
-          const add=Math.min(credit,10-prior);
-          stat.days.set(date,prior+add);
-          stat.points+=add;
+          const current=Math.min(10,Math.round((prior+credit*factor)*100)/100);
+          stat.days.set(date,current);
+          stat.points=Math.round((stat.points+current-prior)*100)/100;
           stat.sets++;
         }
       }
@@ -278,7 +308,7 @@ const MuscleMap = (() => {
       root.onclick=null;
       return;
     }
-    const stats=score(sessions,today);
+    const stats=score(sessions,today,profile);
     // Preserve unseen upgrades when the map is rebuilt behind another tab.
     // Clearing the map on sign-out also clears this comparison.
     const upgrades=new Set();
@@ -296,7 +326,7 @@ const MuscleMap = (() => {
         const [material,,color]=stages[level];
         return `<button type="button" data-tier="${level}" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
       }).join("")}</div></div></div>
-      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each logged set gives 2 points to primary muscles and 1 to supporting muscles. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
+      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each set earns 1–3 points per main muscle and half that for supporting muscles. Reps and load are compared with your six starting values, including extra weight on bodyweight exercises. Other movements use their first logged set. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
       <p>These levels track exercise history. They don’t measure muscle size or strength and never affect your rank.</p></details>`;
     function select(key) {
       selected=key;
@@ -315,8 +345,8 @@ const MuscleMap = (() => {
         <div class="mm-head"><h3>${labels[key]}</h3><strong>${name}</strong></div>
         <p>${points} pts · ${sets} ${sets===1?"set":"sets"} · ${days.size} training ${days.size===1?"day":"days"}</p>
         <div class="mm-bar"><div style="width:${percent}%"></div></div>
-        <b>${next?(next[1]-points)+" pts to "+next[0]:name+" reached · Highest level"}</b>
-        <details><summary>Exercises that count</summary>${examples.map(([move,credits])=>`<div class="mm-move"><span>${move}</span><strong>+${credits[key]}</strong></div>`).join("")}</details></div>`;
+        <b>${next?Math.round((next[1]-points)*100)/100+" pts to "+next[0]:name+" reached · Highest level"}</b>
+        <details><summary>Exercises that count</summary>${examples.map(([move,credits])=>`<div class="mm-move"><span>${move}</span><strong>${credits[key]===2?"Main":"Support"}</strong></div>`).join("")}</details></div>`;
     }
     root.onclick=event=>{
       const hit=event.target.closest("[data-muscle]");

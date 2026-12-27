@@ -62,3 +62,32 @@ test("a detected product stops the stream and only the code reaches lookup",asyn
   assert.equal(await scanner.lookup(found),null);
   assert.match(url,/^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\/4006381333931\.json\?/);
 });
+
+function labelRow(scale,shade=0) {
+  // EAN-13 4006381333931
+  const bits="0000000000101"+"0001101"+"0100111"+"0101111"+"0111101"+"0001001"+"0110011"+"01010"+
+    "1000010"+"1000010"+"1000010"+"1110100"+"1000010"+"1100110"+"1010000000000";
+  return Array.from({length:Math.floor(bits.length*scale)},(_,i)=>
+    (bits[Math.floor(i/scale)]==="1"?22:122)+Math.round(i/(bits.length*scale)*shade));
+}
+test("fractional pixel camera bars with a brightness gradient",()=>{
+  for (const scale of [2.5,3,3.25,4.8,6]) {
+    const row=labelRow(scale,120);
+    assert.equal(B.decodeRow(row),"4006381333931","width "+scale);
+  }
+});
+test("software fallback scans sideways labels and requires two matching rows",()=>{
+  const row=labelRow(3);
+  let sideways=false, copies=2;
+  const ctx={translate(){},rotate(){sideways=true},drawImage(){},
+    getImageData(x,y,w,h){
+      const data=new Uint8Array(w*h*4);
+      if(sideways) for(let i=0;i<w*copies;i++)data.fill(row[i%w],i*4,i*4+3);
+      return {data};
+    }};
+  const canvas={getContext:()=>ctx};
+  const video={videoWidth:200,videoHeight:row.length};
+  assert.equal(B.readFrame(video,canvas),"4006381333931");
+  sideways=false; copies=1;
+  assert.equal(B.readFrame(video,canvas),"");
+});

@@ -256,7 +256,7 @@
             <div id="progression-graph"></div>
             <details class="fold"><summary>Lift history</summary><div class="progression-list" id="progression-list"></div></details>
           </section>
-          <details class="panel ranking-info fold"><summary>How your rank is earned</summary><p>Your pull-up, push-up, and dip rep bests are compared with your starting numbers. Weighted lifts are measured against your starting profile or first logged result. Use the Level Up tab to record one-rep maxes for weighted exercises or rep maxes for bodyweight exercises. Your progress score averages gains across your strength markers. Body-weight check-ins do not affect your strength score.</p></details>
+          <details class="panel ranking-info fold"><summary>How your rank is earned</summary><p>RISE compares pull-ups, dips and hanging leg raises with your starting reps, and bench press, barbell squat and deadlift with your starting maxes. Use the Level Up tab to record one-rep maxes for weighted exercises or rep maxes for bodyweight exercises. Your progress score averages gains across your strength markers. Body-weight check-ins do not affect your strength score.</p></details>
         </section>
 
         <section class="view" id="level-up-view">
@@ -513,7 +513,7 @@
                 <div><span>STARTING WEIGHT</span><strong id="profile-start-weight">—</strong><small>kg</small></div>
                 <div><span>Current rank</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
               </div>
-              <p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
+              <p id="missing-starts" class="checkin-copy" hidden></p><p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
               <button id="manage-recovery" class="button button-secondary full-button" type="button">Password &amp; recovery</button>
               <button type="button" id="data-settings" class="button button-secondary full-button">Data &amp; privacy</button>
               <button id="replay-tour" class="button button-secondary full-button" type="button">Replay tutorial</button>
@@ -599,12 +599,12 @@
           <details data-setup="2" class="field-wide fold"><summary>Which activity level fits me?</summary><div id="activity-guide"></div></details>
           <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>These are your starting strength benchmarks.</span></div>
           <label data-setup="3" class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="5" required /></label>
-          <label data-setup="3" class="field">PUSH-UPS<input name="pushups" type="number" min="0" max="1000" step="1" placeholder="20" required /></label>
+          <label data-setup="3" class="field">HANGING LEG RAISES<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="5" required /></label>
           <label data-setup="3" class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="8" required /></label>
-          <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Use kg for each lift. For dumbbell curls, enter one dumbbell’s weight.</span></div>
+          <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Use your estimated max in kg for each lift.</span></div>
           <label data-setup="4" class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="60" required /></label>
-          <label data-setup="4" class="field">BICEP CURL · PER DUMBBELL<input name="bicepCurlMax" type="number" min="1" max="1000" step="0.1" placeholder="12" required /></label>
-          <label data-setup="4" class="field field-wide">SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
+          <label data-setup="4" class="field">DEADLIFT<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="90" required /></label>
+          <label data-setup="4" class="field field-wide">BARBELL SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="80" required /></label>
         </div>
         <div data-setup="5" class="avatar-picker-block">
           <div class="avatar-picker-heading"><strong>CHOOSE YOUR AVATAR</strong><span id="avatar-count"></span></div>
@@ -738,12 +738,15 @@
     <dialog id="n-scan" class="modal" aria-labelledby="n-scan-title">
       <div class="n-head"><h2 id="n-scan-title">Scan barcode</h2><button type="button" class="icon-button" id="n-scan-close" aria-label="Close scanner">×</button></div>
       <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. RISE sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
-      <div id="n-camera" hidden><video id="n-video" muted playsinline></video></div>
+      <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline></video></div>
+      <button type="button" id="n-zoom" class="n-link" hidden>Zoom in</button>
       <form id="n-lookup" class="n-line">
         <label class="field">Barcode number<input required id="n-code" type="text" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Type the digits"></label>
         <button class="button button-secondary">Look up</button>
       </form>
       <button type="button" class="n-link" id="n-camera-toggle">Start camera</button>
+      <button type="button" class="n-link" id="n-photo-pick">Choose a barcode photo</button>
+      <input type="file" id="n-photo" accept="image/*" hidden>
       <p role="status" id="n-scan-status"></p>
       <form id="n-review" hidden>
         <div class="n-grid">
@@ -827,10 +830,10 @@
 
     <script src="./foods.js?v=3"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=1"></script>
-    <script src="./nutrition.js?v=11"></script>
+    <script src="./barcode.js?v=2"></script>
+    <script src="./nutrition.js?v=12"></script>
     <script src="./friends.js?v=3"></script>
-    <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=47"></script>
+    <script src="./muscles.js?v=12"></script>
+    <script src="./app.js?v=48"></script>
   </body>
 </html>

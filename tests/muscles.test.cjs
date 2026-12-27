@@ -56,3 +56,34 @@ test("cable choices appear once and retain weighted logging",()=>{
   assert.equal(M.moves.get("Low-to-high cable flyes").upperChest,2);
   assert.equal(M.moves.get("High-to-low cable flyes").lowerChest,2);
 });
+
+test("individual set scores scale with starting strength, reps, load and sets",()=>{
+  const profile={weight:70,benchPressMax:100,squatMax:120,deadliftMax:140,pullups:8,dips:10,hangingLegRaises:6};
+  function credit(name,key,weight,reps,count=1,person=profile) {
+    return M.score([{date:today,exercises:Array(count).fill({name,weight,reps})}],today,person)[key].points;
+  }
+  for (const [name,key,kg,reps] of [["Bench press","upperChest",75,8],["Barbell squats","quads",90,8],
+    ["Deadlift","hams",105,8],["Pull-ups","lats",0,8],["Dips","triceps",0,10],["Hanging leg raises","abs",0,6]]) {
+    assert.equal(credit(name,key,kg,reps),2,name);
+    assert.ok(credit(name,key,kg+10,reps)>2,name);
+    assert.ok(credit(name,key,kg,reps+2)>2,name);
+    assert.equal(credit(name,key,kg,reps,2),4);
+    assert.equal(credit(name,key,kg,reps,20),10);
+  }
+  assert.ok(credit("Bench press","upperChest",75,8,1,{...profile,benchPressMax:120})<2);
+  assert.ok(credit("Pull-ups","lats",0,1,1,{...profile,pullups:0})>0);
+  const rows=[10,15].map((weight,i)=>({date:"2026-12-0"+(i+1),exercises:[{name:"Bicep curls",weight,reps:8}]}));
+  assert.ok(M.score(rows.reverse(),today,profile).biceps.points>4);
+});
+
+test("the six strength markers accept new and historical max names without reusing retired fields",()=>{
+  const model=Function(app.slice(0,app.indexOf("const RANKS ="))+
+    app.slice(app.indexOf("function oneRepMax("),app.indexOf("function getProgress()"))+
+    "let state; return data=>{state=data;return strengthMarkers()}")();
+  const data={profile:{createdAt:"2026-12-01",pullups:5,dips:4,pushups:40,benchPressMax:60,bicepCurlMax:25,squatMax:80},sessions:[],maxEntries:[]};
+  assert.equal(model(data).length,4);
+  Object.assign(data.profile,{hangingLegRaises:0,deadliftMax:90});
+  data.sessions=[{date:today,createdAt:today,exercises:[{name:"Push-ups",reps:90},{name:"Hanging leg raises",reps:2},{name:"Deadlift",weight:100,reps:1}]}];
+  data.maxEntries=[{exerciseName:"Bench Press",value:72,date:today},{exerciseName:"Squat",value:95,date:today},{exerciseName:"Bicep Curl",value:40,date:today}];
+  assert.deepEqual(Object.fromEntries(model(data).map(m=>[m.exercise,m.current])),{benchPress:72,squat:95,deadlift:100,pullups:5,dips:4,hangingLegRaises:2});
+});

@@ -43,7 +43,10 @@ const RiseBarcode = (() => {
   const parity=["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"];
   function readRuns(runs,start,count) {
     let i=start, value="", modes="";
-    const module=(runs[i]+runs[i+1]+runs[i+2])/3;
+    const total=count===12 ? 59 : 43;
+    if(start+total>runs.length) return "";
+    const module=runs.slice(start,start+total).reduce((a,b)=>a+b,0)/(count===12?95:67);
+    if(module<1.25 || (runs[start+total]||0)<module*2) return "";
     const guard=n=>{
       for(let j=0;j<n;j++) {
         const ratio=runs[i++]/module;
@@ -58,7 +61,13 @@ const RiseBarcode = (() => {
       i+=4;
       const width=widths.reduce((a,b)=>a+b,0)/7;
       if(width<module*.6 || width>module*1.6) return "";
-      const d=digits.indexOf(widths.map(x=>Math.round(x/width)).join(""));
+      // Fit fractional-width modules instead of rounding each bar separately.
+      let d=-1, best=1.15;
+      for(let k=0;k<(count===8||j>=6?10:20);k++) {
+        let error=0;
+        for(let n=0;n<4;n++) error+=(widths[n]/width-Number(digits[k][n]))**2;
+        if(error<best) { d=k; best=error; }
+      }
       if(d<0 || (d>=10 && (count===8 || j>=6))) return "";
       if(j<6) modes+=d>=10?"G":"L";
       value+=d%10;
@@ -73,11 +82,24 @@ const RiseBarcode = (() => {
   }
   function decodeRow(row) {
     const low=Math.min(...row), high=Math.max(...row);
-    if(high-low<45) return "";
+    if(high-low<30) return "";
+    // Use local brightness on unevenly lit labels after a global attempt.
+    const plain=thresholdRow(row,()=> (low+high)/2);
+    if (plain) return plain;
+    const sums=[0];
+    for (const n of row) sums.push(sums.at(-1)+n);
+    const radius=Math.max(12,Math.round(row.length/24));
+    return thresholdRow(row,i=>{
+      const a=Math.max(0,i-radius),b=Math.min(row.length,i+radius+1);
+      return (sums[b]-sums[a])/(b-a)-3;
+    });
+  }
+  function thresholdRow(row,threshold) {
+    let index=0;
     const runs=[0];
     let dark=false;
     for(const intensity of row) {
-      const black=intensity<(low+high)/2;
+      const black=intensity<threshold(index++);
       if(black!==dark) { runs.push(0); dark=black; }
       runs[runs.length-1]++;
     }
@@ -92,23 +114,89 @@ const RiseBarcode = (() => {
     }
     return "";
   }
-  function readFrame(video,canvas) {
-    const width=canvas.width=Math.min(video.videoWidth,1600);
-    canvas.height=7;
+  // Sample along both axes so portrait and landscape packaging work alike.
+  // Require a repeat on separate scan lines for the software decoder.
+  function readFrame(source,canvas,photo=false,angle=0) {
+    const w=source.videoWidth || source.naturalWidth, h=source.videoHeight || source.naturalHeight;
+    if(!w || !h) return "";
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
-    for(let i=0;i<7;i++) ctx.drawImage(video,0,video.videoHeight*(.41+i*.03),video.videoWidth,1,0,i,width,1);
-    const pixels=ctx.getImageData(0,0,width,7).data;
-    const seen=new Set();
-    for(let y=0;y<7;y++) {
-      const row=Array.from({length:width},(_,x)=>pixels[4*(y*width+x)+1]);
-      const code=decodeRow(row);
-      if(code && seen.has(code)) return code;
-      if(code) seen.add(code);
+    const lines=photo ? 51 : 13;
+    for(const sideways of [false,true]) {
+      const length=sideways?h:w, breadth=sideways?w:h;
+      const width=canvas.width=Math.min(length,photo?3200:1920);
+      canvas.height=lines;
+      if(sideways) { ctx.translate(width,0); ctx.rotate(Math.PI/2); }
+      for(let i=0;i<lines;i++) {
+        const at=Math.floor(breadth*(.5+(i-(lines-1)/2)*(photo ? .018 : .043)));
+        if(angle) {
+          ctx.save();
+          ctx.setTransform(1,0,0,1,0,0);
+          ctx.beginPath();
+          ctx.rect(0,i,width,1);
+          ctx.clip();
+          ctx.translate(width/2,i+.5);
+          ctx.scale(width/length,1);
+          ctx.rotate(angle+(sideways ? Math.PI/2 : 0));
+          ctx.drawImage(source,sideways ? -at : -w/2,sideways ? -h/2 : -at);
+          ctx.restore();
+        }
+        else if(sideways) ctx.drawImage(source,at,0,1,h,i,0,1,width);
+        else ctx.drawImage(source,0,at,w,1,0,i,width,1);
+      }
+      const pixels=ctx.getImageData(0,0,width,lines).data;
+      const seen=new Set();
+      for(let y=0;y<lines;y++) {
+        const row=new Uint8Array(width);
+        for(let x=0;x<width;x++) {
+          const p=4*(y*width+x);
+          row[x]=(pixels[p]+2*pixels[p+1]+pixels[p+2])>>2;
+        }
+        const code=decodeRow(row);
+        if(code && seen.has(code)) return code;
+        if(code) seen.add(code);
+      }
     }
     return "";
   }
+  async function nativeReader() {
+    try {
+      const supported=await BarcodeDetector.getSupportedFormats();
+      const formats=["ean_13","ean_8","upc_a","itf"].filter(f=>supported.includes(f));
+      if(formats.length) return new BarcodeDetector({formats});
+    } catch { /* Software reader is bundled for offline use. */ }
+    return null;
+  }
+  const readNative=async(detector,source)=>(await detector.detect(source))
+    .filter(d=>d.format!=="itf" || d.rawValue.length===14)
+    .map(d=>normalize(d.rawValue)).find(Boolean);
+  async function photo(file) {
+    const url=URL.createObjectURL(file);
+    try {
+      const image=new Image();
+      await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
+      const reader=await nativeReader();
+      if(reader) {
+        const result=await readNative(reader,image).catch(()=>"");
+        if(result) return result;
+      }
+      const canvas=document.createElement("canvas");
+      for(const angle of [0,.25,-.25]) {
+        const code=readFrame(image,canvas,true,angle);
+        if (code) return code;
+      }
+      return "";
+    } finally { URL.revokeObjectURL(url); }
+  }
   async function camera(video,signal,found) {
-    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1600}}});
+    const media=navigator.mediaDevices;
+    if (!media?.getUserMedia) throw Error("No camera API");
+    let stream;
+    try {
+      stream=await media.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+    } catch(error) {
+      if (signal.aborted || error.name!=="OverconstrainedError") throw error;
+      stream=await media.getUserMedia({audio:false,video:true});
+    }
     let timer;
     function stop() {
       clearTimeout(timer);
@@ -117,29 +205,36 @@ const RiseBarcode = (() => {
     }
     if(signal.aborted) return stop();
     signal.addEventListener("abort",stop,{once:true});
+    video.muted=true;
+    video.playsInline=true;
     video.srcObject=stream;
-    await video.play();
-    const canvas=document.createElement("canvas");
-    let detector;
+    try { await video.play(); }
+    catch(error) { stop(); throw error; }
+    const track=stream.getVideoTracks?.()[0];
     try {
-      const supported=await BarcodeDetector.getSupportedFormats();
-      const formats=["ean_13","ean_8","upc_a"].filter(f=>supported.includes(f));
-      if(formats.length) detector=new BarcodeDetector({formats});
-    } catch { /* Use scan lines below. */ }
+      if(track?.getCapabilities?.().focusMode?.includes("continuous"))
+        track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
+    } catch { /* Optional autofocus. */ }
+    const canvas=document.createElement("canvas");
+    let detector=await nativeReader();
+    let frame=0;
     async function scan() {
       if(signal.aborted) return;
       let code="";
       if(video.readyState>=2) {
-        try {
-          if(detector) code=(await detector.detect(video)).map(d=>normalize(d.rawValue)).find(Boolean);
-          if(!code && !signal.aborted) code=readFrame(video,canvas);
-        } catch { detector=null; }
+        if(detector) {
+          try { code=await readNative(detector,video); }
+          catch { detector=null; }
+        }
+        if(!code && !signal.aborted) {
+          try { code=readFrame(video,canvas,false,[0,0,.24,0,0,-.24][frame++%6]); } catch { /* Wait for the next frame. */ }
+        }
       }
       if(signal.aborted) return;
-      if(code) found(code);
+      if(code) { signal.removeEventListener("abort",stop); stop(); found(code); }
       else timer=setTimeout(scan,180);
     }
-    scan();
+    await scan();
   }
-  return {normalize,key,product,lookup,camera,decodeRow};
+  return {normalize,key,product,lookup,camera,photo,decodeRow,readFrame};
 })();
