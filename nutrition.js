@@ -127,9 +127,25 @@ const Nutrition = (() => {
     el("qty").value = 1;
     results();
   }
+  // Alternative names point to the same food and saved favourites.
+  const foodAliases={
+    "20322":"mieliemeel mielie meal","extra-french-fries":"slap chips hot chips",
+    "pap":"mieliepap mielie meal maize porridge","extra-samp-cooked":"stampmielies",
+    "meal-umngqusho":"samp beans umngqusho isitambu","za-maas":"amasi maas sour milk",
+    "meal-braaibroodjie":"braai broodjie toasted cheese","wors":"braai sausage",
+    "extra-vetkoek-plain":"magwinya amagwinya fat cake","meal-vetkoek-mince":"magwinya fat cake",
+    "01129":"boiled eggs eiers","09037":"avo avocado","16098":"peanut butter grondboontjiebotter",
+    "14066":"whey shake","14148":"coke cooldrink soda","14210":"espresso coffee",
+    "21091":"cheese burger","21102":"chicken sandwich","21118":"hotdog"
+  };
   function results() {
     const normal = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-’']/g,"");
-    const q = normal(el("search").value.trim());
+    const q = normal(el("search").value.trim()).replace(/\byogurt/g,"yoghurt")
+      .replace(/\bsoy milk/g,"soya milk").replace(/\bdonut/g,"doughnut")
+      .replace(/\bground beef/g,"beef mince").replace(/\bground chicken/g,"chicken mince")
+      .replace(/\bmielies\b/g,"sweetcorn").replace(/\bhoender\b/g,"chicken")
+      .replace(/\brys\b/g,"rice").replace(/\bmelk\b/g,"milk").replace(/\bbrood\b/g,"bread")
+      .replace(/\baartappels?\b/g,"potato").replace(/\bkaas\b/g,"cheese");
     const barcode=RiseBarcode.normalize(el("search").value);
     if(barcode) {
       const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(barcode));
@@ -144,12 +160,20 @@ const Nutrition = (() => {
     const matches = all().filter(f => {
       const inGroup = !group || f.group === group ||
         (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
-        (group==="Other" && f.id==="16098");
+        (group==="Other" && f.id==="16098") ||
+        (group==="Legumes" && ["extra-chickpeas-cooked","extra-lentils-cooked","16335"].includes(f.id)) ||
+        (group==="Nuts & seeds" && ["12061","extra-cashews","extra-peanuts-dry-roasted","extra-mixed-nuts"].includes(f.id)) ||
+        (group==="Drinks" && ["milk","extra-low-fat-milk-2","14209"].includes(f.id));
       if (!inGroup) return false;
       if (!q || f.barcode?.includes(q)) return true;
-      const name = normal(f.name).replace(/ies\b/g,"y");
+      const name = normal(f.name+" "+(foodAliases[f.id] || "")).replace(/ies\b/g,"y");
       return terms.every(term => name.includes(term));
     });
+    if (q) {
+      const relevance=f=>normal(f.name).startsWith(q) ? 0 : normal(f.name).includes(q) ? 1 : 2;
+      matches.sort((a,b)=>relevance(a)-relevance(b));
+    }
+    el("results").scrollTop=0;
     el("results").innerHTML = matches.map(f => action("pick", f.name, f.id)).join("") ||
        "<p>No matches. Try another search or create a custom food.</p>";
     el("results").hidden = false;

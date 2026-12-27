@@ -105,3 +105,22 @@ test("holds and distance improve independently, a replayed session adds nothing"
   assert.ok(result.calves.points>4 && result.abs.points>4);
   assert.deepEqual(result,score([first,next],today,{avatarRank:9}));
 });
+
+test("every exercise supports its logging mode, muscle points and gem credit",()=>{
+  const model=Function(app.slice(0,app.indexOf("const LEGACY_EXERCISE_NAMES"))+
+    app.slice(app.indexOf("const GEMS_PER_SET"),app.indexOf("function prepareRewardAudio"))+
+    "return {sessionGems,TIMED_EXERCISES,CARDIO_EXERCISES,CARDIO_DISTANCE_EXERCISES,BODYWEIGHT_EXERCISES}")();
+  assert.ok(exercises.length>=620);
+  for (const name of exercises) {
+    const metric=model.CARDIO_DISTANCE_EXERCISES.includes(name)?{distance:2}:
+      model.TIMED_EXERCISES.includes(name)||model.CARDIO_EXERCISES.includes(name)?{duration:60}:
+      {reps:8,weight:model.BODYWEIGHT_EXERCISES.includes(name)?0:10};
+    const entry={date:today,exercises:[{name,...metric}]};
+    assert.equal(model.sessionGems(entry,today),4,name);
+    const stats=M.score([entry],today,{weight:70});
+    assert.ok(Object.values(stats).some(m=>m.points>0),name);
+  }
+  assert.equal(M.moves.get("Cable skull crushers").triceps,2);
+  assert.equal(M.moves.get("Band lateral raises").side,2);
+  assert.equal(M.moves.get("Machine decline chest press").lowerChest,2);
+});

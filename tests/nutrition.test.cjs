@@ -181,3 +181,23 @@ test("wheel uses saved adult targets and keeps actual totals beyond a full ring"
   state.nutrition.history[date]=null;
   assert.deepEqual(M.wheelProgress(state,date,[]).ratios,[null,null,null,null]);
 });
+
+test("local products and mixed meals retain source units and scaled servings",()=>{
+  assert.ok(foods.length>=770);
+  assert.equal(new Set(foods.map(f=>f.name.toLowerCase())).size,foods.length);
+  const get=id=>foods.find(f=>f.id===id);
+  const maas=get("za-maas");
+  assert.equal(maas.unit,"g");
+  assert.equal(M.values(maas.base,250,1)[1],8.25);
+  const plate=get("meal-pap-chakalaka");
+  assert.equal(plate.portions[0][1],335);
+  const totals=M.values(plate.base,335,1);
+  const pap=M.values(get("pap").base,200,1), relish=M.values(get("za-chakalaka").base,135,1);
+  totals.forEach((v,i)=>assert.ok(Math.abs(v-pap[i]-relish[i])<.002));
+  assert.equal(get("14091").unit,"ml");
+  for(const f of foods){
+    for(const [label,amount] of f.portions){
+      assert.ok(M.values(f.base,amount,2).every(Number.isFinite),f.name+" "+label);
+    }
+  }
+});
