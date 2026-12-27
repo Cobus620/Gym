@@ -165,3 +165,34 @@ test("each alternative uses its own units, workout history and strength XP",()=>
     }
   }
 });
+
+test("extreme jumps taper, high-rep estimates are bounded and protected ranks stay consistent",()=>{
+  const points=current=>strengthXP([{kind:"reps",baseline:0,current}]);
+  assert.equal(points(20),1000);
+  assert.equal(points(21),1010);
+  assert.equal(points(1000),1500);
+  const data={profile:{benchPressMax:1,createdAt:date(0)},sessions:[workout(1,[{name:"Bench press",weight:60,reps:100}])],maxEntries:[]};
+  const r=compute(data);
+  assert.equal(r.markers[0].current,90);
+  assert.equal(r.strength,1500);
+  const saved=rankProgress({avatarRank:3,rankCredit:0},[],[],date(2));
+  assert.equal(saved.score,thresholds[3]);
+  assert.equal(saved.protectedXP,thresholds[3]);
+  assert.equal(saved.progressToNext,0);
+});
+test("optional PRs have a weekly limit, no duplicate payouts and keep their best",()=>{
+  const profile={maxStarts:{"Push-ups":{date:date(0),value:2}}};
+  const logs=Array.from({length:7},(_,d)=>workout(d,[{name:"Push-ups",reps:d+3}]));
+  const r=rankActivity([...logs,...logs],date(6),profile);
+  assert.equal(r.weekMaxes,5);
+  assert.equal(r.records,100);
+  assert.equal(rankActivity([...logs,workout(7,[{name:"Push-ups",reps:9}])],date(7),profile).records,100);
+  assert.equal(rankActivity([...logs,workout(7,[{name:"Push-ups",reps:10}])],date(7),profile).records,120);
+});
+test("a replaced original lift uses its own optional record and never the new baseline",()=>{
+  const profile={createdAt:date(0),benchPressMax:50,baselineChoices:{benchPress:"extra-machine-chest-press"}};
+  const r=compute({profile,sessions:[workout(1,[{name:"Bench press",weight:55,reps:1}])],maxEntries:[]});
+  assert.equal(r.records,20);
+  assert.equal(r.strength,0);
+  assert.equal(r.trainingProfile.benchPressMax,undefined);
+});

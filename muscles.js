@@ -152,7 +152,7 @@ const MuscleMap = (() => {
     dips:["triceps"], hangingLegRaises:["abs","obliques","flexors"]
   };
   function relatedEffort(set,profile) {
-    const regions=moves.get(set.name);
+    const regions=moves.get(weightedNames[set.name] || set.name);
     if (!regions || !profile || !(set.reps>0)) return null;
     let total=0, credits=0;
     const load=Math.max(0,Number(set.weight)||0), body=Number(profile.weight)||0;
@@ -167,7 +167,7 @@ const MuscleMap = (() => {
       } else {
         if (!(start>=0)) continue;
         ratio=Math.sqrt(set.reps/Math.max(1,start));
-        if (load && body) ratio*=set.isBodyweight ? 1+load/body : Math.sqrt(load/(body*.3));
+        if (load && body) ratio*=(set.isBodyweight || weightedNames[set.name]) ? 1+load/body : Math.sqrt(load/(body*.3));
       }
       total+=credit*Math.min(2,Math.max(.25,ratio));
       credits+=credit;
@@ -178,11 +178,18 @@ const MuscleMap = (() => {
     const effort=relatedEffort(set,profile);
     return effort==null ? 0 : Math.min(5,Math.ceil(effort*3));
   }
+  const weightedNames={"Weighted pull-ups":"Pull-ups","Weighted dips":"Dips","Weighted chin-ups":"Chin-ups"};
   function setFactor(set,profile,first) {
     const reps=Number(set.reps);
-    if (!profile || !(reps>0)) return 1;
+    if (!profile) return 1;
+    if (!(reps>0)) {
+      const metric=set.distance>0 ? "distance" : "duration";
+      const key=set.name+"|"+metric;
+      if (!first.has(key)) first.set(key,Number(set[metric]));
+      return Math.max(.5,Math.min(1.5,Math.sqrt(set[metric]/first.get(key))));
+    }
     const name=set.name==="Squats" && !set.isBodyweight && set.weight>0 ? "Barbell squats" :
-      ({"Weighted pull-ups":"Pull-ups","Weighted dips":"Dips"})[set.name] || set.name;
+      weightedNames[set.name] || set.name;
     const weight=Math.max(0,Number(set.weight)||0);
     const field=profile.anchorNames ? Object.keys(profile.anchorNames).find(k=>profile.anchorNames[k]===name) :
       liftFields.get(name) || repFields.get(name);
@@ -196,7 +203,7 @@ const MuscleMap = (() => {
     } else if (start!=null && start!=="") {
       ratio=Math.sqrt(reps/Math.max(1,Number(start))) * (body>0 ? 1+weight/body : 1);
     } else {
-      const load=(set.isBodyweight ? body : 0)+weight;
+      const load=(set.isBodyweight || weightedNames[set.name] ? body : 0)+weight;
       const work=Math.max(1,load)*Math.sqrt(reps);
       if (!first.has(name)) first.set(name,work);
       const effort=relatedEffort(set,profile);
@@ -209,13 +216,16 @@ const MuscleMap = (() => {
   function score(sessions,today,profile) {
     const first=new Map();
     const stats = Object.fromEntries(Object.keys(labels).map(k=>[k,{points:0,sets:0,days:new Map()}]));
-    const ordered=sessions.filter(s=>s.date && s.date<=today).sort((a,b)=>
+    // The app and map use the same validated history, including linked PRs.
+    const history=typeof uniqueWorkouts==="function" ? uniqueWorkouts(sessions) : sessions;
+    const ordered=history.filter(s=>s.date && s.date<=today).sort((a,b)=>
       a.date.localeCompare(b.date) || (a.createdAt||"").localeCompare(b.createdAt||""));
     for (const {date,exercises} of ordered) {
-      for (const set of exercises) {
+      for (const set of exercises || []) {
+        if (typeof validRewardSet==="function" && !validRewardSet(set)) continue;
         if (!(set.reps>0 || set.duration>0 || set.distance>0)) continue;
         const factor=setFactor(set,profile,first);
-        for (const [key,credit] of Object.entries(moves.get(set.name)||{})) {
+        for (const [key,credit] of Object.entries(moves.get(weightedNames[set.name] || set.name)||{})) {
           const stat=stats[key];
           const prior=stat.days.get(date)||0;
           const current=Math.min(10,Math.round((prior+credit*factor)*100)/100);
@@ -368,7 +378,7 @@ const MuscleMap = (() => {
         const [material,,color]=stages[level];
         return `<button type="button" data-tier="${level}" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
       }).join("")}</div></div></div>
-      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each set earns 1–3 points per main muscle and half that for supporting muscles. Reps and load are compared with your six starting values, including extra weight on bodyweight exercises. Other movements compare against your first set, with a small adjustment from the baselines for the muscles involved. Each muscle can earn up to 10 points per day. A timed or distance entry counts once. Removing a set recalculates progress.</p>
+      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each set earns 1–3 points per main muscle and half that for supporting muscles. Reps and load are compared with your six starting values, including extra weight on bodyweight exercises. Other movements compare against your first set, with a small adjustment from the baselines for the muscles involved. Each muscle can earn up to 10 points per day. Timed holds and cardio compare with your first entry in the same unit. Distance takes priority when both are logged. Removing a set recalculates progress.</p>
       <p>These levels track exercise history. They don’t measure muscle size or strength and never affect your rank.</p></details>`;
     function select(key) {
       selected=key;

@@ -78,6 +78,7 @@ test("individual set scores scale with starting strength, reps, load and sets",(
 
 test("the six strength markers accept new and historical max names without reusing retired fields",()=>{
   const model=Function(app.slice(0,app.indexOf("const RANKS ="))+
+    app.slice(app.indexOf("function validRewardSet("),app.indexOf("function sessionGems("))+
     app.slice(app.indexOf("function oneRepMax("),app.indexOf("function getProgress()"))+
     "let state; const localDate=()=>'2026-12-26'; return data=>{state=data;return strengthMarkers()}")();
   const data={profile:{createdAt:"2026-12-01",pullups:5,dips:4,pushups:40,benchPressMax:60,bicepCurlMax:25,squatMax:80},sessions:[],maxEntries:[]};
@@ -86,4 +87,21 @@ test("the six strength markers accept new and historical max names without reusi
   data.sessions=[{date:today,createdAt:today,exercises:[{name:"Push-ups",reps:90},{name:"Hanging leg raises",reps:2},{name:"Deadlift",weight:100,reps:1}]}];
   data.maxEntries=[{exerciseName:"Bench Press",value:72,date:today},{exerciseName:"Squat",value:95,date:today},{exerciseName:"Bicep Curl",value:40,date:today}];
   assert.deepEqual(Object.fromEntries(model(data).map(m=>[m.exercise,m.current])),{benchPress:72,squat:95,deadlift:100,pullups:5,dips:4,hangingLegRaises:2});
+});
+
+test("weighted aliases and loaded bodyweight logs credit identical muscles",()=>{
+  for (const name of ["Chin-ups","Dips","Pull-ups"]) {
+    const profile={weight:70,pullups:5,dips:7};
+    const score=(name,isBodyweight)=>M.score([{date:today,exercises:[{name,isBodyweight,reps:6,weight:15}]}],today,profile);
+    assert.deepEqual(score("Weighted "+name.toLowerCase(),false),score(name,true));
+  }
+});
+test("holds and distance improve independently, a replayed session adds nothing",()=>{
+  const score=Function(app.slice(app.indexOf("function validRewardSet("),app.indexOf("function sessionGems("))+read("muscles.js")+";return MuscleMap.score")();
+  const first={id:"first",date:"2026-12-25",exercises:[{name:"Running",distance:2},{name:"Plank",duration:30}]};
+  const next={id:"next",date:today,exercises:[{name:"Running",distance:4,duration:1800},{name:"Plank",duration:45}]};
+  const result=score([next,first,structuredClone(first)],today,{});
+  assert.equal(result.calves.sets,2);
+  assert.ok(result.calves.points>4 && result.abs.points>4);
+  assert.deepEqual(result,score([first,next],today,{avatarRank:9}));
 });

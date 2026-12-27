@@ -1666,7 +1666,7 @@ function bestRepsFor(name) {
 }
 
 function oneRepMax(weight, reps) {
-  return Number(reps) === 1 ? Number(weight) : Number(weight) * (1 + Number(reps) / 30);
+  return Number(reps) === 1 ? Number(weight) : Number(weight) * (1 + Math.min(Number(reps),15) / 30);
 }
 
 function maxEntryExercise(entry) {
@@ -1739,11 +1739,12 @@ function prMetricForMaxEntry(entry, preset) {
 function collectPrCandidates() {
   const out = [];
   const today=localDate(new Date());
-  for (const session of state.sessions) {
+  for (const session of uniqueWorkouts(state.sessions)) {
     if (session.maxId) continue; // Its linked max entry supplies the exact value.
     if (!session.date || session.date>today) continue;
     const byExercise = new Map();
     for (const exercise of session.exercises) {
+      if (!validRewardSet(exercise)) continue;
       // Older RISE releases used Squats for a loaded barbell squat.
       const preset = rankPresetForName(recordName(exercise));
       if (!preset) continue;
@@ -1917,7 +1918,7 @@ function getProgress() {
     if (marker) trainingProfile[field]=marker.baseline;
     else delete trainingProfile[field];
   }
-  return {markers,trainingProfile,...rankProgress(trainingProfile,markers,state.sessions,localDate(new Date()),state.maxEntries)};
+  return {markers,trainingProfile,...rankProgress(state.profile,markers,state.sessions,localDate(new Date()),state.maxEntries,trainingProfile)};
 }
 
 // XP is derived from dated history, so replaying a sync cannot pay a milestone twice.
@@ -1935,10 +1936,10 @@ function rankRecord(set,active) {
   if (set.isBodyweight || BODYWEIGHT_EXERCISES.includes(set.name)) return ["reps",Number(set.reps)];
   return null;
 }
-function rankActivity(sessions,today,profile={},maxEntries=[]) {
+function rankActivity(sessions,today,profile={},maxEntries=[],trainingProfile=profile) {
   const active=selectedBaselines(profile);
   const days=new Map();
-  for (const session of sessions) {
+  for (const session of uniqueWorkouts(sessions)) {
     const date=session.date;
     if (!date || date>today || !Number.isFinite(rankWeek(date))) continue;
     for (const set of session.exercises || []) {
@@ -1948,8 +1949,9 @@ function rankActivity(sessions,today,profile={},maxEntries=[]) {
       if (!record || !Number.isFinite(record[1])) continue;
       const [unit,value]=record;
       const name=recordName(set);
-      const start=profile?.maxStarts?.[name];
-      const tracked=afterMarkerStart(start,session) && unit===rankPresetForName(name)?.metric;
+      const preset=rankPresetForName(name);
+      const start=preset && markerStart(profile,preset);
+      const tracked=!!preset && validStartingValue(profile,preset) && afterMarkerStart(start,session) && unit===preset?.metric;
       const id=name+"|"+unit+(tracked?"|tracked":"");
       const daily=days.get(date);
       if (value>(daily.get(id)?.value || 0)) daily.set(id,{name,value,set,tracked});
@@ -1962,31 +1964,34 @@ function rankActivity(sessions,today,profile={},maxEntries=[]) {
   for (const entry of maxEntries) {
     const preset=rankPresetForEntry(entry);
     if (!preset || active.includes(preset) || !entry.date || entry.date>today) continue;
-    const name=preset.exercise, start=profile?.maxStarts?.[name];
+    const name=preset.exercise, start=markerStart(profile,preset);
     const value=prMetricForMaxEntry(entry,preset);
-    if (!afterMarkerStart(start,entry) || !value) continue;
+    if (!validStartingValue(profile,preset) || !afterMarkerStart(start,entry) || !value) continue;
     if (!days.has(entry.date)) days.set(entry.date,new Map());
     const daily=days.get(entry.date), id=name+"|"+preset.metric+"|tracked";
     if (value>(daily.get(id)?.value||0)) daily.set(id,{name,value,tracked:true});
   }
   for (const date of [...days.keys()].sort()) {
     const week=rankWeek(date);
-    if (!weeks.has(week)) weeks.set(week,{days:0,paid:new Set()});
+    if (!weeks.has(week)) weeks.set(week,{days:0,paid:new Set(),tracked:0});
     const stats=weeks.get(week);
     if (trained.has(date)) stats.days++;
     const paidToday=new Set();
     for (const [id,{name,value,set,tracked}] of days.get(date)) {
-      const prior=best.get(id) ?? (tracked ? profile.maxStarts[name].value : undefined);
+      const prior=best.get(id) ?? (tracked ? Number(markerStart(profile,rankPresetForName(name)).value) : undefined);
       if (prior!==undefined && value<=prior+1e-7) continue;
       best.set(id,value); // Track records even after the weekly bonus limit.
       if (prior===undefined || paidToday.has(name)) continue;
-      if (!tracked) {
+      if (tracked) {
+        if (stats.tracked>=5) continue;
+        stats.tracked++;
+      } else {
         if (stats.paid.size>=3 || stats.paid.has(name)) continue;
         stats.paid.add(name);
       }
       paidToday.add(name);
       records+=20;
-      if (set && typeof MuscleMap!=="undefined") records+=MuscleMap.recordBonus(set,profile);
+      if (set && typeof MuscleMap!=="undefined") records+=MuscleMap.recordBonus(set,trainingProfile);
     }
   }
   let previous,run=0;
@@ -1999,20 +2004,21 @@ function rankActivity(sessions,today,profile={},maxEntries=[]) {
     if (run%12===0) consistency+=500;
   }
   const thisWeek=weeks.get(rankWeek(today));
-  return {consistency,records,weekDays:thisWeek?.days||0,weekRecords:thisWeek?.paid.size||0};
+  return {consistency,records,weekDays:thisWeek?.days||0,weekRecords:thisWeek?.paid.size||0,weekMaxes:thisWeek?.tracked||0};
 }
 function strengthXP(markers) {
   let strength=0;
   for (const m of markers) {
     const gain=Math.max(0,m.current-m.baseline);
     const steps=m.kind==="e1rm" ? Math.floor(gain*20/m.baseline+1e-8) : Math.floor(gain);
-    strength+=50*steps;
+    // Taper very large gains so one tiny starting value cannot unlock the ladder.
+    strength+=50*Math.min(20,steps)+10*Math.min(50,Math.max(0,steps-20));
   }
   if (markers.length===6 && markers.every(m=>m.current>m.baseline)) strength+=250;
   return strength;
 }
-function rankProgress(profile,markers,sessions,today,maxEntries=[]) {
-  const activity=rankActivity(sessions,today,profile,maxEntries);
+function rankProgress(profile,markers,sessions,today,maxEntries=[],trainingProfile=profile) {
+  const activity=rankActivity(sessions,today,profile,maxEntries,trainingProfile);
   const strength=strengthXP(markers);
   const earned=strength+activity.consistency+activity.records;
   const saved=profile?.avatarRank;
@@ -2020,12 +2026,13 @@ function rankProgress(profile,markers,sessions,today,maxEntries=[]) {
   // Existing accounts start at least at their previously unlocked tier. Freeze the
   // difference once, before the first new workout, so subsequent XP counts immediately.
   const carry=profile?.rankCredit ?? Math.max(0,RANKS[floor].threshold-earned);
-  const score=earned+carry;
+  const protectedXP=Math.max(0,RANKS[floor].threshold-earned-carry);
+  const score=earned+carry+protectedXP;
   let rankIndex=floor;
   while (RANKS[rankIndex+1]?.threshold<=score) rankIndex++;
   const current=RANKS[rankIndex], next=RANKS[rankIndex+1] || null;
   const progressToNext=next ? Math.max(0,100*(score-current.threshold)/(next.threshold-current.threshold)) : 100;
-  return {strength,...activity,carry,score,rankIndex,current,next,progressToNext};
+  return {strength,...activity,carry,protectedXP,score,rankIndex,current,next,progressToNext};
 }
 const formatXP=points=>points.toLocaleString("en-US")+" XP";
 
@@ -2153,7 +2160,8 @@ function renderAvatarPicker() {
 }
 
 function renderOverview(progress = getProgress()) {
-  const sessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+  const today=localDate(new Date());
+  const sessions = uniqueWorkouts(state.sessions).filter(s=>sessionGems(s,today)).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
   const now = new Date();
   const thisMonth = sessions.filter((session) => {
     const date = dateFromKey(session.date);
@@ -2182,7 +2190,7 @@ function renderOverview(progress = getProgress()) {
 // duplicate sets never credit a second time. Owned items survive log corrections.
 function wallet(sessions, profile, today) {
   const days = new Map();
-  for (const session of sessions) {
+  for (const session of uniqueWorkouts(sessions)) {
     const reward = sessionGems(session,today);
     if (reward) days.set(session.date,(days.get(session.date) || 0) + reward);
   }
@@ -2201,10 +2209,27 @@ function wallet(sessions, profile, today) {
 const GEMS_PER_SET = 4;
 const DAILY_BONUS = 12;
 function validRewardSet(e) {
-  return e.name?.trim() && (e.reps>0 || e.duration>0 || e.distance>0);
+  if (!e || typeof e.name!=="string" || !e.name.trim()) return false;
+  const weight=Number(e.weight ?? 0), reps=Number(e.reps ?? 0);
+  const duration=Number(e.duration ?? 0), distance=Number(e.distance ?? 0);
+  return Number.isFinite(weight) && weight>=0 && weight<=1000 &&
+    Number.isInteger(reps) && reps>=0 && reps<=1000 &&
+    Number.isFinite(duration) && duration>=0 && Number.isFinite(distance) && distance>=0 &&
+    (reps>0 || duration>0 || distance>0);
+}
+// Keep legacy sessions without IDs and every repeated set within a session.
+function uniqueWorkouts(sessions) {
+  const seen=new Set();
+  return sessions.filter(session=>{
+    const key=session.maxId ? "pr:"+session.maxId : session.id ? "session:"+session.id : null;
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 function sessionGems(session,today) {
-  if (!session.date || session.date > today) return 0;
+  if (!session.date || session.date > today || !Number.isFinite(Date.parse(session.date))) return 0;
   const sets = (session.exercises || []).filter(validRewardSet);
   return sets.length * GEMS_PER_SET;
 }
@@ -2268,7 +2293,7 @@ function achievementStats(account,today) {
   const dates=new Set(), moves=new Set(), purchased=new Set(profile.purchases);
   const weeks=new Set(), months=new Set(), cardio=new Set(), weighted=new Set(), body=new Set(), cardioMoves=new Set();
   let sets=0, workouts=0;
-  for(const session of sessions) {
+  for(const session of uniqueWorkouts(sessions)) {
     if(!sessionGems(session,today)) continue;
     dates.add(session.date);
     // Monday starts a new week. Use UTC calendar days to avoid local DST shifts.
@@ -2372,8 +2397,9 @@ function renderGems() {
   $("#phone-balance").textContent = balance.toLocaleString();
   $("#phone-shop").setAttribute("aria-label", "Shop · " + balance + " gems");
   const sets = (daily-(daily>=3*GEMS_PER_SET ? DAILY_BONUS : 0))/GEMS_PER_SET;
+  const bonus=sets>=3 ? " · Daily bonus included" : "";
   renderBadges(today);
-  $("#gem-today").textContent = sets + (sets===1?" set":" sets") + " today · " + daily + " gems earned";
+  $("#gem-today").textContent = sets + (sets===1?" set":" sets") + " today · " + daily + " gems earned"+bonus;
   $("#gem-totals").textContent = earned + " earned · " + spent + " spent" +
     (spent > earned ? ` · Next ${spent-earned} gems offset removed logs` : "");
   $("#gem-history").innerHTML = amounts.slice(0,10).map(([date,n]) =>
@@ -2544,7 +2570,7 @@ $("#shop-panel").addEventListener("click",async event => {
 });
 
 function calculateStreak() {
-  const workoutDays = new Set([...state.sessions.map(session => session.date), ...state.restDays]);
+  const workoutDays = new Set([...state.sessions.filter(s=>!s.exercises || s.exercises.some(validRewardSet)).map(session => session.date), ...state.restDays]);
   let day = dateFromKey(localDate(new Date()));
   if (!workoutDays.has(localDate(day))) day.setDate(day.getDate() - 1);
   let streak = 0;
@@ -2686,7 +2712,9 @@ function renderCalendar() {
 }
 
 function workoutReward(session,today) {
-  const previous=state.sessions.filter(s=>s.date===session.date).reduce((sum,s)=>sum+sessionGems(s,today),0);
+  const history=uniqueWorkouts(state.sessions);
+  if (uniqueWorkouts([...history,session]).length===history.length) return 0;
+  const previous=history.filter(s=>s.date===session.date).reduce((sum,s)=>sum+sessionGems(s,today),0);
   const base=sessionGems(session,today);
   return base+(previous<3*GEMS_PER_SET && previous+base>=3*GEMS_PER_SET ? DAILY_BONUS : 0);
 }
@@ -2931,10 +2959,11 @@ function renderProgress(progress = getProgress()) {
   $("#progress-score").textContent = formatXP(progress.score);
   const sources=[["Strength",progress.strength],["Consistency",progress.consistency],["Records",progress.records]];
   if (progress.carry) sources.push(["Previous rank",progress.carry]);
+  if (progress.protectedXP) sources.push(["Rank protection",progress.protectedXP]);
   $("#xp-sources").innerHTML=sources.map(([label,value])=>
     `<div><span>${label}</span><strong>${formatXP(value)}</strong></div>`).join("");
   const weekly=progress.weekDays>=3 ? "Weekly bonus earned" : `${progress.weekDays}/3 training days`;
-  $("#xp-week").textContent=`This week · ${weekly} · ${progress.weekRecords}/3 other exercise bonuses`;
+  $("#xp-week").textContent=`This week · ${weekly} · ${progress.weekMaxes}/5 optional PRs · ${progress.weekRecords}/3 other records`;
   $("#progress-fill").style.width = `${progress.progressToNext}%`;
   $("#progress-current-label").textContent = progress.current.name;
   $("#progress-next-label").textContent = progress.next
@@ -3623,26 +3652,16 @@ function paintBackdrop(view) {
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
-  ["overview", ".welcome-row", "Welcome to ASCND", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all ten tabs. You can skip it and replay it from My profile."],
-  ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. The best set in your first session for each baseline exercise sets your starting point. Unfinished workouts save automatically. Reopen Log session to resume or discard one."],
-  ["overview", "#open-session", "Make each set count", "Choose bodyweight or additional weight where available. Cardio uses time and, for some activities, distance. Add each exercise, adjust individual sets, then choose Log session to save the workout."],
-  ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
-  ["overview", ".selected-day-panel", "Manage a day", "Log yesterday, today or tomorrow. New PRs count as workouts. Select tomorrow to plan rest or exercise. Faded workouts count only after you tap Log on the day."],
-  ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
-  ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Each set earns points based on reps and weight compared with your starting strength. Main muscles earn twice the supporting credit. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
-  ["progress", "#rank-panel", "Follow your rank", "Earn Rank XP from strength milestones, training days and personal records. See your points here and expand How your rank is earned for the rules. Your highest rank, theme and avatar unlocks stay with you."],
-  ["level-up", ".max-log-panel", "Record a personal best", "Your first optional max sets your start. Beat it here or in Log session to earn XP. Compare your start and best under Progress → Strength markers. Everyday sets also level up the muscles used."],
-  ["nutrition", "#n-wheel", "Read the nutrition wheel", "Choose a date and tap a ring to explore calories, protein, carbs or fat. Each ring tracks the day’s total. Where a target is available, a full ring means you reached it. Estimates depend on your profile."],
-  ["nutrition", "#n-picker", "Add a food", "Search or browse a category, choose a food, then set the meal, portion and quantity. Check the preview before logging. Edit meals, save favourites or copy a previous day. The nutrition calendar lets you revisit any date."],
-  ["nutrition", "#n-recipes", "Save recipes and scan labels", "Combine ingredients under a recipe name to log them together. Tap Start camera, take a photo or type the digits to look up a product, check it against the label and save it. You can also enter a custom food manually."],
-  ["goals", "#goal-form", "Set a countdown", "Describe a milestone and choose its date. Your nearest goal appears on Overview. Return here to manage all your countdowns."],
-  ["gems", ".gem-summary", "Earn gems from training", "Each logged set earns " + GEMS_PER_SET + " gems. Your third set of the day adds a " + DAILY_BONUS + "-gem bonus. Recent earnings shows what you earned. Deleting sets adjusts your balance."],
-  ["gems", "#shop-panel", "Make ASCND yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
-  ["timer", "#timer-builder", "Time your rounds", "Set training and rest times, then build intervals. Choose Tap rests only to start each break with a tap. Reorder rounds and save a layout to reuse it."],
-  ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
-  ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Expand Starting strength to see your automatically calculated baselines. Choose an alternative for each baseline in Edit profile. Each exercise keeps its own records."],
-  ["profile", "#manage-recovery", "Protect your history", "Save a backup code in Password & recovery. Reset password accepts the link from your email. Use a remembered device, your backup code or your previous password to unlock older logs."],
-  ["profile", "#offline-access", "Take ASCND offline", "Open ASCND online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Data & privacy lets you resolve sync conflicts, export or restore a backup and permanently delete your account."]
+  ["overview", ".welcome-row", "Overview", "Your calendar, quick logs and upcoming sessions."],
+  ["progress", "#muscle-map", "Progress", "Your muscle map, rank ladder and strength history."],
+  ["level-up", ".max-log-panel", "Level Up", "Your personal records and starting maxes."],
+  ["saved-sessions", "#create-session-template", "Saved sessions", "Your reusable workout routines."],
+  ["nutrition", "#n-wheel", "Nutrition", "Your daily totals, food log, recipes and barcode scanner."],
+  ["goals", "#goal-form", "Goals", "Your milestones and countdowns."],
+  ["gems", ".gem-summary", "Shop", "Your gems, achievements, avatars, backgrounds and My items."],
+  ["timer", "#timer-builder", "Timer", "Your training rounds, rests and saved timers."],
+  ["friends", "#friends-view .panel", "Friends", "Friend requests, chat and shared calendars."],
+  ["profile", "#edit-profile", "My profile", "Your baselines, account settings, backups and tutorial replay."]
 ];
 
 const tour = $("#app-tour");
@@ -3661,12 +3680,9 @@ function showTourStep(index) {
   $("#tour-icon").src = nav.querySelector("img").getAttribute("src");
   $("#tour-step").textContent = nav.textContent.trim() + " · " + (index+1) + " / " + TOUR_STEPS.length;
   $("#tour-title").textContent = title;
-  $("#tour-copy").textContent = index === 0 && phoneScreen?.matches
-    ? "Tap + to log a session, the gem balance for Shop or your avatar for Profile. More opens your other tabs, including saved routines."
+  $("#tour-copy").textContent = index===0 && phoneScreen?.matches
+    ? "Calendar and quick logs here. More contains the other tabs."
     : copy;
-  if (phoneScreen?.matches && selector === ".calendar-panel") {
-    $("#tour-copy").textContent = "Pick a day or use the arrows to change weeks. Month shows the full calendar and colour key. The centre shows workouts or rest, the ring shows nutrition.";
-  }
   $("#tour-bar").style.width = (index+1)*100/TOUR_STEPS.length + "%";
   $("#tour-back").disabled = index === 0;
   $("#tour-next").textContent = index === TOUR_STEPS.length-1 ? "Finish" : "Next →";

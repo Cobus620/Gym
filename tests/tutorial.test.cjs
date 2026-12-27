@@ -9,6 +9,8 @@ test("tutorial covers every navigation tab and uses existing controls", () => {
   const steps = Function(section("const GEMS_PER_SET", "function validRewardSet") +
     section("const TOUR_STEPS", "const tour =") + "return TOUR_STEPS")();
   const tabs = [...page.matchAll(/class="nav-link[^"]*" data-view="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(steps.length,tabs.length);
+  assert.ok(steps.every(step=>step[3].length<=85));
   assert.deepEqual(new Set(steps.map(s=>s[0])),new Set(tabs));
   for (const [,selector,title,copy] of steps) {
     assert.ok(title && copy);

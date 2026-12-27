@@ -184,3 +184,33 @@ test("training weeks, mixed days and exercise variety exclude duplicates and fut
   assert.equal(new Set(c.badges.map(c.badgeImage)).size,60);
   assert.equal(c.all.filter(a=>a.sheet===5).length,24);
 });
+
+test("popup, wallet and achievements agree on split sets, replayed PRs and removed logs",()=>{
+  const c=milestones(), today="2026-12-26";
+  vm.runInContext(section("function workoutReward(","function renderPlans("),c);
+  const state=c.state;
+  state.sessions=[];
+  const set={name:"Bench press",weight:60,reps:5};
+  const workout={id:"work",date:today,exercises:[set,set,{...set,reps:Infinity},{...set,weight:-1}]};
+  const pr={id:"record",maxId:"unique",date:today,exercises:[set]};
+  assert.equal(c.workoutReward(workout,today),8);
+  state.sessions.push(workout);
+  assert.equal(c.workoutReward(pr,today),16);
+  state.sessions.push(pr);
+  assert.equal(c.workoutReward({...pr,id:"copy"},today),0);
+  state.sessions.push({...pr,id:"copy"},structuredClone(workout));
+  const account={sessions:state.sessions,profile:{},restDays:[],savedSessions:[]};
+  assert.equal(c.wallet(account.sessions,{},today).earned,24);
+  assert.equal(c.achievementStats(account,today).sets,3);
+  account.sessions=account.sessions.filter(s=>!s.maxId);
+  assert.equal(c.wallet(account.sessions,{},today).earned,8);
+});
+
+test("every shop item has a unique ID and all paid items follow workout pricing",()=>{
+  const c=milestones(), items=[...c.all,...c.walls];
+  assert.equal(new Set(items.map(i=>i.id)).size,items.length);
+  const paid=items.filter(i=>i.price);
+  assert.ok(paid.every(i=>i.price%60===0 && i.price>=60 && i.price<=780 && !i.badge));
+  assert.ok(paid.some(i=>i.price===60));
+  assert.equal(c.wallet([], {purchases:paid.map(i=>i.id),paidGems:Object.fromEntries(paid.map(i=>[i.id,i.price]))},"2026-12-26").spent,paid.reduce((n,i)=>n+i.price,0));
+});
