@@ -595,8 +595,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=4", appScriptUrl).href
-  : new URL("./firebase-client.js?v=4", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=5", appScriptUrl).href
+  : new URL("./firebase-client.js?v=5", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -633,7 +633,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 function emptyState() {
-  return { profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
+  return { backupId:null, draft:null, profile: null, sessions: [], weighIns: [], nutritionEntries: [], nutrition: NutritionModel.settings(), maxEntries: [], prHistory: [], savedSessions: [], restDays: [], goals: [] };
 }
 
 function loadStoredData() {
@@ -725,6 +725,7 @@ function clearPending(id) {
   if (old && pendingFor(id)) localStorage.removeItem(PENDING_SYNC_KEY);
 }
 
+let managingData=false;
 let writingVault = false;
 let uploading = false;
 let syncProblem = "";
@@ -793,6 +794,7 @@ async function writeVault() {
   if (!key || !salt || !id) throw new Error("Unlock your RISE account before saving changes.");
   const account = accounts.find(item => item.id === id);
   if (!account) throw new Error("The active RISE account could not be found.");
+  if (!state.backupId) state.backupId=encodeBytes(window.crypto.getRandomValues(new Uint8Array(32)));
   const nextVault = await encryptAccount(state,key,salt);
   if (vaultRecord.recovery) nextVault.recovery = vaultRecord.recovery;
   if (id !== activeAccountId || key !== sessionKey) throw new Error("This account was locked.");
@@ -821,10 +823,85 @@ async function writeVault() {
   return false;
 }
 
+// Merge independent edits only. Deletions need a known, matching ancestor.
+function combineHistory(base, local, remote) {
+  const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  const conflict = () => { throw Object.assign(Error("Review both copies in My profile."),{code:"revision-conflict"}); };
+  if (!base?.profile || !local?.profile || !remote?.profile ||
+      base.profile.createdAt !== local.profile.createdAt || base.profile.createdAt !== remote.profile.createdAt) conflict();
+  function merge(a,b,c,path) {
+    if (equal(b,c) || equal(a,b)) return c;
+    if (equal(a,c)) return b;
+    if (path === "backupId" && !a) return c;
+    if (path === "prHistory") return []; // Recomputed from the merged records.
+    if (path === "profile.avatarRank") return Math.max(b,c);
+    if (["profile","nutrition","nutrition.history",""].includes(path) &&
+        [a,b,c].every(x=>x && typeof x==="object" && !Array.isArray(x))) {
+      const out = {};
+      for (const k of new Set([...Object.keys(a),...Object.keys(b),...Object.keys(c)])) {
+        if (["__proto__","constructor","prototype"].includes(k)) conflict();
+        const value=merge(a[k],b[k],c[k],path ? path+"."+k : k);
+        if (value!==undefined) out[k]=value;
+      }
+      return out;
+    }
+    if (["sessions","weighIns","nutritionEntries","maxEntries","savedSessions","restDays","goals",
+         "nutrition.foods","nutrition.meals","nutrition.favourites","profile.achievements"].includes(path)
+        && [a,b,c].every(Array.isArray)) {
+      function indexed(rows) {
+        const m=new Map();
+        for (const row of rows) {
+          const key=row?.id!=null ? "id:"+row.id : JSON.stringify(row);
+          if (m.has(key)) conflict();
+          m.set(key,row);
+        }
+        return m;
+      }
+      const [before,left,right]=[a,b,c].map(indexed), out=[];
+      for (const key of new Set([...right.keys(),...left.keys(),...before.keys()])) {
+        const row=merge(before.get(key),left.get(key),right.get(key),"record");
+        if (row!==undefined) out.push(row);
+      }
+      return out;
+    }
+    conflict();
+  }
+  const result=merge(base,local,remote,"");
+  result.prHistory=[];
+  return result;
+}
+
+function archiveCopy(id,item) {
+  const key=pendingKey(id)+":conflict:"+Date.now()+"-"+item.vault.iv;
+  localStorage.setItem(key,JSON.stringify({...item,accountId:id}));
+  return key;
+}
+
+async function reconcilePending(id,key,pending) {
+  const remote=await loadCloudVault(id);
+  const base=accounts.find(x=>x.id===id);
+  if (!base || base.revision!==pending.revision || remote.revision<=pending.revision ||
+      remote.vault.salt!==pending.vault.salt || base.vault.salt!==remote.vault.salt ||
+      base.vault.recovery!==remote.vault.recovery || base.vault.recovery!==pending.vault.recovery ||
+      base.vault.iv===pending.vault.iv || remote.vault.iv===base.vault.iv) return false;
+  const data=combineHistory(...await Promise.all([base.vault,pending.vault,remote.vault].map(v=>decryptVaultWithKey(key,v))));
+  const vault=await encryptAccount(data,key,remote.vault.salt);
+  if (remote.vault.recovery) vault.recovery=remote.vault.recovery;
+  if (activeAccountId!==id || sessionKey!==key || pendingFor(id)?.vault.iv!==pending.vault.iv ||
+      writingVault || vaultRecord.iv!==pending.vault.iv || document.querySelector?.("dialog[open]")) return false;
+  localStorage.setItem(pendingKey(id),JSON.stringify({accountId:id,vault,revision:remote.revision,attempts:[]}));
+  cloudRevision=remote.revision;
+  vaultRecord=vault;
+  cacheSyncedAccount(base,remote.vault,remote.revision);
+  hydrateState(data);
+  render();
+  return true;
+}
+
 async function syncPendingVault() {
   const id = activeAccountId;
   const key = sessionKey;
-  if (!id || !isAuthenticated || uploading || !navigator.onLine) return;
+  if (!id || !isAuthenticated || managingData || uploading || !navigator.onLine) return;
   if (writingVault) return scheduleSync(300);
   const pending = pendingFor(id);
   if (!pending || pending.vault.ciphertext !== vaultRecord?.ciphertext) return;
@@ -871,7 +948,10 @@ async function syncPendingVault() {
   } catch (error) {
     if (id !== activeAccountId || key !== sessionKey) return;
     if (error.code === "revision-conflict") {
-      syncProblem = "Sync paused. Another device changed this account. Your edits are saved locally.";
+      try {
+        if (await reconcilePending(id,key,pending)) { retry=true; retryDelay=100; }
+      } catch { /* Keep the encrypted queue intact for manual review. */ }
+      if (!retry && id===activeAccountId) syncProblem = "Sync paused. Open My profile → Data & privacy to review both copies.";
     } else {
       retry = true;
       syncProblem = "Saved on this device. RISE will retry syncing automatically.";
@@ -904,8 +984,12 @@ async function loadForLogin(id, remote) {
     return rebased;
   }
   if (pending.revision !== saved.revision) {
+    if (pending.vault.salt===saved.vault.salt && pending.revision!=null && pending.revision<saved.revision) {
+      // Unlock locally first. The sync transaction can then compare all three snapshots.
+      return pending;
+    }
     // Preserve both versions. Never replay a pre-upgrade or conflicting vault over cloud data.
-    localStorage.setItem(pendingKey(id) + ":conflict:" + Date.now(), JSON.stringify(pending));
+    archiveCopy(id,pending);
     clearPending(id);
     window.alert("Cloud data and offline changes could not be safely combined. The offline copy is preserved encrypted on this browser. RISE will open the cloud version.");
     return saved;
@@ -947,7 +1031,7 @@ async function loadCloudVault(userId) {
   // Never diagnose a password mismatch from a stale Firestore cache.
   // Remembered offline sessions use their own encrypted local copy.
   const snapshot = await cloud.getDocFromServer(cloud.doc(cloud.db, "users", userId));
-  if (!snapshot.exists()) throw new Error("No RISE data was found for this account.");
+  if (!snapshot.exists()) throw Object.assign(Error("No RISE data was found for this account."),{code:"missing-account"});
   const data = snapshot.data();
   if (!data.vault || !Number.isInteger(Number(data.revision))) {
     throw new Error("The saved RISE account data is incomplete.");
@@ -988,7 +1072,7 @@ function firebaseErrorMessage(error) {
 }
 
 function persistAccounts() {
-  localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify({ accounts }));
+  localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify({ accounts:accounts.map(({id,vault,revision})=>({id,vault,revision})) }));
   if (!migrationData) {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(LEGACY_STORAGE_KEY);
@@ -1008,17 +1092,24 @@ async function registrationUser(cloud,email,password) {
   return result.user;
 }
 
-async function createVault(password, userId) {
+async function createVault(password, userId, protect=false) {
   requireSecureCrypto();
   const salt = window.crypto.getRandomValues(new Uint8Array(16));
   sessionKey = await deriveVaultKey(password, salt);
   const encodedSalt = encodeBytes(salt);
   vaultRecord = { vaultVersion: VAULT_VERSION, salt: encodedSalt };
+  let code;
+  if (protect) {
+    const pair=await wrapRecovery(await deriveVaultKey(password,salt,true));
+    vaultRecord.recovery=pair.wrapped;
+    code=pair.code;
+  }
   activeAccountId = userId;
   cloudRevision = 0;
   accounts.push({ id: activeAccountId, label: state.profile.name, vault: vaultRecord });
   try {
     await saveState();
+    return code;
   } catch (error) {
     accounts = accounts.filter((account) => account.id !== userId);
     activeAccountId = null;
@@ -1068,16 +1159,21 @@ async function createRecoveryCode(password) {
   const key = await deriveVaultKey(password, decodeBytes(current.salt), true);
   try { await decryptVaultWithKey(key,current); }
   catch { throw new Error("Check the password that unlocks your existing history."); }
-  const secret = window.crypto.getRandomValues(new Uint8Array(32));
-  const wrappingKey = await window.crypto.subtle.importKey("raw",secret,"AES-KW",false,["wrapKey"]);
-  const wrapped = await window.crypto.subtle.wrapKey("raw",key,wrappingKey,"AES-KW");
+  const pair=await wrapRecovery(key);
   if (!id || activeAccountId !== id || vaultRecord !== current || writingVault || uploading) {
     throw new Error("Your account changed. Try again after syncing.");
   }
-  vaultRecord = {...current, recovery:encodeBytes(new Uint8Array(wrapped))};
+  vaultRecord = {...current, recovery:pair.wrapped};
   try { await saveState(); }
   catch (error) { vaultRecord = current; throw error; }
-  return "RISE-" + encodeBytes(secret).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  return pair.code;
+}
+
+async function wrapRecovery(key) {
+  const secret = window.crypto.getRandomValues(new Uint8Array(32));
+  const wrappingKey = await window.crypto.subtle.importKey("raw",secret,"AES-KW",false,["wrapKey"]);
+  const wrapped = await window.crypto.subtle.wrapKey("raw",key,wrappingKey,"AES-KW");
+  return {wrapped:encodeBytes(new Uint8Array(wrapped)),code:"RISE-" + encodeBytes(secret).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
 }
 
 async function recoveryKey(code, vault) {
@@ -1086,7 +1182,7 @@ async function recoveryKey(code, vault) {
   return window.crypto.subtle.unwrapKey("raw",decodeBytes(vault.recovery),key,"AES-KW","AES-GCM",false,["decrypt"]);
 }
 
-async function recoverHistory(id, saved, password, proof, deviceKey, resetConfirmed = false) {
+async function recoverHistory(id, saved, password, proof, deviceKey, resetConfirmed = false, renewCode = false) {
   let account;
   if (deviceKey) {
     try { account = await decryptVaultWithKey(deviceKey,saved.vault); } catch { /* try manual proof */ }
@@ -1111,12 +1207,17 @@ async function recoverHistory(id, saved, password, proof, deviceKey, resetConfir
   const salt = window.crypto.getRandomValues(new Uint8Array(16));
   const key = await deriveVaultKey(password,salt);
   const vault = await encryptAccount(account,key,encodeBytes(salt));
+  const replacement=renewCode ? await wrapRecovery(await deriveVaultKey(password,salt,true)) : null;
+  if (replacement) vault.recovery=replacement.wrapped;
   const pending = pendingFor(id);
   if (pending && pending.vault.ciphertext !== saved.vault.ciphertext) throw new Error("Another tab has pending edits. Sync those changes first.");
+  // A reset on another device may coincide with an older offline queue.
+  // Keep a local encrypted copy before rotating a pending vault.
+  if (pending) archiveCopy(id,pending);
   const revision = await saveCloudVault(id,vault,saved.revision);
   if (pending && pendingFor(id)?.vault.ciphertext === pending.vault.ciphertext) clearPending(id);
   Object.assign(saved,{vault,revision});
-  return {account,key};
+  return {account,key,code:replacement?.code};
 }
 
 function openRememberedKeyDatabase() {
@@ -1241,7 +1342,7 @@ async function restoreRememberedLogin() {
       })]);
       saved = await loadForLogin(id, remote);
     } catch (error) {
-      if (["signed-out","permission-denied","unauthenticated"].includes(error.code) || !local?.vault) throw error;
+      if (["missing-account","signed-out","permission-denied","unauthenticated"].includes(error.code) || !local?.vault) throw error;
     } finally { clearTimeout(timer); }
   }
   saved ||= local;
@@ -1426,6 +1527,11 @@ function hydrateState(account) {
   Nutrition.clear();
   state.nutrition = NutritionModel.settings(account.nutrition);
   state.profile = account.profile || null;
+  state.draft = account.draft || null;
+  state.backupId=account.backupId || null;
+  draftExercises=[];
+  $("#session-form").reset();
+  $("#session-exercises").replaceChildren();
   // Older youth profiles stored null in place of a daily plan. Keep past days unscored.
   const today = localDate(new Date());
   if (NutritionModel.growthEnergy(state.profile) && !NutritionModel.datedPlan(state,today)) {
@@ -2913,6 +3019,91 @@ function copyTemplateExercises(template) {
   });
 }
 
+// One unfinished workout travels with the encrypted account. Never count it as a session.
+const draftFields=["session-date","session-template-picker","exercise-search","exercise-name",
+  "exercise-load-mode","exercise-weight","exercise-reps","exercise-duration","exercise-distance","exercise-sets"];
+let draftTimer, draftWrite, draftSerial=0;
+function captureDraft() {
+  const fields=Object.fromEntries(draftFields.map(id=>[id,$("#"+id).value]));
+  return {fields,groups:structuredClone(draftExercises)};
+}
+function restoreDraft(draft) {
+  $("#exercise-search").value=draft.fields["exercise-search"];
+  renderExerciseOptions($("#exercise-name"),$("#exercise-search").value);
+  for (const id of draftFields) {
+    $("#"+id).value=draft.fields[id] || "";
+    if (id==="exercise-name") updateExerciseLoadControls(true);
+    if (id==="exercise-load-mode") updateExerciseLoadControls();
+  }
+  draftExercises=structuredClone(draft.groups);
+  $("#draft-notice").hidden=false;
+  $("#draft-status").textContent="Resumed unfinished workout · "+$("#session-date").value;
+}
+function queueDraft(immediate=false) {
+  if (!isAuthenticated || sessionMode!=="log" || !$("#session-modal").open) return;
+  clearTimeout(draftTimer);
+  const owner=activeAccountId, serial=++draftSerial;
+  state.draft=captureDraft();
+  $("#draft-notice").hidden=false;
+  $("#draft-status").textContent="Saving draft…";
+  const flush=()=>{
+    draftTimer=null;
+    if (serial!==draftSerial || owner!==activeAccountId || !state.draft) return;
+    if (writingVault) { draftTimer=setTimeout(flush,60); return; }
+    // Avoid running badge and rank updates on every keystroke.
+    writingVault=true;
+    draftWrite=writeVault().then(()=>{
+      if (serial===draftSerial) $("#draft-status").textContent="Draft saved on this device";
+    }).catch(error=>{
+      if (serial===draftSerial) {
+        $("#draft-status").textContent="Draft not saved";
+        window.alert(error.message);
+      }
+    }).finally(()=>{
+      draftWrite=null;
+      writingVault=false;
+      scheduleSync(1200);
+      updateSyncStatus();
+    });
+  };
+  if (immediate) flush(); else draftTimer=setTimeout(flush,220);
+}
+function stopDraft() {
+  clearTimeout(draftTimer);
+  draftTimer=null;
+  draftSerial++;
+}
+$("#session-form").addEventListener("input",()=>queueDraft());
+$("#session-form").addEventListener("change",()=>queueDraft());
+$("#session-modal").addEventListener("close",()=>{
+  if (syncProblem && !draftTimer) scheduleSync();
+  if (draftTimer && sessionMode==="log") {
+    // The dialog has closed. Flush the last captured values without reading a new form.
+    scheduleDraftClose();
+  }
+});
+async function scheduleDraftClose() {
+  const serial=draftSerial;
+  if (draftWrite) await draftWrite;
+  if (serial!==draftSerial || !draftTimer || writingVault) return;
+  stopDraft();
+  try { await saveState(); } catch (error) { window.alert(error.message); }
+}
+document.addEventListener("visibilitychange",()=>{
+  if (document.visibilityState==="hidden" && draftTimer) queueDraft(true);
+});
+$("#discard-draft").addEventListener("click",async()=>{
+  if (!window.confirm("Discard this unfinished workout?")) return;
+  stopDraft();
+  if (draftWrite) await draftWrite;
+  const old=state.draft;
+  state.draft=null;
+  try { await saveState(); }
+  catch(error) { state.draft=old; $("#session-error").textContent=error.message; return; }
+  $("#session-modal").close();
+  openSession(selectedDate);
+});
+
 function openSession(date = selectedDate, template = null, mode = "log") {
   if (!state.profile) {
     $("#profile-modal").showModal();
@@ -2948,7 +3139,13 @@ function openSession(date = selectedDate, template = null, mode = "log") {
   }
   $("#session-error").textContent = "";
   renderDraftExercises();
+  $("#draft-notice").hidden=true;
+  if (mode==="log" && state.draft) {
+    if (template && !window.confirm("Replace your unfinished workout with this routine?")) return;
+    if (!template) { restoreDraft(state.draft); renderDraftExercises(); }
+  }
   $("#session-modal").showModal();
+  if (mode==="log" && template) queueDraft(true);
   $("#session-modal").scrollTop = 0;
 }
 
@@ -3046,7 +3243,7 @@ function paintBackdrop(view) {
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
   ["overview", ".welcome-row", "Welcome to RISE", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all nine tabs. You can skip it and replay it from My profile."],
-  ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. Type cable to see cable moves. A star marks recent exercises. Faint examples disappear when you type."],
+  ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. Type cable to see cable moves. A star marks recent exercises. Unfinished workouts save automatically. Reopen Log session to resume or discard one."],
   ["overview", "#open-session", "Make each set count", "Choose bodyweight or additional weight where available. Cardio uses time and, for some activities, distance. Add each exercise, adjust individual sets, then choose Log session to save the workout."],
   ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
   ["overview", ".selected-day-panel", "Manage a day", "Log a workout or food for the selected date. You can remove exercise, food and weight records here. Plan a rest day for today or up to three days ahead."],
@@ -3063,7 +3260,7 @@ const TOUR_STEPS = [
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
   ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Use Weight check-in for later readings so your starting weight stays intact. Expand Starting strength to review your baseline."],
   ["profile", "#manage-recovery", "Protect your history", "Save a backup code in Password & recovery. Reset password accepts the link from your email. Use a remembered device, your backup code or your previous password to unlock older logs."],
-  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Save before updating. Reset options lets you clear your data."]
+  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Data & privacy lets you resolve sync conflicts, export or restore a backup and permanently delete your account."]
 ];
 
 const tour = $("#app-tour");
@@ -3422,6 +3619,8 @@ $("#welcome-login").addEventListener("click", () => {
 });
 $("#setup-complete").addEventListener("cancel", event => event.preventDefault());
 $("#setup-done").addEventListener("click", () => {
+  $("#setup-code").textContent="";
+  $("#setup-secret").hidden=true;
   $("#setup-complete").close();
   startTour("overview");
 });
@@ -3457,6 +3656,8 @@ $("#auth-create-account").addEventListener("click", () => {
 $("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
 $("#lock-account").addEventListener("click", async () => {
   if (writingVault) return window.alert("Please wait for the save to finish before locking.");
+  if (draftTimer) await scheduleDraftClose();
+  if (writingVault) return;
   const accountId = activeAccountId;
   if (!accountId) return;
   let lockError = null;
@@ -3572,6 +3773,235 @@ function setupPasswordEyes() {
 }
 setupPasswordEyes();
 
+// Keep downloads local. Only accept a backup that authenticates to this account.
+function downloadFile(name,content) {
+  const link=document.createElement("a");
+  const url=URL.createObjectURL(new Blob([content],{type:"application/octet-stream"}));
+  link.href=url;
+  link.download="RISE-"+localDate(new Date())+"-"+name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function readableHistory(data) {
+  const {backupId,...records}=data;
+  return JSON.stringify(records,null,2);
+}
+async function readBackup(text,id,binding,password) {
+  const file=JSON.parse(text);
+  if (!binding || file.format!=="RISE-1" || file.owner!==id) throw Error("Choose a RISE backup from this account.");
+  const {account}=await unlockVault(password,file.vault);
+  if (account.backupId!==binding || !account.profile || !Array.isArray(account.sessions)) {
+    throw Error("This backup belongs to a different account or predates a reset.");
+  }
+  return account;
+}
+function copyKeys(id) {
+  const keys=[];
+  for (let i=0;i<localStorage.length;i++) {
+    const k=localStorage.key(i);
+    if (k?.startsWith(pendingKey(id)+":conflict:")) keys.push(k);
+  }
+  return keys.sort().reverse();
+}
+function summaryOf(data) {
+  return [data.sessions.length+" workouts",data.nutritionEntries.length+" food entries",data.weighIns.length+" weigh-ins"].join(" · ");
+}
+async function eraseRemote(c,user,id,password,revision) {
+  if (!id || !user?.email || user.uid!==id) throw Error("Sign in to this account again.");
+  await c.reauthenticateWithCredential(user,c.EmailAuthProvider.credential(user.email,password));
+  if (c.auth.currentUser?.uid!==id || id!==activeAccountId || pendingFor(id)) throw Error("Account changed. Try again.");
+  const ref=c.doc(c.db,"users",id);
+  const snapshot=await c.getDocFromServer(ref);
+  if (!snapshot.exists() || snapshot.data().revision!==revision) throw Error("Reopen RISE to check your latest cloud data first.");
+  if (!await Friends.disconnect()) throw Error("Could not remove shared data. Retry when online.");
+  await c.runTransaction(c.db,async tx=>{
+    const live=await tx.get(ref);
+    if (!live.exists() || live.data().revision!==revision || id!==activeAccountId || pendingFor(id)) {
+      throw Error("Another device changed this account. Sign in again to review.");
+    }
+    tx.delete(ref);
+  });
+  try { await c.deleteUser(user); }
+  catch {
+    // Authentication and Firestore are separate services. Never overwrite a subsequent write.
+    try {
+      await c.runTransaction(c.db,async tx=>{
+        if (!(await tx.get(ref)).exists()) tx.set(ref,snapshot.data());
+      });
+    } catch { throw Error("Deletion interrupted. Cloud history may be removed. Keep this device and export a backup before retrying."); }
+    throw Error("Sign-in deletion failed. Private history restored. Friend connections may be removed. Retry when online.");
+  }
+}
+function eraseLocal(id) {
+  clearPending(id);
+  for (const k of copyKeys(id)) localStorage.removeItem(k);
+  accounts=accounts.filter(a=>a.id!==id);
+  const saved=JSON.parse(localStorage.getItem(ACCOUNTS_STORAGE_KEY)||'{"accounts":[]}');
+  saved.accounts=saved.accounts.filter(a=>a.id!==id);
+  localStorage.setItem(ACCOUNTS_STORAGE_KEY,JSON.stringify(saved));
+  if (localStorage.getItem(REMEMBERED_ACCOUNT_KEY)===id) localStorage.removeItem(REMEMBERED_ACCOUNT_KEY);
+}
+
+const privacyDialog=$("#privacy-modal");
+const noteData=text=>$("#data-note").textContent=text;
+async function dataAction(action) {
+  if (managingData || !isAuthenticated || !activeAccountId || !privacyDialog.open) return;
+  if (writingVault || uploading || draftTimer) return noteData("A save is in progress. Try again in a moment.");
+  managingData=true;
+  clearTimeout(syncTimer);
+  const controls=privacyDialog.querySelectorAll("button,input");
+  controls.forEach(e=>e.disabled=true);
+  try { await action(activeAccountId); }
+  catch(error) {
+    noteData(error.code?.startsWith("auth/") ? firebaseErrorMessage(error) : error.message);
+    $("#data-note").scrollIntoView({block:"nearest"});
+  } finally {
+    controls.forEach(e=>e.disabled=false);
+    managingData=false;
+    if (!syncProblem) scheduleSync();
+  }
+}
+function dataButton(label,fn) {
+  const button=document.createElement("button");
+  button.className="button button-secondary full-button";
+  button.textContent=label;
+  button.onclick=()=>dataAction(fn);
+  $("#review-area").append(button);
+}
+function displayCopies() {
+  $("#review-area").replaceChildren();
+  const id=activeAccountId;
+  if (!id) return;
+  noteData((vaultRecord.recovery ? "Recovery code set up." : "Create a recovery code in Password & recovery.")+
+    (pendingFor(id) ? " This device has unsynced changes." : ""));
+  if (pendingFor(id)) dataButton("Compare with cloud",async owner=>{
+    const saved=await loadCloudVault(owner);
+    const cloud=await decryptVaultWithKey(sessionKey,saved.vault).catch(()=>{throw Error("Password changed. Sign in again. Your offline copy will be kept here.");});
+    const local=pendingFor(owner);
+    if (!local || local.vault.iv!==vaultRecord.iv) throw Error("Reopen RISE and try again.");
+    if (saved.revision===local.revision) {syncProblem="";return noteData("Ready to sync. Close this window to continue.");}
+    const area=$("#review-area");
+    area.replaceChildren();
+    noteData("Choose which version to use. The other stays encrypted on this device under Saved copies.");
+    for (const [label,item,useCloud] of [["This device",state,false],["Cloud",cloud,true]]) {
+      dataButton(label+" · "+summaryOf(item),async current=>{
+        if (pendingFor(current)?.vault.iv!==local.vault.iv || current!==owner) throw Error("Reopen RISE to review newer changes.");
+        if (!confirm("Use "+label+" for your whole account? This also selects its settings and recovery code.")) return;
+        archiveCopy(owner,useCloud ? local : saved);
+        if (!useCloud) {
+          const revision=await saveCloudVault(owner,local.vault,saved.revision);
+          saved.revision=revision;
+          saved.vault=local.vault;
+        }
+        if (pendingFor(owner)?.vault.iv!==local.vault.iv) throw Error("The account changed in another tab. Reopen RISE.");
+        if (!cacheSyncedAccount(accounts.find(a=>a.id===owner),saved.vault,saved.revision)) throw Error("Free some storage and retry.");
+        clearPending(owner);
+        cloudRevision=saved.revision;
+        vaultRecord=saved.vault;
+        syncProblem="";
+        if (useCloud) hydrateState(cloud);
+        render();
+        displayCopies();
+      });
+    }
+  });
+  for (const k of copyKeys(id)) {
+    const when=new Date(Number(k.split(":conflict:")[1].split("-")[0])).toLocaleString();
+    dataButton("Saved copy · "+when,async owner=>{
+      const item=JSON.parse(localStorage.getItem(k));
+      if (item.accountId!==owner) throw Error("Wrong account.");
+      let data;
+      try { data=await decryptVaultWithKey(sessionKey,item.vault); }
+      catch {
+        noteData("This copy needs its original password. Enter it in Restore an encrypted backup below and tap Saved copy again.");
+        if (!$("#file-password").value) return;
+        const password=$("#file-password").value;
+        $("#file-password").value="";
+        data=(await unlockVault(password,item.vault)).account;
+      }
+      noteData("Saved copy · "+summaryOf(data));
+      $("#review-area").replaceChildren();
+      dataButton("Restore this copy",()=>replaceHistory(owner,data));
+      dataButton("Export this copy",()=>exportReadable(data));
+      dataButton("Remove this copy",()=>{
+        if (confirm("Permanently remove this saved copy from this device?")) localStorage.removeItem(k);
+        displayCopies();
+      });
+      dataButton("Back",displayCopies);
+    });
+  }
+}
+async function replaceHistory(id,data) {
+  if (!data.profile || !id || activeAccountId!==id || pendingFor(id)) throw Error("Sync your account first.");
+  if (!confirm("Restore "+summaryOf(data)+"? Your current version will stay in Saved copies on this device.")) return;
+  archiveCopy(id,{vault:vaultRecord,revision:cloudRevision});
+  const before=structuredClone(state);
+  // Never re-enable optional social sharing from a backup.
+  data.profile.community=state.profile.community || false;
+  data.backupId=state.backupId;
+  try { hydrateState(data); await saveState(); }
+  catch(error) { hydrateState(before); throw error; }
+  privacyDialog.close();
+  render();
+}
+function exportReadable(data) {
+  if (confirm("This file contains private health and training data. Anyone with the file can read it. Download?"))
+    downloadFile("data.json",readableHistory(data));
+}
+$("#renewed-modal").addEventListener("close",()=>$("#renewed-code").textContent="");
+$("#new-code-file").onclick=()=>downloadFile("recovery.txt",$("#renewed-code").textContent);
+$("#save-code").onclick=()=>downloadFile("recovery.txt",$("#setup-code").textContent);
+$("#data-settings").onclick=()=>{
+  displayCopies();
+  privacyDialog.showModal();
+};
+$("#privacy-close").onclick=()=>privacyDialog.close();
+privacyDialog.addEventListener("cancel",event=>{if(managingData) event.preventDefault();});
+privacyDialog.addEventListener("close",()=>{
+  $("#review-area").replaceChildren();
+  for (const form of privacyDialog.querySelectorAll("form")) form.reset();
+  for (const detail of privacyDialog.querySelectorAll("details")) detail.open=false;
+  if (syncProblem && pendingFor(activeAccountId)) scheduleSync();
+});
+$("#download-data").onclick=()=>dataAction(()=>exportReadable(state));
+$("#download-backup").onclick=()=>dataAction(async id=>{
+  if (!state.backupId) await saveState();
+  const {salt,iv,ciphertext,vaultVersion}=vaultRecord;
+  downloadFile("backup.rise",JSON.stringify({format:"RISE-1",owner:id,vault:{salt,iv,ciphertext,vaultVersion}}));
+  noteData("Keep your backup and its original password separately.");
+});
+$("#restore-form").onsubmit=event=>{
+  event.preventDefault();
+  const file=$("#backup-file").files[0], password=$("#file-password").value;
+  $("#restore-form").reset();
+  dataAction(async id=>{
+    if (!file || file.size>6000000) throw Error("Choose a valid RISE backup under 6 MB.");
+    let data;
+    try { data=await readBackup(await file.text(),id,state.backupId,password); }
+    catch { throw Error("Check the account, file and password used when the backup was created."); }
+    await replaceHistory(id,data);
+  });
+};
+$("#delete-form").onsubmit=event=>{
+  event.preventDefault();
+  const password=$("#delete-password").value;
+  if ($("#delete-word").value!=="DELETE" || !password) return;
+  $("#delete-form").reset();
+  dataAction(async id=>{
+    if (!navigator.onLine || pendingFor(id)) throw Error("Connect and sync your changes first.");
+    const c=await cloudClient(),user=c.auth.currentUser;
+    if (!user || user.uid!==id || !confirm("Permanently delete "+user.email+" and its private history? This cannot be undone.")) return;
+    noteData("Deleting account…");
+    await eraseRemote(c,user,id,password,cloudRevision);
+    stopDraft();
+    isAuthenticated=false;
+    sessionKey=vaultRecord=activeAccountId=recoverySession=null;
+    try { eraseLocal(id); await forgetRememberedLogin(id); }
+    catch { window.alert("Account deleted. Clear site data on this device to remove leftover local files."); }
+    location.reload();
+  });
+};
+
 const recoveryDialog = $("#recovery-modal");
 const recoveryStatus = $("#recovery-status");
 function openRecovery() {
@@ -3674,9 +4104,10 @@ $("#reset-code-form").addEventListener("submit",async event => {
     }
     verifiedReset = {code,email};
     resetStage("password");
+    $("#reset-proof-field").hidden=isAuthenticated;
     $("#reset-history-note").textContent = isAuthenticated
       ? "RISE will reconnect your history on this device. Save a fresh backup code after the reset."
-      : "Use a remembered device or have your previous password or saved RISE recovery code ready to unlock your encrypted history.";
+      : "Email resets sign-in only. To open history, use a remembered device or enter your saved RISE code or old password above. Without one of these, your history may stay locked.";
   } catch (error) {
     recoveryStatus.textContent = firebaseErrorMessage(error);
   } finally { recoveryBusy(false); }
@@ -3706,9 +4137,10 @@ $("#reset-password-form").addEventListener("submit",async event => {
     recoveryStatus.textContent = firebaseErrorMessage(error);
     return;
   } finally { recoveryBusy(false); }
+  const proof=$("#reset-proof").value;
   verifiedReset = null;
   $("#reset-password-form").reset();
-  resumeLogin(email,password);
+  resumeLogin(email,password,proof);
 });
 
 $("#backup-form").addEventListener("submit",async event => {
@@ -3732,7 +4164,7 @@ $("#finish-reset").addEventListener("click", () => {
 });
 
 let submittingReset = false;
-function resumeLogin(email, password = "") {
+function resumeLogin(email, password = "", proof = "") {
   const remember = isAuthenticated ? localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === activeAccountId : $("#remember-login").checked;
   recoveryDialog.close();
   if (isAuthenticated) {
@@ -3756,6 +4188,7 @@ function resumeLogin(email, password = "") {
   $("#remember-login").checked = remember;
   if (password) {
     $("#auth-password").value = password;
+    $("#unlock-secret").value=proof;
     submittingReset = true;
     try { $("#auth-form").requestSubmit(); } finally { submittingReset = false; }
   } else $("#auth-password").focus();
@@ -3773,6 +4206,8 @@ $("#auth-form").addEventListener("submit", async (event) => {
   const email = $("#auth-email").value.trim();
   const password = $("#auth-password").value;
   const afterReset = submittingReset;
+  const proof=$("#unlock-secret").value;
+  $("#unlock-secret").value="";
   const confirmation = $("#auth-password-confirm").value;
   const migrating = authMode === "migrate";
   const rememberDevice = $("#remember-login").checked;
@@ -3783,7 +4218,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
   const submitButton = $("#auth-submit");
   let rememberError = null;
   let signedInUser = null;
-  let loginCompleted = false;
+  let loginCompleted = false, replacementCode;
   if (submitButton.disabled) return;
   const otherActions = [$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
   otherActions.forEach(button => button.disabled = true);
@@ -3816,13 +4251,14 @@ $("#auth-form").addEventListener("submit", async (event) => {
           deviceKey = await loadRememberedKey(id).catch(() => null);
         }
         try {
-          unlocked = await recoverHistory(id,saved,password,$("#unlock-secret").value,deviceKey,afterReset);
+          unlocked = await recoverHistory(id,saved,password,proof,deviceKey,afterReset,true);
+          replacementCode=unlocked.code;
         } catch (failure) {
           $("#unlock-label").textContent = saved.vault.recovery
             ? "SAVED RISE BACKUP CODE OR PREVIOUS PASSWORD"
             : "ONLY IF YOU CHANGED YOUR PASSWORD · PREVIOUS PASSWORD";
           $("#unlock-options").hidden = false;
-          $("#unlock-options").open = Boolean(afterReset || saved.vault.recovery || $("#unlock-secret").value);
+          $("#unlock-options").open = Boolean(afterReset || saved.vault.recovery || proof);
           throw failure;
         }
       }
@@ -3832,7 +4268,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
       hydrateState(unlocked.account);
       sessionKey = unlocked.key;
       const cachedAccount = accounts.find((account) => account.id === signedInUser.uid);
-      if (cachedAccount) {
+      if (cachedAccount && pendingFor(signedInUser.uid)) { /* Keep the last common ancestor. */ } else if (cachedAccount) {
         cachedAccount.vault = saved.vault;
         cachedAccount.revision = saved.revision;
         cachedAccount.label = state.profile?.name || "Finish profile";
@@ -3856,6 +4292,10 @@ $("#auth-form").addEventListener("submit", async (event) => {
     $("#auth-form").reset();
     render();
     syncPendingVault();
+    if (replacementCode) {
+      $("#renewed-code").textContent=replacementCode;
+      $("#renewed-modal").showModal();
+    }
     if (rememberError) window.alert(`You are logged in, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
     console.warn("RISE account unlock or migration did not complete.", error);
@@ -3965,7 +4405,9 @@ $("#profile-form").addEventListener("submit", async (event) => {
       const cloud = await cloudClient();
       await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
       const user = await registrationUser(cloud,email,password);
-      await createVault(password, user.uid);
+      const code=await createVault(password, user.uid,true);
+      $("#setup-code").textContent=code;
+      $("#setup-secret").hidden=false;
       const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
       if (rememberDevice) {
         try {
@@ -4068,6 +4510,7 @@ $("#add-exercise").addEventListener("click", () => {
   $("#exercise-distance").value = "";
   $("#session-error").textContent = "";
   renderDraftExercises();
+  queueDraft(true);
 });
 
 $("#session-exercises").addEventListener("input", (event) => {
@@ -4093,6 +4536,7 @@ $("#session-exercises").addEventListener("click", (event) => {
     if (!draftExercises[groupIndex].sets.length) draftExercises.splice(groupIndex, 1);
   }
   renderDraftExercises();
+  queueDraft(true);
 });
 
 $("#exercise-sets").addEventListener("input", event => event.target.classList.add("edited"));
@@ -4107,6 +4551,7 @@ $("#session-template-picker").addEventListener("change", () => {
   draftExercises = template ? copyTemplateExercises(template) : [];
   $("#session-error").textContent = "";
   renderDraftExercises();
+  queueDraft(true);
 });
 $("#max-exercise").addEventListener("change", updateMaxFields);
 $("#max-exercise-search").addEventListener("input", () => {
@@ -4216,7 +4661,11 @@ $("#session-form").addEventListener("submit", async (event) => {
     createdAt: new Date().toISOString(),
     exercises
   };
-  if (writingVault) return;
+  if (draftWrite) await draftWrite;
+  if (writingVault || !$("#session-modal").open) return;
+  stopDraft();
+  const oldDraft=state.draft;
+  state.draft=null;
   const today=localDate(new Date());
   const previous=state.sessions.filter(s=>s.date===date).reduce((sum,s)=>sum+sessionGems(s,today),0);
   const base=sessionGems(session,today);
@@ -4226,6 +4675,7 @@ $("#session-form").addEventListener("submit", async (event) => {
   try {
     await saveState();
   } catch (error) {
+    state.draft=oldDraft;
     state.sessions.pop();
     console.error("Could not save the training session.", error);
     $("#session-error").textContent = error.message || "The session could not be saved.";
@@ -4247,7 +4697,7 @@ $("#checkin-form").addEventListener("submit", async (event) => {
     window.alert("Enter a body weight between 1 and 500 kg.");
     return;
   }
-  const checkin = { date: localDate(new Date()), weight };
+  const checkin = { id:crypto.randomUUID(), date: localDate(new Date()), weight };
   state.weighIns.push(checkin);
   try {
     await saveState();
@@ -4289,7 +4739,7 @@ $("#max-form").addEventListener("submit", async (event) => {
     return;
   }
   const entry = {
-    exerciseName: preset.name,
+    id:crypto.randomUUID(), exerciseName: preset.name,
     metric: preset.metric,
     ...(lift ? { liftKey: lift.key } : {}),
     value,
@@ -4319,10 +4769,40 @@ renderExerciseOptions($("#exercise-name"));
 renderExerciseOptions($("#max-exercise"));
 updateExerciseLoadControls(true);
 updateMaxFields();
+// Pull on return to the dashboard. Never change a form under an active edit.
+let checkingRemote=false;
+async function refreshDashboard() {
+  const id=activeAccountId, key=sessionKey, prior=vaultRecord;
+  const idle=()=>isAuthenticated && id && key && id===activeAccountId && key===sessionKey &&
+    prior===vaultRecord && !pendingFor(id) && !uploading && !writingVault && !managingData &&
+    !draftTimer && document.querySelector?.("#overview-view.active") && !document.querySelector("dialog[open]");
+  if (checkingRemote || !idle()) return;
+  checkingRemote=true;
+  try {
+    const cloud=await cloudClient();
+    if ((await getCurrentFirebaseUser(cloud))?.uid!==id || !idle()) return;
+    const remote=await loadCloudVault(id);
+    if (!idle() || remote.revision<=cloudRevision) return;
+    const data=await decryptVaultWithKey(key,remote.vault);
+    if (!idle()) return;
+    if (!cacheSyncedAccount(accounts.find(a=>a.id===id),remote.vault,remote.revision)) return;
+    vaultRecord=remote.vault;
+    cloudRevision=remote.revision;
+    syncProblem="";
+    hydrateState(data);
+    render();
+  } catch(error) {
+    if (idle() && ["history-locked","permission-denied","missing-account","unauthenticated"].includes(error.code)) {
+      syncProblem="Cloud access changed. Sign in again before editing.";
+      updateSyncStatus();
+    }
+  } finally { checkingRemote=false; }
+}
 function retryConnection() {
   if (!navigator.onLine) return;
   updateSyncStatus();
   scheduleSync();
+  refreshDashboard();
 }
 window.addEventListener("online", retryConnection);
 window.addEventListener("pageshow", retryConnection);

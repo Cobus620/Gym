@@ -1493,3 +1493,14 @@ dialog.setup-screen {
   .session-context { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,1fr); gap:10px; }
   #session-template-name-field { grid-column:1/-1; }
 }
+
+#privacy-modal .modal-form,#privacy-modal form,#review-area:not(:empty),#setup-secret:not([hidden]) { display:grid; gap:16px; min-width:0; }
+#privacy-modal p,#setup-secret p,#draft-notice,#data-note { font:500 15px/1.55 Inter,sans-serif; margin:0; overflow-wrap:anywhere; }
+#privacy-modal details p { margin:12px 0 18px; }
+#privacy-modal input { max-width:100%; min-width:0; }
+#privacy-modal button { margin:0; white-space:normal; }
+#privacy-modal a,.privacy-note a,#setup-code,#data-note {color:var(--lime)}
+#renewed-code,#setup-code {user-select:all;overflow-wrap:anywhere;font:600 16px/1.6 monospace;min-width:0}
+#setup-secret { grid-template-columns:minmax(0,1fr); }
+#draft-notice:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:12px;background:#ffffff0d}
+#draft-notice .text-button {margin:0;min-height:40px}

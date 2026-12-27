@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=33" />
+    <link rel="stylesheet" href="styles.css?v=34" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -515,6 +515,7 @@
               </div>
               <p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
               <button id="manage-recovery" class="button button-secondary full-button" type="button">Password &amp; recovery</button>
+              <button type="button" id="data-settings" class="button button-secondary full-button">Data &amp; privacy</button>
               <button id="replay-tour" class="button button-secondary full-button" type="button">Replay tutorial</button>
               <p id="offline-access" role="status"></p>
               <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
@@ -624,7 +625,7 @@
           <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         </div>
         <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p data-setup="6" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Save a recovery code under My profile to protect your history.</p>
+        <p data-setup="6" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private. By creating an account you agree to the terms. <br><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
       </form>
     </dialog>
 
@@ -633,7 +634,45 @@
         <div class="setup-check" aria-hidden="true">✓</div>
         <h2 id="setup-ready">You're all set up!</h2>
         <p class="modal-intro">Your profile is ready. A quick tour is next.</p>
+        <div id="setup-secret" hidden><p>Save this recovery code in your password manager. You may need it after an email reset on another device.</p><output id="setup-code"></output><button class="text-button" id="save-code" type="button">Download recovery code</button></div>
         <button type="button" id="setup-done" class="button button-primary">Done</button>
+      </div>
+    </dialog>
+
+    <dialog class="modal" id="renewed-modal" aria-labelledby="renewed-title">
+      <form method="dialog" class="modal-form">
+        <h2 id="renewed-title">History restored</h2>
+        <p class="modal-intro">Save your new recovery code privately. It replaces your earlier code.</p>
+        <output id="renewed-code"></output>
+        <button class="button button-secondary full-button" type="button" id="new-code-file">Download recovery code</button>
+        <button class="button button-primary full-button">Done</button>
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="privacy-modal" aria-labelledby="privacy-title">
+      <div class="modal-form">
+        <div class="modal-top"><h2 id="privacy-title">Data &amp; privacy</h2><button type="button" class="icon-button" id="privacy-close" aria-label="Close">×</button></div>
+        <p id="data-note" role="status"></p>
+        <div id="review-area"></div>
+        <p class="privacy-note">Your profile, logs, goals, unfinished workout and collection. Friends and messages are separate.</p>
+        <button class="button button-primary full-button" id="download-backup">Download encrypted backup</button>
+        <button class="button button-secondary full-button" id="download-data">Export readable data (.json)</button>
+        <details class="fold"><summary>Restore an encrypted backup</summary>
+          <p>Use your own RISE file for this account. Keep the password you used when you saved it.</p>
+          <form id="restore-form"><input type="file" id="backup-file" accept=".rise" aria-label="Encrypted backup" required>
+            <label class="field">PASSWORD WHEN BACKED UP<input type="password" id="file-password" autocomplete="off" required></label>
+            <button class="button button-secondary full-button">Check backup</button>
+          </form>
+        </details>
+        <p><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
+        <details class="fold"><summary>Delete account permanently</summary>
+          <p>This removes your sign-in, private history, public card and accessible connections. Old chat records and blocks by others may remain. Clear other devices and downloads separately. This cannot be undone.</p>
+          <form id="delete-form">
+            <label class="field">CURRENT PASSWORD<input type="password" autocomplete="current-password" id="delete-password" required></label>
+            <label class="field">TYPE DELETE<input id="delete-word" required pattern="DELETE" autocomplete="off"></label>
+            <button class="button button-danger full-button">Delete permanently</button>
+          </form>
+        </details>
       </div>
     </dialog>
 
@@ -655,6 +694,7 @@
         <form id="reset-password-form" hidden>
           <label class="field">NEW PASSWORD<input type="password" id="reset-new" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
           <label class="field">CONFIRM PASSWORD<input type="password" id="reset-confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+          <label class="field" id="reset-proof-field">SAVED RISE CODE OR OLD PASSWORD (OPTIONAL)<input id="reset-proof" type="password" autocomplete="off" maxlength="128"></label>
           <p class="privacy-note" id="reset-history-note">Use a device where you stayed signed in. Otherwise, unlocking your encrypted history requires your previous password or saved RISE recovery code.</p>
           <button class="button button-primary modal-submit" type="submit">Save new password</button>
         </form>
@@ -731,6 +771,7 @@
         <h2>Log a session.</h2>
         <button type="button" class="phone-only text-button" id="session-tips" aria-expanded="false" aria-controls="logging-tips">How to log sets</button>
         <p class="modal-intro" id="logging-tips">Choose an exercise and log your sets. Cardio duration is in minutes; distance activities can also be logged by kilometres alone. Flutter kicks, planks, side planks and dead hangs use seconds.</p>
+        <div id="draft-notice" hidden><span role="status" id="draft-status"></span> <button type="button" class="text-button" id="discard-draft">Discard</button></div>
         <div class="session-context">
         <label class="field date-field" id="session-template-picker-field"><span class="wide-caption">LOAD A SAVED SESSION</span><span class="phone-only">ROUTINE</span>
           <select id="session-template-picker" name="savedSession">
@@ -788,8 +829,8 @@
     <script src="./nutrition-model.js?v=3"></script>
     <script src="./barcode.js?v=1"></script>
     <script src="./nutrition.js?v=11"></script>
-    <script src="./friends.js?v=2"></script>
+    <script src="./friends.js?v=3"></script>
     <script src="./muscles.js?v=11"></script>
-    <script src="./app.js?v=46"></script>
+    <script src="./app.js?v=47"></script>
   </body>
 </html>

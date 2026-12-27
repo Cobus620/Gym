@@ -41,7 +41,7 @@ const Friends = (() => {
     return api;
   }
   async function links(c,uid) {
-    const fetchSide = field => c.getDocs(c.query(c.collection(c.db,"links"),c.where(field,"==",uid)));
+    const fetchSide = field => c.getDocsFromServer(c.query(c.collection(c.db,"links"),c.where(field,"==",uid)));
     return (await Promise.all([fetchSide("a"),fetchSide("b")])).flatMap(s=>s.docs);
   }
   // Only refresh an existing public card and already granted shares.
@@ -77,7 +77,7 @@ const Friends = (() => {
       }
       close();
       return true;
-    } catch { window.alert("Connect and retry to remove shared data before resetting."); return false; }
+    } catch { window.alert("Connect and retry to remove shared data before continuing."); return false; }
   }
   function person(card,id) {
     const wrap=document.createElement("div");

@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
   browserLocalPersistence,
-  createUserWithEmailAndPassword,
+  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, reauthenticateWithCredential,
   getAuth,
   inMemoryPersistence,
   onAuthStateChanged,
@@ -15,7 +15,7 @@ import {
 import {
   doc,
   getDoc,
-  collection, query, orderBy, limit, where, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot,
+  collection, getDocsFromServer, query, orderBy, limit, where, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot,
   getFirestore,
   runTransaction,
   serverTimestamp
@@ -36,10 +36,10 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export {
   browserLocalPersistence,
-  createUserWithEmailAndPassword,
+  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, reauthenticateWithCredential,
   doc,
   getDoc,
-  collection, query, orderBy, limit, where, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot,
+  collection, getDocsFromServer, query, orderBy, limit, where, getDocs, getDocFromServer, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot,
   inMemoryPersistence,
   onAuthStateChanged,
   runTransaction,

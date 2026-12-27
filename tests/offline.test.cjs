@@ -19,7 +19,7 @@ const persistence = [
   part("async function restoreRememberedLogin", "function showInstallInstructions"),
   part("let shellReady =", "function registerServiceWorker"),
   part("function updateSyncStatus", "function showAuthModal"),
-  part("function retryConnection", "updateSyncStatus();\n$(\"#today-label\")")
+  part("let checkingRemote=", "updateSyncStatus();\n$(\"#today-label\")")
 ].join("\n");
 
 function fixture() {
@@ -247,4 +247,93 @@ test("a reset interrupted before profile completion can reopen without a backup 
   assert.equal(login.run("isAuthenticated && !state.profile"),true);
   await assert.rejects(login.run('unlockVault("wrong",vaultRecord)'),{code:"history-locked"});
   await assert.rejects(login.run('unlockVault("fixture-password",{...vaultRecord,iv:"Zg=="})'),/incomplete/);
+});
+
+test("separate devices merge independent encrypted activity and honour deletions",async()=>{
+  const f=fixture();await f.start();
+  const page=f.boot(false);
+  await page.run("restoreRememberedLogin()");
+  const vault=await page.run('encryptAccount({...state,sessions:[{id:"elsewhere"}]},sessionKey,vaultRecord.salt)');
+  f.users.set("one",{vault,revision:2});
+  await page.run('state.sessions.push({id:"here"});state.nutritionEntries.push({id:"meal"});saveState()');
+  page.run("navigator.onLine=true");page.events.online();
+  await page.flush();
+  await page.flush();
+  assert.equal(f.users.get("one").revision,3);
+  const fresh=f.boot(true);
+  await fresh.run("restoreRememberedLogin()");
+  assert.equal(fresh.run("state.sessions.map(s=>s.id).sort().join()"),"elsewhere,here");
+  assert.equal(fresh.run("state.nutritionEntries[0].id"),"meal");
+  assert.equal(fresh.run('combineHistory({...state},{...state,sessions:[]},{...state,sessions:[...state.sessions,{id:"new"}]}).sessions[0].id'),"new");
+  assert.throws(()=>fresh.run('combineHistory(state,{...state,profile:{name:"A"}},{...state,profile:{name:"B"}})'),{code:"revision-conflict"});
+});
+
+test("concurrent edits of one food record never overwrite each other silently",async()=>{
+  const f=fixture();await f.start();
+  const p=f.boot(false);await p.run("restoreRememberedLogin()");
+  const vault=await p.run('encryptAccount({...state,nutritionEntries:[{id:"food",qty:2}]},sessionKey,vaultRecord.salt)');
+  f.users.set("one",{vault,revision:2});
+  await p.run('state.nutritionEntries.push({id:"food",qty:3});saveState()');
+  const fresh=f.boot(true);await fresh.run("restoreRememberedLogin()");
+  await fresh.flush();
+  assert.match(fresh.status.textContent,/paused/);
+  assert.equal(fresh.run("state.nutritionEntries[0].qty"),3);
+  assert.equal(f.users.get("one").vault.iv,vault.iv);
+  assert.ok(fresh.run('pendingFor("one")'));
+});
+
+test("backup rejects altered ciphertext, foreign account, wrong password and reset binding",async()=>{
+  const f=fixture();await f.start();
+  const p=f.boot(false);await p.run("restoreRememberedLogin()");
+  p.run(part("function readableHistory","function copyKeys"));
+  p.run('const file={format:"RISE-1",owner:"one",vault:vaultRecord}; const check=(id="one",binding=state.backupId,password="fixture-password")=>readBackup(JSON.stringify(file),id,binding,password)');
+  assert.equal((await p.run("check()")).profile.name,"Fixture");
+  assert.equal(p.run('readableHistory(state).includes("backupId")'),false);
+  await assert.rejects(p.run('check("other")'));
+  await assert.rejects(p.run('check("one","other-binding")'));
+  await assert.rejects(p.run('check("one",undefined,"wrong")'));
+  await assert.rejects(p.run('file.vault.ciphertext="AAAA"+file.vault.ciphertext.slice(4);check()'));
+  assert.ok(![...f.store.values()].join("").includes("Fixture"));
+});
+
+test("signup code opens a later encrypted draft and is never stored in plaintext",async()=>{
+  const f=fixture(),p=f.boot(true);
+  await p.run('state.profile={name:"New"};createVault("fixture-password","one",true).then(c=>globalThis.secret=c)');
+  assert.match(p.run("secret"),/^RISE-/);
+  await p.run('state.draft={groups:[{name:"Test draft"}]};saveState()');
+  assert.ok(![...f.store.values()].join("").includes("Test draft"));
+  assert.ok(![...f.store.values()].join("").includes(p.run("secret")));
+  assert.equal((await p.run('recoveryKey(secret,vaultRecord).then(key=>decryptVaultWithKey(key,vaultRecord))')).draft.groups[0].name,"Test draft");
+});
+
+test("account removal requires matching user, reauthentication and unchanged cloud version",async()=>{
+  const f=fixture();await f.start();
+  const p=f.boot(true);await p.run("restoreRememberedLogin()");
+  p.run(part("async function eraseRemote","function eraseLocal"));
+  p.run(`
+    const calls=[], user={uid:"one",email:"test@example.invalid"};
+    const Friends={disconnect:async()=>{calls.push("friends");return true}};
+    const c={auth:{currentUser:user},EmailAuthProvider:{credential:(email,pw)=>pw},
+      reauthenticateWithCredential:async (user,pw)=>{if(pw!=="ok")throw Error("reauth");},
+      doc:()=>1,getDocFromServer:async()=>({exists:()=>true,data:()=>({revision:1})}),
+      runTransaction:async(db,fn)=>fn({get:c.getDocFromServer,delete:()=>calls.push("vault")}),
+      deleteUser:async()=>calls.push("auth")};
+  `);
+  await assert.rejects(p.run('eraseRemote(c,user,"someone","ok",1)'));
+  await assert.rejects(p.run('eraseRemote(c,user,"one","bad",1)'));
+  await assert.rejects(p.run('eraseRemote(c,user,"one","ok",2)'));
+  assert.equal(p.run("calls.length"),0);
+  await p.run('eraseRemote(c,user,"one","ok",1)');
+  assert.equal(p.run('calls.join()'),"friends,vault,auth");
+});
+
+test("server cleanup skips active accounts and unrelated chats, including similar IDs",async()=>{
+  const {cleanupDeletedUser}=require("../functions/purge");
+  const removed=[];
+  const db={collection:name=>({listDocuments:async()=>["one.two","one2.two","aaa.one"].map(id=>({id})),doc:id=>({id:name+"/"+id})}),
+    recursiveDelete:async ref=>removed.push(ref.id)};
+  await cleanupDeletedUser({getUser:async()=>({})},db,"one");
+  assert.equal(removed.length,0);
+  await cleanupDeletedUser({getUser:async()=>{throw {code:"auth/user-not-found"}}},db,"one");
+  assert.deepEqual(removed,["one.two","aaa.one","cards/one","users/one"]);
 });
