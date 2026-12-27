@@ -79,7 +79,7 @@ test("individual set scores scale with starting strength, reps, load and sets",(
 test("the six strength markers accept new and historical max names without reusing retired fields",()=>{
   const model=Function(app.slice(0,app.indexOf("const RANKS ="))+
     app.slice(app.indexOf("function oneRepMax("),app.indexOf("function getProgress()"))+
-    "let state; return data=>{state=data;return strengthMarkers()}")();
+    "let state; const localDate=()=>'2026-12-26'; return data=>{state=data;return strengthMarkers()}")();
   const data={profile:{createdAt:"2026-12-01",pullups:5,dips:4,pushups:40,benchPressMax:60,bicepCurlMax:25,squatMax:80},sessions:[],maxEntries:[]};
   assert.equal(model(data).length,4);
   Object.assign(data.profile,{hangingLegRaises:0,deadliftMax:90});

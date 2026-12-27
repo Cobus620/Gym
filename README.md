@@ -28,24 +28,25 @@ The service worker stores the app shell. When a new version has downloaded, **Up
 
 ## How ranks work
 
-Pull-up, hanging leg raise, and dip rep bests are compared with the starting numbers in your profile. Bench press, deadlift, and barbell squat one-rep maxes are compared with their starting profile values. The Level Up tab records weighted one-rep maxes and bodyweight rep maxes; workout sessions also update strength markers. Other exercises affect the muscle map only. The progress score is the average percentage improvement across available markers.
+Strength, consistency and other personal records earn Rank XP. The proposed 50/30/20 split is a balance target. Points are paid in full and the actual mix depends on training.
 
-Ranks unlock at these progress scores:
+- Earn 50 XP per full 5% above the starting max for each of bench press, deadlift and barbell squat. Each extra pull-up, dip or hanging leg raise above the starting rep count earns 50 XP. Improving all six gives 250 XP once.
+- Earn 15 XP on each date with a valid workout and 30 more for three training dates in a Monday–Sunday week. Every four consecutive qualifying weeks gives 150 XP and every twelve also gives 500. Rest days maintain the daily streak without earning XP.
+- Beat an earlier day's best on any other exercise for 20 XP, once per exercise for up to three exercises per week. RISE compares estimated one-rep max, reps, distance or duration in like units. The first result sets the reference.
+- The app recalculates from workout history through today. Existing accounts retain their earned tier and receive a one-time credit for any difference between their historical XP and the start of that tier. Edits can reduce XP but the highest earned rank and its unlocks persist until account reset.
 
-| Rank | Score |
+| Rank | XP |
 | --- | ---: |
-| Novice | 0% |
-| Contender | 10% |
-| Challenger | 25% |
-| Expert | 45% |
-| Master | 70% |
-| Grandmaster | 100% |
-| Champion | 140% |
-| Legend | 180% |
-| Mythic | 230% |
-| Overlord | 300% |
-
-Body-weight check-ins are tracked separately and do not affect the strength score.
+| Novice | 0 |
+| Contender | 300 |
+| Challenger | 800 |
+| Expert | 1,600 |
+| Master | 2,800 |
+| Grandmaster | 4,500 |
+| Champion | 7,000 |
+| Legend | 10,000 |
+| Mythic | 15,000 |
+| Overlord | 22,000 |
 
 ## Nutrition
 

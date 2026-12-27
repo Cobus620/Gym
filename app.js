@@ -357,15 +357,15 @@ const RANK_EXERCISE_GROUPS = [
 ];
 const RANKS = [
   { id: "sleeper", name: "Novice", threshold: 0, symbol: "◌", kicker: "RANK 01 · THE BEGINNING", motto: "Every journey begins with a first step." },
-  { id: "awakened", name: "Contender", threshold: 10, symbol: "✦", kicker: "RANK 02 · FIRST SPARK", motto: "You have entered the climb." },
-  { id: "ascended", name: "Challenger", threshold: 25, symbol: "⚡", kicker: "RANK 03 · BREAK THE SKY", motto: "You are rising beyond the old limits." },
-  { id: "transcended", name: "Expert", threshold: 45, symbol: "✧", kicker: "RANK 04 · BEYOND FORM", motto: "Discipline is becoming transformation." },
-  { id: "supreme", name: "Master", threshold: 70, symbol: "✹", kicker: "RANK 05 · FORCE OF NATURE", motto: "Your strength changes the atmosphere." },
-  { id: "sacred", name: "Grandmaster", threshold: 100, symbol: "❖", kicker: "RANK 06 · THE UNTOUCHED", motto: "Mastery, earned one impossible rep at a time." },
-  { id: "divine", name: "Champion", threshold: 140, symbol: "☼", kicker: "RANK 07 · ASCENDANT", motto: "You have become the standard." },
-  { id: "legend", name: "Legend", threshold: 180, symbol: "★", kicker: "RANK 08 · LEGENDARY", motto: "Your work inspires the next generation." },
-  { id: "mythic", name: "Mythic", threshold: 230, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
-  { id: "overlord", name: "Overlord", threshold: 300, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
+  { id: "awakened", name: "Contender", threshold: 300, symbol: "✦", kicker: "RANK 02 · FIRST SPARK", motto: "You have entered the climb." },
+  { id: "ascended", name: "Challenger", threshold: 800, symbol: "⚡", kicker: "RANK 03 · BREAK THE SKY", motto: "You are rising beyond the old limits." },
+  { id: "transcended", name: "Expert", threshold: 1600, symbol: "✧", kicker: "RANK 04 · BEYOND FORM", motto: "Discipline is becoming transformation." },
+  { id: "supreme", name: "Master", threshold: 2800, symbol: "✹", kicker: "RANK 05 · FORCE OF NATURE", motto: "Your strength changes the atmosphere." },
+  { id: "sacred", name: "Grandmaster", threshold: 4500, symbol: "❖", kicker: "RANK 06 · THE UNTOUCHED", motto: "Mastery, earned one impossible rep at a time." },
+  { id: "divine", name: "Champion", threshold: 7000, symbol: "☼", kicker: "RANK 07 · ASCENDANT", motto: "You have become the standard." },
+  { id: "legend", name: "Legend", threshold: 10000, symbol: "★", kicker: "RANK 08 · LEGENDARY", motto: "Your work inspires the next generation." },
+  { id: "mythic", name: "Mythic", threshold: 15000, symbol: "✷", kicker: "RANK 09 · MYTH MADE REAL", motto: "You have pushed beyond the extraordinary." },
+  { id: "overlord", name: "Overlord", threshold: 22000, symbol: "♛", kicker: "RANK 10 · THE PINNACLE", motto: "You stand above every limit." }
 ];
 // Rows follow the portrait sheets. The last number is the RANKS index.
 // Older profiles only recorded IDs. Preserve the amounts they actually spent.
@@ -825,7 +825,7 @@ function combineHistory(base, local, remote) {
     if (equal(a,c)) return b;
     if (path === "backupId" && !a) return c;
     if (path === "prHistory") return []; // Recomputed from the merged records.
-    if (path === "profile.avatarRank") return Math.max(b,c);
+    if (path === "profile.avatarRank" || path === "profile.rankCredit") return Math.max(b,c);
     if (["profile","nutrition","nutrition.history",""].includes(path) &&
         [a,b,c].every(x=>x && typeof x==="object" && !Array.isArray(x))) {
       const out = {};
@@ -1538,7 +1538,9 @@ function hydrateState(account) {
   state.goals = Array.isArray(account.goals) ? account.goals : [];
   // Credit existing accounts before a profile or workout edit can lower their rank.
   if (state.profile) {
-    state.profile.avatarRank = earnedAvatarRank();
+    const progress=getProgress();
+    state.profile.rankCredit=progress.carry;
+    state.profile.avatarRank=progress.rankIndex;
     awardBadges(state);
   }
 }
@@ -1679,7 +1681,9 @@ function prMetricForMaxEntry(entry, preset) {
 
 function collectPrCandidates() {
   const out = [];
+  const today=localDate(new Date());
   for (const session of state.sessions) {
+    if (!session.date || session.date>today) continue;
     const byExercise = new Map();
     for (const exercise of session.exercises) {
       // Older RISE releases used Squats for a loaded barbell squat.
@@ -1707,6 +1711,7 @@ function collectPrCandidates() {
     }
   }
   for (const entry of state.maxEntries) {
+    if (entry.date>today) continue;
     const preset = rankPresetForEntry(entry);
     if (!preset) continue;
     const metric = prMetricForMaxEntry(entry, preset);
@@ -1825,20 +1830,95 @@ function markerGain(marker) {
 }
 
 function getProgress() {
-  const markers = strengthMarkers();
-  const gains = markers.map(markerGain).filter((value) => value !== null);
-  const score = gains.length ? gains.reduce((sum, gain) => sum + gain, 0) / gains.length : 0;
-  let rankIndex = 0;
-  RANKS.forEach((rank, index) => {
-    if (score >= rank.threshold) rankIndex = index;
-  });
-  const current = RANKS[rankIndex];
-  const next = RANKS[rankIndex + 1] || null;
-  const progressToNext = next
-    ? Math.max(0, Math.min(100, ((score - current.threshold) / (next.threshold - current.threshold)) * 100))
-    : 100;
-  return { markers, score, rankIndex, current, next, progressToNext };
+  const markers=strengthMarkers();
+  return {markers,...rankProgress(state.profile,markers,state.sessions,localDate(new Date()))};
 }
+
+// XP is derived from dated history, so replaying a sync cannot pay a milestone twice.
+function rankWeek(date) {
+  const day=Date.parse(date+"T00:00:00Z")/86400000;
+  return Math.floor((day+3)/7); // Monday through Sunday across calendar years
+}
+function rankRecord(set) {
+  // Baseline exercises already pay strength XP. Compare other movements in like units.
+  if (rankPresetForName(set.name) || (set.name==="Squats" && !set.isBodyweight && set.weight>0)) return null;
+  if (set.distance>0) return ["km",Number(set.distance)];
+  if (set.duration>0) return ["seconds",Number(set.duration)];
+  if (set.weight>0) return ["kg",oneRepMax(set.weight,set.reps)];
+  if (set.isBodyweight || BODYWEIGHT_EXERCISES.includes(set.name)) return ["reps",Number(set.reps)];
+  return null;
+}
+function rankActivity(sessions,today) {
+  const days=new Map();
+  for (const session of sessions) {
+    const date=session.date;
+    if (!date || date>today || !Number.isFinite(rankWeek(date))) continue;
+    for (const set of session.exercises || []) {
+      if (!validRewardSet(set)) continue;
+      if (!days.has(date)) days.set(date,new Map());
+      const record=rankRecord(set);
+      if (!record || !Number.isFinite(record[1])) continue;
+      const [unit,value]=record;
+      const id=set.name+"|"+unit;
+      const daily=days.get(date);
+      if (value>(daily.get(id)?.value || 0)) daily.set(id,{name:set.name,value});
+    }
+  }
+  const weeks=new Map(), best=new Map();
+  let consistency=days.size*15, records=0;
+  for (const date of [...days.keys()].sort()) {
+    const week=rankWeek(date);
+    if (!weeks.has(week)) weeks.set(week,{days:0,paid:new Set()});
+    const stats=weeks.get(week);
+    stats.days++;
+    for (const [id,{name,value}] of days.get(date)) {
+      const prior=best.get(id);
+      if (prior!==undefined && value<=prior+1e-7) continue;
+      best.set(id,value); // Track records even after the weekly bonus limit.
+      if (prior===undefined || stats.paid.size>=3 || stats.paid.has(name)) continue;
+      stats.paid.add(name);
+      records+=20;
+    }
+  }
+  let previous,run=0;
+  for (const [week,stats] of weeks) {
+    if (stats.days<3) continue;
+    run=week===previous+1 ? run+1 : 1;
+    previous=week;
+    consistency+=30;
+    if (run%4===0) consistency+=150;
+    if (run%12===0) consistency+=500;
+  }
+  const thisWeek=weeks.get(rankWeek(today));
+  return {consistency,records,weekDays:thisWeek?.days||0,weekRecords:thisWeek?.paid.size||0};
+}
+function strengthXP(markers) {
+  let strength=0;
+  for (const m of markers) {
+    const gain=Math.max(0,m.current-m.baseline);
+    const steps=m.kind==="e1rm" ? Math.floor(gain*20/m.baseline+1e-8) : Math.floor(gain);
+    strength+=50*steps;
+  }
+  if (markers.length===6 && markers.every(m=>m.current>m.baseline)) strength+=250;
+  return strength;
+}
+function rankProgress(profile,markers,sessions,today) {
+  const activity=rankActivity(sessions,today);
+  const strength=strengthXP(markers);
+  const earned=strength+activity.consistency+activity.records;
+  const saved=profile?.avatarRank;
+  const floor=Number.isInteger(saved) && RANKS[saved] ? saved : 0;
+  // Existing accounts start at least at their previously unlocked tier. Freeze the
+  // difference once, before the first new workout, so subsequent XP counts immediately.
+  const carry=profile?.rankCredit ?? Math.max(0,RANKS[floor].threshold-earned);
+  const score=earned+carry;
+  let rankIndex=floor;
+  while (RANKS[rankIndex+1]?.threshold<=score) rankIndex++;
+  const current=RANKS[rankIndex], next=RANKS[rankIndex+1] || null;
+  const progressToNext=next ? Math.max(0,100*(score-current.threshold)/(next.threshold-current.threshold)) : 100;
+  return {strength,...activity,carry,score,rankIndex,current,next,progressToNext};
+}
+const formatXP=points=>points.toLocaleString("en-US")+" XP";
 
 function currentWeight() {
   const checkins = [...state.weighIns].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
@@ -1859,10 +1939,11 @@ function render() {
     return;
   }
   $("#profile-modal").close();
-  renderProfileBits();
-  renderOverview();
-  renderProgress();
-  renderProfile();
+  const progress=getProgress();
+  renderProfileBits(progress);
+  renderOverview(progress);
+  renderProgress(progress);
+  renderProfile(progress);
   renderLevelUp();
   renderNutrition();
   renderGoals();
@@ -1893,9 +1974,8 @@ function setPasswordSetupVisible(visible) {
   });
 }
 
-function renderProfileBits() {
+function renderProfileBits(progress = getProgress()) {
   const name = state.profile.name || "Athlete";
-  const progress = getProgress();
   document.documentElement.dataset.rank = progress.current.id;
   $("#welcome-title").textContent = `Welcome, ${name.split(/\s+/)[0]}`;
   $("#sidebar-name").textContent = name;
@@ -1959,8 +2039,7 @@ function renderAvatarPicker() {
   }));
 }
 
-function renderOverview() {
-  const progress = getProgress();
+function renderOverview(progress = getProgress()) {
   const sessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
   const now = new Date();
   const thisMonth = sessions.filter((session) => {
@@ -1972,7 +2051,7 @@ function renderOverview() {
   $("#stat-rank").textContent = progress.current.name;
   $("#rank-mini-fill").style.width = `${progress.progressToNext}%`;
   $("#rank-next-label").textContent = progress.next
-    ? `${Math.max(0, Math.ceil(progress.next.threshold - progress.score))}% to ${progress.next.name}`
+    ? `${formatXP(progress.next.threshold-progress.score)} to ${progress.next.name}`
     : "Top rank reached";
   $("#stat-sessions").textContent = String(sessions.length);
   $("#sessions-this-month").textContent = `${thisMonth} this month`;
@@ -2588,10 +2667,8 @@ function renderRecent(sessions) {
   }).join("");
 }
 
-function renderProgress() {
+function renderProgress(progress = getProgress()) {
   MuscleMap.render(state.profile,state.sessions,localDate(new Date()));
-  const progress = getProgress();
-  const score = Math.round(progress.score);
   const rank = progress.current;
   document.documentElement.dataset.rank = rank.id;
   $("#rank-panel").dataset.rank = rank.id;
@@ -2601,18 +2678,24 @@ function renderProgress() {
   $("#progress-rank-kicker").textContent = rank.kicker;
   $("#progress-rank").textContent = progress.current.name;
   $("#progress-summary").textContent = rank.motto;
-  $("#progress-score").textContent = `${score}%`;
+  $("#progress-score").textContent = formatXP(progress.score);
+  const sources=[["Strength",progress.strength],["Consistency",progress.consistency],["Records",progress.records]];
+  if (progress.carry) sources.push(["Previous rank",progress.carry]);
+  $("#xp-sources").innerHTML=sources.map(([label,value])=>
+    `<div><span>${label}</span><strong>${formatXP(value)}</strong></div>`).join("");
+  const weekly=progress.weekDays>=3 ? "Weekly bonus earned" : `${progress.weekDays}/3 training days`;
+  $("#xp-week").textContent=`This week · ${weekly} · ${progress.weekRecords}/3 record bonuses`;
   $("#progress-fill").style.width = `${progress.progressToNext}%`;
   $("#progress-current-label").textContent = progress.current.name;
   $("#progress-next-label").textContent = progress.next
-    ? `${progress.next.name} at ${progress.next.threshold}%`
+    ? `${progress.next.name} at ${formatXP(progress.next.threshold)}`
     : "Highest level";
   $("#rank-ladder").innerHTML = RANKS.map((rank, index) => {
     const active = index <= progress.rankIndex;
     const current = index === progress.rankIndex;
     const rewards = AVATARS.filter(a => a.rank === index);
     const rewardText = index ? rewards.map(a => a.name).join(" · ") : "10 starters";
-    return `<div class="ladder-level${active ? " active" : ""}${current ? " current" : ""}" data-rank="${rank.id}"${current ? ' aria-current="true"' : ""}><strong><span class="ladder-sigil" aria-hidden="true">${rank.symbol}</span>${rank.name}</strong><span>${rank.threshold}% ${current ? "· YOU" : "gain"}</span><small class="rank-rewards">${rewardText}</small></div>`;
+    return `<div class="ladder-level${active ? " active" : ""}${current ? " current" : ""}" data-rank="${rank.id}"${current ? ' aria-current="true"' : ""}><strong><span class="ladder-sigil" aria-hidden="true">${rank.symbol}</span>${rank.name}</strong><span>${formatXP(rank.threshold)}${current ? " · YOU" : ""}</span><small class="rank-rewards">${rewardText}</small></div>`;
   }).join("");
   $("#strength-markers").innerHTML = progress.markers.map((marker) => {
     const gain = markerGain(marker);
@@ -2817,10 +2900,9 @@ function hideProgressionTooltip() {
   if (tooltip) tooltip.style.visibility = "hidden";
 }
 
-function renderProfile() {
+function renderProfile(rank = getProgress()) {
   const profile = state.profile;
   const name = profile.name || "Athlete";
-  const rank = getProgress();
   document.documentElement.dataset.rank = rank.current.id;
   $("#profile-avatar").innerHTML = avatarPortrait(equippedAvatar(profile));
   $("#profile-avatar").setAttribute("aria-label", `${equippedAvatar(profile).name} avatar`);
@@ -2834,7 +2916,7 @@ function renderProfile() {
     : "Edit profile to complete your nutrition details.";
   $("#profile-start-weight").textContent = Number(profile.weight).toFixed(Number(profile.weight) % 1 ? 1 : 0);
   $("#profile-rank").textContent = rank.current.name;
-  $("#profile-progress").textContent = `${Math.round(rank.score)}% progress`;
+  $("#profile-progress").textContent = `${formatXP(rank.score)}`;
   const missing=RANK_PRESETS.filter(p=>!validStartingValue(profile,p));
   $("#missing-starts").hidden=!missing.length;
   $("#missing-starts").textContent=missing.length ? "Edit profile to add starting values for "+missing.map(p=>p.name).join(" and ")+"." : "";
@@ -3247,7 +3329,7 @@ const TOUR_STEPS = [
   ["overview", ".selected-day-panel", "Manage a day", "Log a workout or food for the selected date. You can remove exercise, food and weight records here. Plan a rest day for today or up to three days ahead."],
   ["saved-sessions", "#create-session-template", "Save a routine", "Build a template with New saved session. Load it when logging a workout and edit any set. A template earns gems only when you log the actual session."],
   ["progress", "#muscle-map", "See which muscles you train", "Select a muscle to see its progress. Each set earns points based on reps and weight compared with your starting strength. Main muscles earn twice the supporting credit. Each muscle advances from Wood through Copper, Iron, Steel and Gold to Diamond, independently of rank."],
-  ["progress", "#rank-panel", "Follow your rank", "Your strength markers compare personal bests with starting results. Open Lift history below the chart for individual records. Ranking up changes your theme and unlocks avatars."],
+  ["progress", "#rank-panel", "Follow your rank", "Earn Rank XP from strength milestones, training days and personal records. See your points here and expand How your rank is earned for the rules. Your highest rank, theme and avatar unlocks stay with you."],
   ["level-up", ".max-log-panel", "Record a personal best", "Select a lift and enter a one-rep max in kilograms, or select a bodyweight exercise and enter your best rep count. Save new max updates your progress. Use Log session for everyday sets."],
   ["nutrition", "#n-wheel", "Read the nutrition wheel", "Choose a date and tap a ring to explore calories, protein, carbs or fat. Each ring tracks the day’s total. Where a target is available, a full ring means you reached it. Estimates depend on your profile."],
   ["nutrition", "#n-picker", "Add a food", "Search or browse a category, choose a food, then set the meal, portion and quantity. Check the preview before logging. Edit meals, save favourites or copy a previous day. The nutrition calendar lets you revisit any date."],
@@ -3936,6 +4018,8 @@ async function replaceHistory(id,data) {
   const before=structuredClone(state);
   // Never re-enable optional social sharing from a backup.
   data.profile.community=state.profile.community || false;
+  data.profile.avatarRank=Math.max(data.profile.avatarRank||0,state.profile.avatarRank||0);
+  data.profile.rankCredit=state.profile.rankCredit ?? 0;
   data.backupId=state.backupId;
   try { hydrateState(data); await saveState(); }
   catch(error) { hydrateState(before); throw error; }
@@ -4342,6 +4426,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     benchPressMax: Number(formData.get("benchPressMax")),
     deadliftMax: Number(formData.get("deadliftMax")),
     squatMax: Number(formData.get("squatMax")),
+    rankCredit: oldProfile?.rankCredit ?? 0,
     avatarRank: creatingAccount ? 0 : earnedAvatarRank(),
     avatar: selectedAvatar,
     createdAt: state.profile?.createdAt || localDate(new Date())

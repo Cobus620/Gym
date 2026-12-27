@@ -1506,3 +1506,14 @@ dialog.setup-screen {
 #setup-secret { grid-template-columns:minmax(0,1fr); }
 #draft-notice:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:12px;background:#ffffff0d}
 #draft-notice .text-button {margin:0;min-height:40px}
+
+/* Rank XP lives in Progress. Leave the dashboard compact. */
+#xp-sources {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr));gap:12px;margin:22px 0 14px;padding-top:16px;border-top:1px solid var(--border)}
+#xp-sources div {display:grid;gap:5px}
+#xp-sources span,#xp-week,#xp-guide p {font:500 14px/1.55 Inter,sans-serif;color:var(--muted-copy)}
+#xp-sources strong {font:700 17px/1.3 Inter,sans-serif}
+#xp-week {margin:0 0 14px}
+#xp-guide {position:relative;margin:0}
+#xp-guide p {margin:12px 0 0}
+#xp-guide b {color:var(--lime)}
+#rank-panel .rank-next-copy {gap:8px;flex-wrap:wrap}

@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=35" />
+    <link rel="stylesheet" href="styles.css?v=36" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -141,7 +141,7 @@
             <article class="stat-card">
               <div class="stat-top"><span>Current rank</span><span class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
               <div class="stat-value" id="stat-rank">Novice</div>
-              <div class="stat-foot"><span class="rank-mini-track"><span id="rank-mini-fill"></span></span><span id="rank-next-label">10% to Contender</span></div>
+              <div class="stat-foot"><span class="rank-mini-track"><span id="rank-mini-fill"></span></span><span id="rank-next-label">300 XP to Contender</span></div>
             </article>
             <article class="stat-card">
               <div class="stat-top"><span>Total sessions</span></div>
@@ -231,9 +231,18 @@
                 <span class="rank-emblem" id="progress-rank-symbol" aria-hidden="true">◌</span>
                 <div><span class="rank-kicker" id="progress-rank-kicker">RANK 01 · THE BEGINNING</span><h2 id="progress-rank">Novice</h2><p id="progress-summary">Your journey starts here.</p></div>
               </div>
-              <div class="rank-progress-copy"><span>STRENGTH PROGRESS</span><strong id="progress-score">0%</strong></div>
+              <div class="rank-progress-copy"><span>RANK XP</span><strong id="progress-score">0 XP</strong></div>
               <div class="progress-track"><span id="progress-fill"></span></div>
-              <div class="rank-next-copy"><span id="progress-current-label">Novice</span><span id="progress-next-label">Contender at 10%</span></div>
+              <div class="rank-next-copy"><span id="progress-current-label">Novice</span><span id="progress-next-label">Contender at 300 XP</span></div>
+              <div id="xp-sources"></div>
+              <p id="xp-week"></p>
+              <details class="fold" id="xp-guide">
+                <summary>How your rank is earned</summary>
+                <p><b>Strength</b> · Earn 50 XP per 5% above your starting max on bench press, barbell squat or deadlift. Each extra rep above your starting pull-ups, dips or hanging leg raises earns 50 XP. Improve all six for 250 bonus XP.</p>
+                <p><b>Consistency</b> · Earn 15 XP for your first logged workout each day and 30 extra for training on three days in a Monday–Sunday week. Each block of four consecutive qualifying weeks earns 150 XP. Every twelve in a row adds another 500 XP. Planned rest preserves your daily streak.</p>
+                <p><b>Records</b> · Beat an earlier day’s best on a different exercise outside the six for 20 XP. Up to three distinct exercises can earn this bonus each week.</p>
+                <p>Each milestone counts once. Editing your logs or starting values recalculates XP. Your highest rank stays unlocked. Previous rank credit protects progress earned before this update.</p>
+              </details>
             </section>
             <section class="panel rank-ladder-panel">
               <div class="panel-heading"><div><p class="eyebrow">THE CLIMB</p><h2>Rank ladder</h2></div></div>
@@ -256,7 +265,6 @@
             <div id="progression-graph"></div>
             <details class="fold"><summary>Lift history</summary><div class="progression-list" id="progression-list"></div></details>
           </section>
-          <details class="panel ranking-info fold"><summary>How your rank is earned</summary><p>RISE compares pull-ups, dips and hanging leg raises with your starting reps, and bench press, barbell squat and deadlift with your starting maxes. Use the Level Up tab to record one-rep maxes for weighted exercises or rep maxes for bodyweight exercises. Your progress score averages gains across your strength markers. Body-weight check-ins do not affect your strength score.</p></details>
         </section>
 
         <section class="view" id="level-up-view">
@@ -511,7 +519,7 @@
               <div class="profile-stats">
                 <div><span>HEIGHT</span><strong id="profile-height">—</strong><small>cm</small></div>
                 <div><span>STARTING WEIGHT</span><strong id="profile-start-weight">—</strong><small>kg</small></div>
-                <div><span>Current rank</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0% progress</small></div>
+                <div><span>Current rank</span><strong id="profile-rank">Novice</strong><small id="profile-progress">0 XP</small></div>
               </div>
               <p id="missing-starts" class="checkin-copy" hidden></p><p id="profile-nutrition"></p><button class="button button-secondary full-button" id="edit-profile">Edit profile</button>
               <button id="manage-recovery" class="button button-secondary full-button" type="button">Password &amp; recovery</button>
@@ -834,6 +842,6 @@
     <script src="./nutrition.js?v=13"></script>
     <script src="./friends.js?v=3"></script>
     <script src="./muscles.js?v=12"></script>
-    <script src="./app.js?v=48"></script>
+    <script src="./app.js?v=49"></script>
   </body>
 </html>
