@@ -16,19 +16,29 @@ const RoundTimer=(()=>{
     }
     return rows;
   }
-  function clock(rows,now) {
-    let index=-1,mode,deadline,left;
+  function clock(rows,now,signal=()=>{}) {
+    let index=-1,mode,deadline,left,warned;
     function advance(t) {
       const row=rows[++index];
       if (!row) {mode="done";left=0;return;}
+      warned=false;
       left=row.duration*1000;
       mode=row.tap?"waiting":"running";
       deadline=t+left;
     }
     advance(now);
     function tick(t) {
+      // Collapse missed transitions into one bell after a delayed browser tick.
+      const before=index;
       while(mode==="running" && t>=deadline) advance(deadline);
-      if(mode==="running") left=deadline-t;
+      if(index!==before) signal("bell");
+      if(mode==="running") {
+        left=deadline-t;
+        if(!warned && rows[index].duration>=60 && left<=10000) {
+          warned=true;
+          if(left>9000) signal("clap");
+        }
+      }
       return {index,mode,left};
     }
     function action(key,t) {
@@ -46,7 +56,7 @@ const RoundTimer=(()=>{
   }
 
   const el=id=>document.getElementById("tm-"+id);
-  let owner,rows,run,interval,audio,wake,previous,busy=false,dirty=false;
+  let owner,rows,run,interval,audio,wake,busy=false,dirty=false;
   function quickChanged(changed) {
     dirty=changed;
     el("start").textContent=changed?"Build intervals to apply times":"Start timer";
@@ -159,15 +169,50 @@ const RoundTimer=(()=>{
     const item={id:match?.id||crypto.randomUUID(),name,rows:structuredClone(rows)};
     return persist([...state.timerLayouts.filter(x=>x!==match),item],"Layout saved.");
   }
-  function cue(done) {
-    if(!audio) return;
+  const clips=new Map(), playing=new Set();
+  function preload() {
+    if(typeof fetch!=="function") return;
+    for(const name of ["bell","clap"]) {
+      if(clips.has(name)) continue;
+      const clip={};
+      clips.set(name,clip);
+      clip.bytes=fetch("./round-"+name+".wav").then(response=>{
+        if(!response.ok) throw Error("Sound unavailable");
+        return response.arrayBuffer();
+      }).catch(()=>{ clips.delete(name); return null; });
+    }
+  }
+  function enableSound() {
     try {
-      const osc=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime;
-      osc.frequency.value=done?1046:784;
-      vol.gain.setValueAtTime(.15,t);
-      vol.gain.exponentialRampToValueAtTime(.001,t+(done ? .6 : .3));
-      osc.connect(vol);vol.connect(audio.destination);osc.start();osc.stop(t+.61);
-    } catch { /* Timing remains available without sound. */ }
+      audio??=new (window.AudioContext||window.webkitAudioContext)();
+      if(audio.state!=="running") audio.resume().catch(()=>{});
+      preload();
+      for(const [name,clip] of clips) {
+        if(clip.loading) continue;
+        clip.loading=clip.bytes.then(async bytes=>{
+          if(bytes) clip.buffer=await audio.decodeAudioData(bytes);
+        }).catch(()=>clips.delete(name));
+      }
+    } catch { /* Timing remains available without Web Audio. */ }
+  }
+  function silence() {
+    for(const source of playing) source.stop();
+    playing.clear();
+  }
+  function cue(name) {
+    const buffer=clips.get(name)?.buffer;
+    if(!audio || !buffer) return;
+    try {
+      const now=audio.currentTime;
+      for(const offset of name==="clap" ? [0,.32] : [0]) {
+        const source=audio.createBufferSource();
+        source.buffer=buffer;
+        source.connect(audio.destination);
+        source.onended=()=>playing.delete(source);
+        source.start(now+offset);
+        playing.add(source);
+      }
+    } catch { /* A suspended device must not interrupt the clock. */ }
   }
   async function keepAwake() {
     if(!run || document.hidden || !navigator.wakeLock || (wake && !wake.released)) return;
@@ -184,14 +229,13 @@ const RoundTimer=(()=>{
     wake=null;
   }
   function stop() {
-    run=null;release();
+    run=null;release();silence();
     if(el("live").open) el("live").close();
   }
   function paint() {
     if(!run) return;
     const {index,mode,left}=run.tick(Date.now()),row=rows[index],next=rows[index+1];
     const done=mode==="done",wait=mode==="waiting";
-    if(index!==previous) {cue(done);previous=index;}
     el("live").dataset.kind=row?.kind||"Done";
     el("position").textContent=done?"SESSION COMPLETE":"ROUND "+(index+1)+" / "+rows.length;
     el("kind").textContent=row?.kind||"Finished";
@@ -208,13 +252,15 @@ const RoundTimer=(()=>{
   }
   function interact(key) {
     if(!run) return;
+    if(key==="next") silence();
+    enableSound();
     run.action(key,Date.now());paint();
   }
   function start() {
     if(!valid()) return;
     report("");
-    try {audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});} catch {}
-    run=clock(rows,Date.now());previous=0;
+    enableSound();
+    run=clock(rows,Date.now(),cue);
     el("live").showModal();
     paint();interval=setInterval(paint,120);keepAwake();
   }
@@ -229,6 +275,7 @@ const RoundTimer=(()=>{
     if(!profile || activeAccountId!==owner) clear();
   }
   function open() {
+    preload();
     sync(state.profile);
     if(!rows) {
       owner=activeAccountId;
