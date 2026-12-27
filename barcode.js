@@ -27,7 +27,7 @@ const RiseBarcode = (() => {
   }
   async function lookup(code,signal) {
     const fields="product_name,product_name_en,brands,serving_size,serving_quantity,serving_quantity_unit,nutriments";
-    const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields="+fields+"&app_name=RISE",{
+    const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields="+fields+"&app_name=ASCND",{
       signal, credentials:"omit", referrerPolicy:"no-referrer"
     });
     if (response.status===404) return null;

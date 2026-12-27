@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "RISE",
-  "short_name": "RISE",
+  "name": "ASCND",
+  "short_name": "ASCND",
   "description": "A personal workout, weight, and nutrition tracker.",
   "start_url": "./",
   "scope": "./",

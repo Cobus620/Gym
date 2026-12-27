@@ -668,7 +668,7 @@ function loadStoredData() {
     }
     return { accounts, migration, migrationKey };
   } catch (error) {
-    console.error("Could not read RISE data from this browser.", error);
+    console.error("Could not read ASCND data from this browser.", error);
     return { accounts: [], migration: null, migrationKey: null };
   }
 }
@@ -690,7 +690,7 @@ function decodeBytes(encoded) {
 
 function requireSecureCrypto() {
   if (!window.crypto || !window.crypto.subtle || !window.crypto.getRandomValues) {
-    throw new Error("Secure password storage is unavailable. Open RISE in a modern browser over HTTPS or localhost.");
+    throw new Error("Secure password storage is unavailable. Open ASCND in a modern browser over HTTPS or localhost.");
   }
 }
 
@@ -801,9 +801,9 @@ async function writeVault() {
   const id = activeAccountId;
   const key = sessionKey;
   const salt = vaultRecord?.salt;
-  if (!key || !salt || !id) throw new Error("Unlock your RISE account before saving changes.");
+  if (!key || !salt || !id) throw new Error("Unlock your ASCND account before saving changes.");
   const account = accounts.find(item => item.id === id);
-  if (!account) throw new Error("The active RISE account could not be found.");
+  if (!account) throw new Error("The active ASCND account could not be found.");
   if (!state.backupId) state.backupId=encodeBytes(window.crypto.getRandomValues(new Uint8Array(32)));
   const nextVault = await encryptAccount(state,key,salt);
   if (vaultRecord.recovery) nextVault.recovery = vaultRecord.recovery;
@@ -965,7 +965,7 @@ async function syncPendingVault() {
       if (!retry && id===activeAccountId) syncProblem = "Sync paused. Open My profile → Data & privacy to review both copies.";
     } else {
       retry = true;
-      syncProblem = "Saved on this device. RISE will retry syncing automatically.";
+      syncProblem = "Saved on this device. ASCND will retry syncing automatically.";
     }
     console.warn("Pending changes remain on this device.", error);
   } finally {
@@ -1002,7 +1002,7 @@ async function loadForLogin(id, remote) {
     // Preserve both versions. Never replay a pre-upgrade or conflicting vault over cloud data.
     archiveCopy(id,pending);
     clearPending(id);
-    window.alert("Cloud data and offline changes could not be safely combined. The offline copy is preserved encrypted on this browser. RISE will open the cloud version.");
+    window.alert("Cloud data and offline changes could not be safely combined. The offline copy is preserved encrypted on this browser. ASCND will open the cloud version.");
     return saved;
   }
   return pending;
@@ -1042,10 +1042,10 @@ async function loadCloudVault(userId) {
   // Never diagnose a password mismatch from a stale Firestore cache.
   // Remembered offline sessions use their own encrypted local copy.
   const snapshot = await cloud.getDocFromServer(cloud.doc(cloud.db, "users", userId));
-  if (!snapshot.exists()) throw Object.assign(Error("No RISE data was found for this account."),{code:"missing-account"});
+  if (!snapshot.exists()) throw Object.assign(Error("No ASCND data was found for this account."),{code:"missing-account"});
   const data = snapshot.data();
   if (!data.vault || !Number.isInteger(Number(data.revision))) {
-    throw new Error("The saved RISE account data is incomplete.");
+    throw new Error("The saved ASCND account data is incomplete.");
   }
   return { vault: data.vault, revision: Number(data.revision) };
 }
@@ -1065,7 +1065,7 @@ async function getCurrentFirebaseUser(cloud) {
 
 function firebaseErrorMessage(error) {
   const messages = {
-    "auth/email-already-in-use": "That email already has a RISE account. Log in instead.",
+    "auth/email-already-in-use": "That email already has an ASCND account. Log in instead.",
     "auth/invalid-action-code": "This reset code is invalid or already used. Request a new email.",
     "auth/expired-action-code": "This reset code has expired. Request a new email.",
     "auth/wrong-password": "The email or password is incorrect.",
@@ -1184,11 +1184,11 @@ async function wrapRecovery(key) {
   const secret = window.crypto.getRandomValues(new Uint8Array(32));
   const wrappingKey = await window.crypto.subtle.importKey("raw",secret,"AES-KW",false,["wrapKey"]);
   const wrapped = await window.crypto.subtle.wrapKey("raw",key,wrappingKey,"AES-KW");
-  return {wrapped:encodeBytes(new Uint8Array(wrapped)),code:"RISE-" + encodeBytes(secret).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+  return {wrapped:encodeBytes(new Uint8Array(wrapped)),code:"ASCND-" + encodeBytes(secret).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
 }
 
 async function recoveryKey(code, vault) {
-  const bytes = decodeBytes(code.trim().slice(5).replace(/-/g,"+").replace(/_/g,"/"));
+  const bytes = decodeBytes(code.trim().replace(/^(?:RISE|ASCND)-/,"").replace(/-/g,"+").replace(/_/g,"/"));
   const key = await window.crypto.subtle.importKey("raw",bytes,"AES-KW",false,["unwrapKey"]);
   return window.crypto.subtle.unwrapKey("raw",decodeBytes(vault.recovery),key,"AES-KW","AES-GCM",false,["decrypt"]);
 }
@@ -1200,7 +1200,7 @@ async function recoverHistory(id, saved, password, proof, deviceKey, resetConfir
   }
   if (!account && proof) {
     try {
-      const previous = saved.vault.recovery && /^RISE-[A-Za-z0-9_-]{43}$/.test(proof.trim())
+      const previous = saved.vault.recovery && /^(?:RISE|ASCND)-[A-Za-z0-9_-]{43}$/.test(proof.trim())
         ? await recoveryKey(proof,saved.vault)
         : await deriveVaultKey(proof,decodeBytes(saved.vault.salt));
       account = await decryptVaultWithKey(previous,saved.vault);
@@ -1210,7 +1210,7 @@ async function recoverHistory(id, saved, password, proof, deviceKey, resetConfir
     const help = saved.vault.recovery
       ? "You can use the backup code you saved in My profile, or the password used before a reset."
       : "No backup code is set up. If you never changed your password, keep any signed-in device open. Do not clear app data or reset your account.";
-    throw new Error("Password accepted. RISE couldn't open your saved data. " + help);
+    throw new Error("Password accepted. ASCND couldn't open your saved data. " + help);
   }
   if (!resetConfirmed && !window.confirm("Protect your existing history with your new password? This replaces the old recovery code. Save a new code in My profile after login.")) {
     throw new Error("Password update cancelled. Your history is unchanged.");
@@ -1357,7 +1357,7 @@ async function restoreRememberedLogin() {
     } finally { clearTimeout(timer); }
   }
   saved ||= local;
-  if (!saved?.vault) throw new Error("Connect once to download your encrypted RISE account.");
+  if (!saved?.vault) throw new Error("Connect once to download your encrypted ASCND account.");
   let decrypted;
   try { decrypted = await decryptVaultWithKey(key, saved.vault); }
   catch { throw new Error("This device needs a fresh login. Enter your current email and password."); }
@@ -1382,7 +1382,7 @@ function showInstallInstructions() {
     ? "In Safari, tap Share, then choose Add to Home Screen."
     : /Android/i.test(userAgent)
       ? "Open your browser menu and choose Install app or Add to Home screen."
-      : "Use the install icon in your browser's address bar, or open the browser menu and choose Install RISE.";
+      : "Use the install icon in your browser's address bar, or open the browser menu and choose Install ASCND.";
   if (!$("#install-modal").open) $("#install-modal").showModal();
 }
 
@@ -1394,7 +1394,7 @@ function configureInstallButton() {
   try {
     wasInstalled = localStorage.getItem(INSTALLED_APP_KEY) === "true";
   } catch (error) {
-    console.error("Could not read the RISE installation state.", error);
+    console.error("Could not read the ASCND installation state.", error);
   }
   button.hidden = isStandalone || wasInstalled;
   window.addEventListener("beforeinstallprompt", (event) => {
@@ -1423,7 +1423,7 @@ function configureInstallButton() {
         button.hidden = true;
       }
     } catch (error) {
-      console.error("Could not start the RISE installation prompt.", error);
+      console.error("Could not start the ASCND installation prompt.", error);
       showInstallInstructions();
     }
   });
@@ -1437,7 +1437,7 @@ function showOfflineReadiness() {
   const saved = accounts.find(account => account.id === activeAccountId);
   const cached = saved?.vault?.ciphertext || pendingFor(activeAccountId)?.vault;
   hint.textContent = !isAuthenticated ? "" :
-    !("serviceWorker" in navigator) ? "This browser cannot reopen RISE offline." :
+    !("serviceWorker" in navigator) ? "This browser cannot reopen ASCND offline." :
     !remembered ? "To reopen offline, sign in online with Keep me logged in selected on this device." :
     !cached ? "Account data unavailable on this device. Connect and sign in again." :
     shellReady ? "Ready for offline use on this device." :
@@ -1483,7 +1483,7 @@ function watchUpdates(registration, workers) {
     if (writingVault || uploading || $("#auth-submit").disabled || pendingFor(activeAccountId)) {
       return window.alert("Finish signing in and sync your changes before updating.");
     }
-    if (!window.confirm("Update RISE and reload? Unsaved form entries will be lost.")) return;
+    if (!window.confirm("Update ASCND and reload? Unsaved form entries will be lost.")) return;
     if (changed || waiting?.state === "activated") return location.reload();
     const worker = registration.waiting || waiting;
     if (!worker || worker.state !== "installed") return location.reload();
@@ -1515,7 +1515,7 @@ function registerServiceWorker() {
   });
   navigator.serviceWorker.register("./service-worker.js",{updateViaCache:"none"})
     .then(registration => watchUpdates(registration,navigator.serviceWorker)).catch((error) => {
-      console.error("Could not register the RISE offline app shell.", error);
+      console.error("Could not register the ASCND offline app shell.", error);
     });
 }
 
@@ -1584,9 +1584,9 @@ function showAuthModal(mode) {
   const migrating = mode === "migrate";
   $("#auth-form").reset();
   $("#auth-email").required = true;
-  $("#auth-title").textContent = migrating ? "Secure your account" : "Log in to RISE";
+  $("#auth-title").textContent = migrating ? "Secure your account" : "Log in to ASCND";
   $("#auth-description").hidden = !migrating;
-  $("#auth-description").textContent = migrating ? "Add an email and password to encrypt and sync your existing RISE data." : "";
+  $("#auth-description").textContent = migrating ? "Add an email and password to encrypt and sync your existing ASCND data." : "";
   $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
   $("#auth-create-account").hidden = migrating;
   $("#auth-migrate-account").hidden = migrating || !migrationData;
@@ -3407,7 +3407,7 @@ function paintBackdrop(view) {
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
-  ["overview", ".welcome-row", "Welcome to RISE", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all nine tabs. You can skip it and replay it from My profile."],
+  ["overview", ".welcome-row", "Welcome to ASCND", "Your dashboard brings together your streak, rank, sessions and latest weight. Take a quick tour of all nine tabs. You can skip it and replay it from My profile."],
   ["overview", "#open-session", "Log your first session", "Choose Log session, search for an exercise and enter your sets. Type cable to see cable moves. A star marks recent exercises. Unfinished workouts save automatically. Reopen Log session to resume or discard one."],
   ["overview", "#open-session", "Make each set count", "Choose bodyweight or additional weight where available. Cardio uses time and, for some activities, distance. Add each exercise, adjust individual sets, then choose Log session to save the workout."],
   ["overview", ".calendar-panel", "Read your calendar", "The centre shows training or planned rest. Both count toward your streak. The outer edge tracks nutrition separately, even on rest days. Select a date to see its details."],
@@ -3421,11 +3421,11 @@ const TOUR_STEPS = [
   ["nutrition", "#n-recipes", "Save recipes and scan labels", "Combine ingredients under a recipe name to log them together. Scan a barcode, choose a photo or type the digits to look up a product, check it against the label and save it. You can also enter a custom food manually."],
   ["goals", "#goal-form", "Set a countdown", "Describe a milestone and choose its date. Your nearest goal appears on Overview. Return here to manage all your countdowns."],
   ["gems", ".gem-summary", "Earn gems from training", "Each logged set earns " + GEMS_PER_SET + " gems. Your third set of the day adds a " + DAILY_BONUS + "-gem bonus. Recent earnings shows what you earned. Deleting sets adjusts your balance."],
-  ["gems", "#shop-panel", "Make RISE yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
+  ["gems", "#shop-panel", "Make ASCND yours", "Browse avatars and backgrounds. Achievements shows milestones and exclusive rewards. Open My items to equip or remove purchases. Apply a background to one tab or the whole app."],
   ["friends", "#friends-view .panel", "Connect on your terms", "Publish a nickname to appear in search with your avatar and rank. Search by nickname and send a request. Friends can chat. Sharing training and rest days needs separate approval and can be stopped anytime."],
   ["profile", "#edit-profile", "Keep your profile current", "Edit your avatar, height, starting weight and activity level here. Enter starting kg for bench, barbell squat and deadlift, and reps for pull-ups, dips and hanging leg raises. Expand Starting strength to review your baseline."],
   ["profile", "#manage-recovery", "Protect your history", "Save a backup code in Password & recovery. Reset password accepts the link from your email. Use a remembered device, your backup code or your previous password to unlock older logs."],
-  ["profile", "#offline-access", "Take RISE offline", "Open RISE online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Data & privacy lets you resolve sync conflicts, export or restore a backup and permanently delete your account."]
+  ["profile", "#offline-access", "Take ASCND offline", "Open ASCND online first. Choose Keep me logged in on a private device and wait for offline readiness. Changes sync when you reconnect. Update app appears when a new version is ready. Data & privacy lets you resolve sync conflicts, export or restore a backup and permanently delete your account."]
 ];
 
 const tour = $("#app-tour");
@@ -3838,7 +3838,7 @@ $("#lock-account").addEventListener("click", async () => {
   try {
     await forgetRememberedLogin(accountId);
   } catch (error) {
-    console.error("Could not remove the remembered RISE login.", error);
+    console.error("Could not remove the remembered ASCND login.", error);
     lockError = error;
   }
   try {
@@ -3862,7 +3862,7 @@ $("#lock-account").addEventListener("click", async () => {
   render();
   showView("overview");
   $("#profile-nutrition").textContent = "";
-  if (lockError) window.alert(lockError.message || "RISE could not fully clear the remembered login.");
+  if (lockError) window.alert(lockError.message || "ASCND could not fully clear the remembered login.");
 });
 $("#reset-account").addEventListener("click", async () => {
   if (!window.confirm("Reset your account? This permanently removes all sessions, nutrition entries, weight check-ins, strength records, rest days, goals, saved sessions, gem purchases and friend connections.")) return;
@@ -3952,7 +3952,7 @@ function downloadFile(name,content) {
   const link=document.createElement("a");
   const url=URL.createObjectURL(new Blob([content],{type:"application/octet-stream"}));
   link.href=url;
-  link.download="RISE-"+localDate(new Date())+"-"+name;
+  link.download="ASCND-"+localDate(new Date())+"-"+name;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
@@ -3962,7 +3962,7 @@ function readableHistory(data) {
 }
 async function readBackup(text,id,binding,password) {
   const file=JSON.parse(text);
-  if (!binding || file.format!=="RISE-1" || file.owner!==id) throw Error("Choose a RISE backup from this account.");
+  if (!binding || !["RISE-1","ASCND-1"].includes(file.format) || file.owner!==id) throw Error("Choose an ASCND backup from this account.");
   const {account}=await unlockVault(password,file.vault);
   if (account.backupId!==binding || !account.profile || !Array.isArray(account.sessions)) {
     throw Error("This backup belongs to a different account or predates a reset.");
@@ -3986,7 +3986,7 @@ async function eraseRemote(c,user,id,password,revision) {
   if (c.auth.currentUser?.uid!==id || id!==activeAccountId || pendingFor(id)) throw Error("Account changed. Try again.");
   const ref=c.doc(c.db,"users",id);
   const snapshot=await c.getDocFromServer(ref);
-  if (!snapshot.exists() || snapshot.data().revision!==revision) throw Error("Reopen RISE to check your latest cloud data first.");
+  if (!snapshot.exists() || snapshot.data().revision!==revision) throw Error("Reopen ASCND to check your latest cloud data first.");
   if (!await Friends.disconnect()) throw Error("Could not remove shared data. Retry when online.");
   await c.runTransaction(c.db,async tx=>{
     const live=await tx.get(ref);
@@ -4052,14 +4052,14 @@ function displayCopies() {
     const saved=await loadCloudVault(owner);
     const cloud=await decryptVaultWithKey(sessionKey,saved.vault).catch(()=>{throw Error("Password changed. Sign in again. Your offline copy will be kept here.");});
     const local=pendingFor(owner);
-    if (!local || local.vault.iv!==vaultRecord.iv) throw Error("Reopen RISE and try again.");
+    if (!local || local.vault.iv!==vaultRecord.iv) throw Error("Reopen ASCND and try again.");
     if (saved.revision===local.revision) {syncProblem="";return noteData("Ready to sync. Close this window to continue.");}
     const area=$("#review-area");
     area.replaceChildren();
     noteData("Choose which version to use. The other stays encrypted on this device under Saved copies.");
     for (const [label,item,useCloud] of [["This device",state,false],["Cloud",cloud,true]]) {
       dataButton(label+" · "+summaryOf(item),async current=>{
-        if (pendingFor(current)?.vault.iv!==local.vault.iv || current!==owner) throw Error("Reopen RISE to review newer changes.");
+        if (pendingFor(current)?.vault.iv!==local.vault.iv || current!==owner) throw Error("Reopen ASCND to review newer changes.");
         if (!confirm("Use "+label+" for your whole account? This also selects its settings and recovery code.")) return;
         archiveCopy(owner,useCloud ? local : saved);
         if (!useCloud) {
@@ -4067,7 +4067,7 @@ function displayCopies() {
           saved.revision=revision;
           saved.vault=local.vault;
         }
-        if (pendingFor(owner)?.vault.iv!==local.vault.iv) throw Error("The account changed in another tab. Reopen RISE.");
+        if (pendingFor(owner)?.vault.iv!==local.vault.iv) throw Error("The account changed in another tab. Reopen ASCND.");
         if (!cacheSyncedAccount(accounts.find(a=>a.id===owner),saved.vault,saved.revision)) throw Error("Free some storage and retry.");
         clearPending(owner);
         cloudRevision=saved.revision;
@@ -4143,7 +4143,7 @@ $("#download-data").onclick=()=>dataAction(()=>exportReadable(state));
 $("#download-backup").onclick=()=>dataAction(async id=>{
   if (!state.backupId) await saveState();
   const {salt,iv,ciphertext,vaultVersion}=vaultRecord;
-  downloadFile("backup.rise",JSON.stringify({format:"RISE-1",owner:id,vault:{salt,iv,ciphertext,vaultVersion}}));
+  downloadFile("backup.ascnd",JSON.stringify({format:"ASCND-1",owner:id,vault:{salt,iv,ciphertext,vaultVersion}}));
   noteData("Keep your backup and its original password separately.");
 });
 $("#restore-form").onsubmit=event=>{
@@ -4151,7 +4151,7 @@ $("#restore-form").onsubmit=event=>{
   const file=$("#backup-file").files[0], password=$("#file-password").value;
   $("#restore-form").reset();
   dataAction(async id=>{
-    if (!file || file.size>6000000) throw Error("Choose a valid RISE backup under 6 MB.");
+    if (!file || file.size>6000000) throw Error("Choose a valid ASCND backup under 6 MB.");
     let data;
     try { data=await readBackup(await file.text(),id,state.backupId,password); }
     catch { throw Error("Check the account, file and password used when the backup was created."); }
@@ -4282,8 +4282,8 @@ $("#reset-code-form").addEventListener("submit",async event => {
     resetStage("password");
     $("#reset-proof-field").hidden=isAuthenticated;
     $("#reset-history-note").textContent = isAuthenticated
-      ? "RISE will reconnect your history on this device. Save a fresh backup code after the reset."
-      : "Email resets sign-in only. To open history, use a remembered device or enter your saved RISE code or old password above. Without one of these, your history may stay locked.";
+      ? "ASCND will reconnect your history on this device. Save a fresh backup code after the reset."
+      : "Email resets sign-in only. To open history, use a remembered device or enter your saved ASCND code or old password above. Without one of these, your history may stay locked.";
   } catch (error) {
     recoveryStatus.textContent = firebaseErrorMessage(error);
   } finally { recoveryBusy(false); }
@@ -4431,7 +4431,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
           replacementCode=unlocked.code;
         } catch (failure) {
           $("#unlock-label").textContent = saved.vault.recovery
-            ? "SAVED RISE BACKUP CODE OR PREVIOUS PASSWORD"
+            ? "SAVED ASCND BACKUP CODE OR PREVIOUS PASSWORD"
             : "ONLY IF YOU CHANGED YOUR PASSWORD · PREVIOUS PASSWORD";
           $("#unlock-options").hidden = false;
           $("#unlock-options").open = Boolean(afterReset || saved.vault.recovery || proof);
@@ -4461,7 +4461,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
       else if (savedAccountId) await forgetRememberedLogin(savedAccountId);
     } catch (error) {
       rememberError = error;
-      console.error("Could not save the remembered RISE login preference.", error);
+      console.error("Could not save the remembered ASCND login preference.", error);
     }
     isAuthenticated = true;
     $("#auth-modal").close();
@@ -4474,7 +4474,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
     }
     if (rememberError) window.alert(`You are logged in, but this browser could not save your remembered login. ${rememberError.message}`);
   } catch (error) {
-    console.warn("RISE account unlock or migration did not complete.", error);
+    console.warn("ASCND account unlock or migration did not complete.", error);
     if (signedInUser && !migrating && !loginCompleted) {
       try {
         const cloud = await cloudClient();
@@ -4598,14 +4598,14 @@ $("#profile-form").addEventListener("submit", async (event) => {
           await rememberLogin(activeAccountId, sessionKey);
         } catch (error) {
           rememberError = error;
-          console.error("Could not save the remembered RISE login preference.", error);
+          console.error("Could not save the remembered ASCND login preference.", error);
         }
       } else if (savedAccountId) {
         try {
           await forgetRememberedLogin(savedAccountId);
         } catch (error) {
           rememberError = error;
-          console.error("Could not clear the previous remembered RISE login.", error);
+          console.error("Could not clear the previous remembered ASCND login.", error);
         }
       }
     } else await saveState();
@@ -4619,7 +4619,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     state.profile = oldProfile;
     state.weighIns = oldWeights;
     state.nutrition.history = oldHistory;
-    console.error("Could not save the RISE account.", error);
+    console.error("Could not save the ASCND account.", error);
     $("#profile-error").textContent = firebaseErrorMessage(error);
     return;
   } finally {
@@ -5017,7 +5017,7 @@ const firstVisit = !accounts.length && !migrationData && !localStorage.getItem(R
 if (firstVisit) welcomeScreen.showModal();
 else showAuthModal("login");
 if (!firstVisit) restoreRememberedLogin().catch((error) => {
-  console.error("Could not initialize the RISE cloud account.", error);
+  console.error("Could not initialize the ASCND cloud account.", error);
   if (!isAuthenticated && !$("#profile-modal").open && !$("#auth-submit").disabled) {
     render();
     $("#auth-error").textContent = firebaseErrorMessage(error);

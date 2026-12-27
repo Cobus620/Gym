@@ -173,7 +173,7 @@ test("recovery code preserves later changes, rotates the vault and leaves the ne
   await page.run("restoreRememberedLogin()");
   await assert.rejects(page.run('createRecoveryCode("incorrect")'),/Check the password/);
   const code=await page.run('createRecoveryCode("fixture-password")');
-  assert.match(code,/^RISE-[\w-]{43}$/);
+  assert.match(code,/^ASCND-[\w-]{43}$/);
   await page.flush();
   await page.run('state.sessions.push({id:"new-workout"});saveState()');
   await page.flush();
@@ -181,6 +181,8 @@ test("recovery code preserves later changes, rotates the vault and leaves the ne
   const fresh=f.boot(true);
   await fresh.run('var saved;loadForLogin("one").then(s=>saved=s)');
   const previous=f.users.get("one");
+  const legacy=code.replace(/^ASCND-/,"RISE-");
+  assert.equal((await fresh.run('recoveryKey('+JSON.stringify(legacy)+',saved.vault).then(k=>decryptVaultWithKey(k,saved.vault))')).sessions[0].id,"new-workout");
   await assert.rejects(fresh.run('recoverHistory("one",saved,"after-reset","RISE-'+'a'.repeat(43)+'")'),/could not unlock/);
   assert.equal(previous,f.users.get("one"));
   const result=await fresh.run('recoverHistory("one",saved,"after-reset",'+JSON.stringify(code)+')');
@@ -288,6 +290,7 @@ test("backup rejects altered ciphertext, foreign account, wrong password and res
   p.run(part("function readableHistory","function copyKeys"));
   p.run('const file={format:"RISE-1",owner:"one",vault:vaultRecord}; const check=(id="one",binding=state.backupId,password="fixture-password")=>readBackup(JSON.stringify(file),id,binding,password)');
   assert.equal((await p.run("check()")).profile.name,"Fixture");
+  assert.equal((await p.run('file.format="ASCND-1";check()')).profile.name,"Fixture");
   assert.equal(p.run('readableHistory(state).includes("backupId")'),false);
   await assert.rejects(p.run('check("other")'));
   await assert.rejects(p.run('check("one","other-binding")'));
@@ -299,7 +302,7 @@ test("backup rejects altered ciphertext, foreign account, wrong password and res
 test("signup code opens a later encrypted draft and is never stored in plaintext",async()=>{
   const f=fixture(),p=f.boot(true);
   await p.run('state.profile={name:"New"};createVault("fixture-password","one",true).then(c=>globalThis.secret=c)');
-  assert.match(p.run("secret"),/^RISE-/);
+  assert.match(p.run("secret"),/^ASCND-/);
   await p.run('state.draft={groups:[{name:"Test draft"}]};saveState()');
   assert.ok(![...f.store.values()].join("").includes("Test draft"));
   assert.ok(![...f.store.values()].join("").includes(p.run("secret")));

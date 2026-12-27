@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#100d12" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="RISE" />
-    <title>RISE — Train beyond limits</title>
-    <link rel="manifest" href="manifest.webmanifest?v=8" />
+    <meta name="apple-mobile-web-app-title" content="ASCND" />
+    <meta name="application-name" content="ASCND" />
+    <title>ASCND — Train beyond limits</title>
+    <link rel="manifest" href="manifest.webmanifest?v=9" />
     <link rel="icon" href="Wolf2UP.ico?v=3" sizes="any" />
     <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
     <link rel="preload" href="./Inter.woff2" as="font" type="font/woff2" crossorigin />
@@ -80,9 +81,9 @@
     </div>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="#" aria-label="RISE home">
+        <a class="brand" href="#" aria-label="ASCND home">
           <span class="brand-mark" aria-hidden="true"><span>↗</span></span>
-          <span class="brand-wordmark">RISE<span class="brand-period">_</span></span>
+          <span class="brand-wordmark">ASCND<span class="brand-period">_</span></span>
         </a>
         <div class="side-label">WORKSPACE</div>
         <nav class="side-nav" aria-label="Main navigation">
@@ -103,7 +104,7 @@
         <div class="sidebar-bottom">
           <div class="sidebar-note">
             <span class="note-icon">✳</span>
-            <p>Rise through the dark.<br /><strong>Become more.</strong></p>
+            <p>Climb higher.<br /><strong>Become more.</strong></p>
           </div>
           <button class="user-chip" data-view="profile">
             <span class="avatar" id="sidebar-avatar">?</span>
@@ -116,7 +117,7 @@
       <main class="main-content">
         <header class="topbar">
           <button class="phone-only" id="phone-profile" type="button" aria-label="My profile"><span class="avatar"></span></button>
-          <div class="breadcrumb"><span>RISE</span><span class="crumb-slash">/</span><strong id="page-title">Overview</strong></div>
+          <div class="breadcrumb"><span>ASCND</span><span class="crumb-slash">/</span><strong id="page-title">Overview</strong></div>
           <div class="topbar-right">
             <button class="phone-only" id="phone-shop" type="button" aria-label="Open shop">
               <img src="tab-gems.svg" width="21" height="21" alt=""><span id="phone-balance"></span>
@@ -546,7 +547,7 @@
           <details class="panel baseline-panel fold"><summary>Starting strength</summary><div class="markers-grid" id="baseline-markers"></div></details>
         </section>
 
-        <footer class="app-footer"><span>RISE <i>•</i> BUILT ONE REP AT A TIME</span><span>YOUR ENCRYPTED DATA SYNCS WITH YOUR ACCOUNT</span></footer>
+        <footer class="app-footer"><span>ASCND <i>•</i> BUILT ONE REP AT A TIME</span><span>YOUR ENCRYPTED DATA SYNCS WITH YOUR ACCOUNT</span></footer>
       </main>
     </div>
 
@@ -582,7 +583,7 @@
     <dialog class="modal setup-screen" id="setup-welcome" aria-labelledby="welcome-heading">
       <div class="modal-form">
         <img class="welcome-icon" src="./icon-192.png?v=8" width="112" height="112" alt="">
-        <h1 id="welcome-heading">Welcome to <strong>RISE</strong></h1>
+        <h1 id="welcome-heading">Welcome to <strong>ASCND</strong></h1>
         <button type="button" class="button button-primary" id="get-started">Get started</button>
         <button type="button" class="text-button" id="welcome-login">Already a member? Log in</button>
       </div>
@@ -591,14 +592,14 @@
     <dialog class="modal" id="profile-modal" aria-labelledby="profile-modal-title">
       <form class="modal-form" id="profile-form">
         <div class="modal-top">
-          <div class="modal-logo">R</div>
+          <div class="modal-logo">A</div>
           <span id="setup-counter" class="modal-kicker"></span>
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
         <progress id="setup-progress" max="7" value="1" aria-label="Account setup"></progress>
         <p class="eyebrow"><span class="status-dot"></span> LET’S SET YOUR BASELINE</p>
         <h2 id="profile-modal-title">Start your story.</h2>
-        <p class="modal-intro">A few starting numbers help RISE measure how far you go. You can update your profile later.</p>
+        <p class="modal-intro">A few starting numbers help ASCND measure how far you go. You can update your profile later.</p>
         <div class="form-grid">
           <label data-setup="1" class="field field-wide">YOUR NAME<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
           <label data-setup="2" class="field">HEIGHT <span class="unit">CM</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
@@ -635,7 +636,7 @@
           <button type="button" id="setup-back" class="button">← Back</button>
           <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         </div>
-        <p class="account-switch-prompt">Already have a RISE account? <button class="text-button" id="open-login" type="button">Log in</button></p>
+        <p class="account-switch-prompt">Already have an ASCND account? <button class="text-button" id="open-login" type="button">Log in</button></p>
         <p data-setup="7" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private. By creating an account you agree to the terms. <br><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
       </form>
     </dialog>
@@ -669,8 +670,8 @@
         <button class="button button-primary full-button" id="download-backup">Download encrypted backup</button>
         <button class="button button-secondary full-button" id="download-data">Export readable data (.json)</button>
         <details class="fold"><summary>Restore an encrypted backup</summary>
-          <p>Use your own RISE file for this account. Keep the password you used when you saved it.</p>
-          <form id="restore-form"><input type="file" id="backup-file" accept=".rise" aria-label="Encrypted backup" required>
+          <p>Use your own ASCND file for this account. Keep the password you used when you saved it.</p>
+          <form id="restore-form"><input type="file" id="backup-file" accept=".ascnd,.rise" aria-label="Encrypted backup" required>
             <label class="field">PASSWORD WHEN BACKED UP<input type="password" id="file-password" autocomplete="off" required></label>
             <button class="button button-secondary full-button">Check backup</button>
           </form>
@@ -705,8 +706,8 @@
         <form id="reset-password-form" hidden>
           <label class="field">NEW PASSWORD<input type="password" id="reset-new" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
           <label class="field">CONFIRM PASSWORD<input type="password" id="reset-confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
-          <label class="field" id="reset-proof-field">SAVED RISE CODE OR OLD PASSWORD (OPTIONAL)<input id="reset-proof" type="password" autocomplete="off" maxlength="128"></label>
-          <p class="privacy-note" id="reset-history-note">Use a device where you stayed signed in. Otherwise, unlocking your encrypted history requires your previous password or saved RISE recovery code.</p>
+          <label class="field" id="reset-proof-field">SAVED ASCND CODE OR OLD PASSWORD (OPTIONAL)<input id="reset-proof" type="password" autocomplete="off" maxlength="128"></label>
+          <p class="privacy-note" id="reset-history-note">Use a device where you stayed signed in. Otherwise, unlocking your encrypted history requires your previous password or saved ASCND recovery code.</p>
           <button class="button button-primary modal-submit" type="submit">Save new password</button>
         </form>
         <p id="recovery-status" role="status"></p>
@@ -723,11 +724,11 @@
 
     <dialog class="modal setup-screen" id="auth-modal" aria-labelledby="auth-title">
       <form class="modal-form" id="auth-form">
-        <div class="modal-top"><div class="modal-logo">R</div>
+        <div class="modal-top"><div class="modal-logo">A</div>
         </div>
-        <p class="eyebrow"><span class="status-dot"></span> RISE ACCOUNT ACCESS</p>
+        <p class="eyebrow"><span class="status-dot"></span> ASCND ACCOUNT ACCESS</p>
         <button type="button" class="button button-primary app-update" hidden>Update app</button>
-        <h2 id="auth-title">Log in to RISE</h2>
+        <h2 id="auth-title">Log in to ASCND</h2>
         <p class="modal-intro" id="auth-description">Use the same email and password on your computer and phone.</p>
         <label class="field" for="auth-email">EMAIL ADDRESS<input id="auth-email" name="email" type="email" maxlength="254" autocomplete="username" required /></label>
         <label class="field" for="auth-password">PASSWORD<input id="auth-password" name="password" type="password" minlength="6" maxlength="128" autocomplete="current-password" required /></label>
@@ -748,7 +749,7 @@
 
     <dialog id="n-scan" class="modal" aria-labelledby="n-scan-title">
       <div class="n-head"><h2 id="n-scan-title">Scan barcode</h2><button type="button" class="icon-button" id="n-scan-close" aria-label="Close scanner">×</button></div>
-      <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. RISE sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
+      <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. ASCND sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
       <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline></video></div>
       <button type="button" id="n-zoom" class="n-link" hidden>Zoom in</button>
       <p role="status" id="n-scan-status"></p>
@@ -830,21 +831,21 @@
     <dialog class="modal install-modal" id="install-modal">
       <div class="modal-form">
         <div class="modal-top">
-          <div class="modal-logo">R</div>
+          <div class="modal-logo">A</div>
           <button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button>
         </div>
-        <p class="eyebrow"><span class="status-dot"></span> TAKE RISE WITH YOU</p>
-        <h2>Install RISE.</h2>
+        <p class="eyebrow"><span class="status-dot"></span> TAKE ASCND WITH YOU</p>
+        <h2>Install ASCND.</h2>
         <p class="modal-intro" id="install-instructions-copy">Use your browser’s Install app or Add to Home Screen option.</p>
       </div>
     </dialog>
 
     <script src="./foods.js?v=3"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=3"></script>
+    <script src="./barcode.js?v=4"></script>
     <script src="./nutrition.js?v=14"></script>
     <script src="./friends.js?v=3"></script>
     <script src="./muscles.js?v=13"></script>
-    <script src="./app.js?v=50"></script>
+    <script src="./app.js?v=51"></script>
   </body>
 </html>
