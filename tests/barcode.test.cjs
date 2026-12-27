@@ -131,3 +131,43 @@ test("a stalled native reader falls back to actual frame pixels and releases the
     assert.ok(stopped);
   } finally {controller.abort();}
 });
+
+test("typed codes accept copied separators and retry equivalent UPC and EAN forms only",async()=>{
+  const urls=[];
+  const lookup=Function("fetch",source+";return RiseBarcode.lookup")(async url=>{
+    urls.push(url);
+    return urls.length===1 ? {status:404} : {ok:true,json:async()=>({product:{product_name:"Example"}})};
+  });
+  assert.equal((await lookup("0\u200b36000–29145 2")).name,"Example");
+  assert.match(urls[0],/\/036000291452\.json/);
+  assert.match(urls[1],/\/0036000291452\.json/);
+  await assert.rejects(lookup("4006381333932"),/Invalid/);
+  assert.equal(urls.length,2);
+});
+
+test("live camera reads soft bars on the detailed pass without a native detector",async()=>{
+  let row=labelRow(2.5,70);
+  for(let n=0;n<5;n++) row=row.map((x,i)=>Math.round(((row[i-1]??x)+2*x+(row[i+1]??x))/4));
+  assert.equal(B.decodeRow(row),"");
+  let stopped=false;
+  const nav={mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped=true}}]})}};
+  const ctx={drawImage(){},translate(){},rotate(){},getImageData(x,y,w,h){
+    const data=new Uint8ClampedArray(w*h*4);
+    if(w===row.length) for(let i=0;i<2*w;i++) data.fill(row[i%w],4*i,4*i+3);
+    return {data};
+  }};
+  const doc={createElement:()=>({getContext:()=>ctx})};
+  const scanner=Function("navigator","document","BarcodeDetector",source+";return RiseBarcode")(nav,doc,undefined);
+  const video={videoWidth:row.length,videoHeight:480,readyState:2,play:async()=>{}};
+  const control=new AbortController();
+  let timer;
+  try {
+    const found=await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error("No live read")),2000);
+      scanner.camera(video,control.signal,resolve).catch(reject);
+    });
+    assert.equal(found,"4006381333931");
+    assert.equal(stopped,true);
+    assert.equal(await scanner.capture(video,control.signal),found);
+  } finally {clearTimeout(timer);control.abort();}
+});

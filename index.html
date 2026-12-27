@@ -376,7 +376,7 @@
               <div class="n-head"><h2 id="n-picker-title">Log food</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-food"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan barcode</button><button class="n-link" data-n="custom">＋ Custom food</button></div>
               <form id="n-log">
                 <div class="n-grid">
-                  <label class="field">SEARCH FOODS<input id="n-search" type="search" placeholder="Try eggs, pap or milk" autocomplete="off"></label>
+                  <label class="field">SEARCH FOODS<input id="n-search" type="search" placeholder="Food name or barcode" autocomplete="off"></label>
                   <label class="field">CATEGORY<select id="n-group"></select></label>
                 </div>
                 <div id="n-results"></div>
@@ -807,11 +807,12 @@
       <div class="n-head"><h2 id="n-scan-title">Scan barcode</h2><button type="button" class="icon-button" id="n-scan-close" aria-label="Close scanner">×</button></div>
       <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. ASCND sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
       <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline></video></div>
+      <button type="button" id="n-capture" class="button button-secondary" hidden>Read frame</button>
       <button type="button" id="n-zoom" class="n-link" hidden>Zoom in</button>
       <p role="status" id="n-scan-status"></p>
       <form id="n-lookup" class="n-line">
-        <label class="field">Barcode number<input required id="n-code" type="text" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Type the digits"></label>
-        <button class="button button-secondary">Look up</button>
+        <label class="field">Barcode number<input required id="n-code" type="text" inputmode="numeric" autocomplete="off" maxlength="40" enterkeyhint="search" placeholder="All digits, including zeros"></label>
+        <button type="submit" class="button button-secondary">Look up</button>
       </form>
       <button type="button" class="n-link" id="n-camera-toggle">Start camera</button>
       <button type="button" class="n-link" id="n-photo-pick">Choose a barcode photo</button>
@@ -905,8 +906,8 @@
 
     <script src="./foods.js?v=3"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=4"></script>
-    <script src="./nutrition.js?v=15"></script>
+    <script src="./barcode.js?v=5"></script>
+    <script src="./nutrition.js?v=16"></script>
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=13"></script>
     <script src="./timer.js?v=1"></script>

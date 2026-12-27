@@ -130,6 +130,15 @@ const Nutrition = (() => {
   function results() {
     const normal = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-’']/g,"");
     const q = normal(el("search").value.trim());
+    const barcode=RiseBarcode.normalize(el("search").value);
+    if(barcode) {
+      const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(barcode));
+      el("results").innerHTML=saved ? action("pick",saved.name,saved.id) :
+        action("lookup-code","Look up "+barcode+" on Open Food Facts",barcode);
+      el("results").hidden=false;
+      el("item").hidden=true;
+      return;
+    }
     const terms = q.split(/\s+/).map(term => term.length>3 ? term.replace(/ies$/, "y").replace(/s$/, "") : term);
     const group = el("group").value;
     const matches = all().filter(f => {
@@ -428,6 +437,7 @@ const Nutrition = (() => {
     const old = entries(selectedDate).find(e => e.id===id);
     const saved = data().meals.find(m => m.id===id);
     switch(n) {
+      case "lookup-code": openScan(false,id); break;
       case "scan-food": openScan(false); break;
       case "scan-recipe": openScan(true); break;
       case "new-recipe": openRecipe(); break;
@@ -515,17 +525,19 @@ const Nutrition = (() => {
         break;
     }
   }
-  let camera, request, scanOwner, recipeMode, reviewed, scanGeneration=0;
+  let typingTimer, camera, request, scanOwner, recipeMode, reviewed, scanGeneration=0;
   const nutrients=["scan-kcal","scan-protein","scan-carbs","scan-fat"];
   function stopCamera() {
     camera?.abort();
     camera=null;
     el("camera").hidden=true;
+    el("capture").hidden=true;
     el("zoom").hidden=true;
     el("zoom").onclick=null;
     el("camera-toggle").textContent="Start camera";
   }
   function resetScan() {
+    clearTimeout(typingTimer);
     scanGeneration++;
     request?.abort();
     request=null;
@@ -543,6 +555,7 @@ const Nutrition = (() => {
   }
   async function startCamera() {
     resetScan();
+    el("code").value="";
     camera=new AbortController();
     const signal=camera.signal;
     el("camera-toggle").textContent="Stop camera";
@@ -550,12 +563,15 @@ const Nutrition = (() => {
     try {
       el("camera").hidden=false;
       await RiseBarcode.camera(el("video"),signal,code=>{
+        if(signal.aborted) return;
         el("code").value=code;
         lookupCode();
       },message=>{
         if (!signal.aborted) el("scan-status").textContent=message;
       });
       if (signal.aborted) return;
+      el("capture").hidden=false;
+      el("capture").disabled=false;
       el("scan-status").textContent="Scanning… Line up the bars across the centre line. Leave white space at both ends.";
       const track=el("video").srcObject?.getVideoTracks?.()[0];
       let zoom;
@@ -583,13 +599,23 @@ const Nutrition = (() => {
       el("scan-status").textContent=reason+" You can also choose a photo or enter the number.";
     }
   }
-  function openScan(recipe) {
+  function openScan(recipe,code="") {
     scanOwner=activeAccountId;
     recipeMode=recipe;
     el("scan").showModal();
     el("scan").scrollTop=0;
     el("scan-close").focus();
-    startCamera();
+    if(code) {
+      el("code").value=code;
+      lookupCode();
+    } else startCamera();
+  }
+  function codeHint() {
+    const digits=el("code").value.trim().replace(/[\s-]/g,"");
+    if(!digits) return "Enter the digits printed below the bars.";
+    if(!/^\d+$/.test(digits)) return "Use only the numbers printed below the bars.";
+    if([8,12,13,14].includes(digits.length)) return "Check all "+digits.length+" digits, including the first and last. The check digit doesn’t match.";
+    return digits.length+" digits entered. Include the small digits on both ends. Use 8, 12, 13 or 14 digits.";
   }
   async function lookupCode() {
     stopCamera();
@@ -597,10 +623,11 @@ const Nutrition = (() => {
     const code=RiseBarcode.normalize(el("code").value);
     const status=el("scan-status");
     if(!code) {
-      status.textContent="Check the barcode digits, including any leading zeros. Use an 8, 12, 13 or 14 digit product code.";
+      status.textContent=codeHint();
       return;
     }
     el("code").value=code;
+    el("code").blur?.();
     const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(code));
     let info,source=saved?.source || "Your label";
     if(saved) {
@@ -632,6 +659,7 @@ const Nutrition = (() => {
     nutrients.forEach((id,i)=>el(id).value=info?.base[i] ?? "");
     el("use-product").textContent=recipeMode ? "Save & add to recipe" : "Save & select food";
     el("review").hidden=false;
+    status.scrollIntoView({block:"nearest"});
   }
   async function useProduct(event) {
     event.preventDefault();
@@ -676,7 +704,21 @@ const Nutrition = (() => {
   }
   function initScanner() {
     el("scan-close").onclick=endScan;
+    el("capture").onclick=async()=>{
+      if(!camera || el("capture").disabled) return;
+      const {signal}=camera;
+      el("capture").disabled=true;
+      el("scan-status").textContent="Reading a still frame on this device…";
+      const code=await RiseBarcode.capture(el("video"),signal).catch(()=>"");
+      if(signal.aborted) return;
+      el("capture").disabled=false;
+      if(code) {
+        el("code").value=code;
+        lookupCode();
+      } else el("scan-status").textContent="Couldn’t read the frame. Live scan is still running. Try better light or a photo.";
+    };
     el("photo-pick").onclick=()=>{
+      resetScan();
       stopCamera();
       el("scan-status").textContent="Choose a clear photo or tap Start camera to scan live.";
       el("photo").click();
@@ -703,7 +745,14 @@ const Nutrition = (() => {
       if(camera) { stopCamera(); el("scan-status").textContent="Enter the barcode number."; }
       else startCamera();
     };
-    el("code").addEventListener("input",()=>{ stopCamera(); resetScan(); });
+    el("code").addEventListener("input",()=>{
+      stopCamera();
+      resetScan();
+      const code=RiseBarcode.normalize(el("code").value);
+      el("scan-status").textContent=code ? "Valid barcode. Looking up shortly…" : codeHint();
+      // Allow a longer code to be completed before submitting a valid prefix.
+      if(code) typingTimer=setTimeout(lookupCode,code.length<13 ? 1400 : 700);
+    });
     el("lookup").addEventListener("submit",event=>{event.preventDefault();lookupCode();});
     el("review").addEventListener("submit",useProduct);
     window.addEventListener("pagehide",endScan);
@@ -728,6 +777,11 @@ const Nutrition = (() => {
     });
     $("#nutrition-date").addEventListener("change",e=>go(e.target.value));
     el("search").addEventListener("input",results);
+    el("search").addEventListener("keydown",event=>{
+      if(event.key!=="Enter" || el("results").hidden || !RiseBarcode.normalize(el("search").value)) return;
+      event.preventDefault();
+      el("results").querySelector("button")?.click();
+    });
     el("search").addEventListener("focus",results);
     el("group").addEventListener("change",results);
     el("log").addEventListener("input",e=>{

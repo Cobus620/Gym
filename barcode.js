@@ -1,7 +1,7 @@
 // Camera frames stay on the device. Lookups request only the printed code.
 const RiseBarcode = (() => {
   function normalize(input) {
-    const code = String(input).replace(/[\s-]/g,"");
+    const code = String(input).normalize("NFKC").replace(/[\s\u200b-\u200f\u2010-\u2015-]/g,"");
     if (!/^(?:\d{8}|\d{12,14})$/.test(code) || /^0+$/.test(code)) return "";
     let sum = 0;
     for (let i=0;i<code.length;i++) sum += +code[code.length-1-i]*(i%2 ? 3 : 1);
@@ -27,13 +27,26 @@ const RiseBarcode = (() => {
   }
   async function lookup(code,signal) {
     const fields="product_name,product_name_en,brands,serving_size,serving_quantity,serving_quantity_unit,nutriments";
-    const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields="+fields+"&app_name=ASCND",{
-      signal, credentials:"omit", referrerPolicy:"no-referrer"
-    });
-    if (response.status===404) return null;
-    if (!response.ok) throw Error("Lookup unavailable");
-    const result=await response.json();
-    return result.product ? product(result.product) : null;
+    const valid=normalize(code);
+    if(!valid) throw Error("Invalid barcode");
+    // UPC-A may be indexed with or without the leading EAN zero.
+    const candidates=[valid];
+    if(valid.length===12) candidates.push("0"+valid);
+    if(valid.length===13 && valid.startsWith("0")) candidates.push(valid.slice(1));
+    if(valid.length===14 && valid.startsWith("0")) {
+      candidates.push(valid.slice(1));
+      if(valid.startsWith("00")) candidates.push(valid.slice(2));
+    }
+    for(const value of candidates) {
+      const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+value+".json?fields="+fields+"&app_name=ASCND",{
+        signal, credentials:"omit", referrerPolicy:"no-referrer"
+      });
+      if(response.status===404) continue;
+      if(!response.ok) throw Error("Lookup unavailable");
+      const result=await response.json();
+      if(result.product) return product(result.product);
+    }
+    return null;
   }
 
   // Fallback for browsers without BarcodeDetector. A digit consists of four
@@ -143,7 +156,7 @@ const RiseBarcode = (() => {
   // Sample along both axes so portrait and landscape packaging work alike.
   // Require a repeat on separate scan lines for the software decoder.
   function readFrame(source,canvas,photo=false,angle=0) {
-    const w=source.videoWidth || source.naturalWidth, h=source.videoHeight || source.naturalHeight;
+    const w=source.videoWidth || source.naturalWidth || source.width, h=source.videoHeight || source.naturalHeight || source.height;
     if(!w || !h) return "";
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
     const lines=photo ? 61 : 25;
@@ -179,10 +192,37 @@ const RiseBarcode = (() => {
           const p=4*(y*width+x);
           row[x]=(pixels[p]+2*pixels[p+1]+pixels[p+2])>>2;
         }
-        const code=decodeRow(row);
+        let code=decodeRow(row);
+        // On dense passes, boost soft transitions between narrow webcam bars.
+        // Keep the checksum and two-line agreement for the enhanced image too.
+        if(!code && photo && y<25) {
+          const sharp=new Uint8ClampedArray(width);
+          for(let i=2;i<width-2;i++) sharp[i]=3*row[i]-row[i-2]-row[i+2];
+          sharp[0]=row[0]; sharp[1]=row[1];
+          sharp[width-2]=row[width-2]; sharp[width-1]=row[width-1];
+          code=decodeRow(sharp);
+        }
         if(code && seen.has(code)) return code;
         if(code) seen.add(code);
       }
+    }
+    return "";
+  }
+  // Freeze a single local frame for the denser photo pass. Drawing a playing
+  // video repeatedly can sample different frames on some camera drivers.
+  function snapshot(video,canvas) {
+    const w=video.videoWidth, h=video.videoHeight;
+    if(!w || !h) return null;
+    if(canvas.width!==w) canvas.width=w;
+    if(canvas.height!==h) canvas.height=h;
+    canvas.getContext("2d").drawImage(video,0,0,w,h);
+    return canvas;
+  }
+  function readStill(source) {
+    const canvas=document.createElement("canvas");
+    for(const angle of [0,.25,-.25,.12,-.12]) {
+      const code=readFrame(source,canvas,true,angle);
+      if(code) return code;
     }
     return "";
   }
@@ -207,12 +247,7 @@ const RiseBarcode = (() => {
         const result=await bounded(readNative(reader,image),1200).catch(()=>"");
         if(result) return result;
       }
-      const canvas=document.createElement("canvas");
-      for(const angle of [0,.25,-.25]) {
-        const code=readFrame(image,canvas,true,angle);
-        if (code) return code;
-      }
-      return "";
+      return readStill(image);
     } finally { URL.revokeObjectURL(url); }
   }
   // Some browsers expose the detector but never settle a detection promise.
@@ -224,6 +259,21 @@ const RiseBarcode = (() => {
         timer=setTimeout(()=>resolve(null),ms);
       })]);
     } finally { clearTimeout(timer); }
+  }
+  async function capture(video,signal) {
+    const track=video.srcObject?.getVideoTracks?.()[0];
+    const frozen=snapshot(video,document.createElement("canvas"));
+    if(track && typeof ImageCapture!=="undefined") {
+      try {
+        const blob=await bounded(new ImageCapture(track).takePhoto(),2500);
+        if(signal.aborted) return "";
+        if(blob) {
+          const code=await photo(blob);
+          if(code) return code;
+        }
+      } catch { /* Most webcams only expose the video frame. */ }
+    }
+    return !signal.aborted && frozen ? readStill(frozen) : "";
   }
   async function camera(video,signal,found,feedback=()=>{}) {
     const media=navigator.mediaDevices;
@@ -254,6 +304,7 @@ const RiseBarcode = (() => {
         track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
     } catch { /* Optional autofocus. */ }
     const canvas=document.createElement("canvas");
+    const still=document.createElement("canvas");
     let detector=await bounded(nativeReader(),650);
     let frame=0, attempts=0, errors=0;
     async function scan() {
@@ -269,7 +320,12 @@ const RiseBarcode = (() => {
         }
         if(!code && !signal.aborted) {
           try {
-            code=readFrame(video,canvas,false,[0,.18,0,-.18,0,.36,0,-.36][frame++%8]);
+            // Interleave quick passes with one photo-quality angle at a time.
+            const pass=frame++%10;
+            const angle=[0,0,.18,.25,0,-.25,-.18,.12,0,-.12][pass];
+            const dense=pass%2===1;
+            const source=dense ? snapshot(video,still) : video;
+            if(source) code=readFrame(source,canvas,dense,angle);
             errors=0;
           } catch { errors++; }
         }
@@ -281,11 +337,11 @@ const RiseBarcode = (() => {
         if (errors===3 || (attempts%16===0 && (video.readyState<2 || errors)))
           feedback("Camera frames unavailable. Restart the camera, choose a barcode photo or enter the digits.");
         else if (attempts%16===0)
-          feedback("No code yet. Keep both white margins visible. Move back to focus, then zoom in if available. Avoid glare.");
+          feedback("No code yet. Keep both ends visible, avoid glare and move back to focus. Try Read frame for a detailed scan.");
         timer=setTimeout(scan,160);
       }
     }
     await scan();
   }
-  return {normalize,key,product,lookup,camera,photo,decodeRow,readFrame};
+  return {normalize,key,product,lookup,camera,capture,photo,decodeRow,readFrame};
 })();
