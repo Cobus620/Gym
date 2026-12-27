@@ -248,7 +248,7 @@
               <p id="xp-week"></p>
               <details class="fold" id="xp-guide">
                 <summary>How your rank is earned</summary>
-                <p><b>Strength</b> · Earn 50 XP per 5% above your starting max on bench press, barbell squat or deadlift. Each extra rep above your starting pull-ups, dips or hanging leg raises earns 50 XP. Improve all six for 250 bonus XP.</p>
+                <p><b>Strength</b> · Earn 50 XP per 5% above your starting max on your three selected lifts. Each extra rep above your starting bodyweight maxes earns 50 XP. Improve all six for 250 bonus XP.</p>
                 <p><b>Consistency</b> · Earn 15 XP for your first logged workout each day and 30 extra for training on three days in a Monday–Sunday week. Each block of four consecutive qualifying weeks earns 150 XP. Every twelve in a row adds another 500 XP. Planned rest preserves your daily streak.</p>
                 <p><b>Records</b> · Each optional max earns 20 XP per day you beat your best. Other exercises earn 20 XP for beating an earlier day’s record, once each for up to three exercises per week. Workout records outside the six can earn up to 5 extra XP based on related starting strength.</p>
                 <p>Each milestone counts once. Editing your logs or starting values recalculates XP. Your highest rank stays unlocked. Previous rank credit protects progress earned before this update.</p>
@@ -663,15 +663,15 @@
           <label data-setup="1" class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
           <label data-setup="2" class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
           <details data-setup="2" class="field-wide fold"><summary>Which activity level fits me?</summary><div id="activity-guide"></div></details>
-          <div data-setup="2" class="field-wide" id="manual-starts" hidden><label class="remember-device"><input type="checkbox" id="enter-maxes"><span>Enter my strength maxes now (optional)</span></label></div>
+          <div data-setup="2" class="field-wide" id="manual-starts" hidden><label class="remember-device"><input type="checkbox" id="enter-maxes"><span>Choose baseline exercises or enter maxes (optional)</span></label></div>
           <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>Leave blank to use the best set from your first session.</span></div>
-          <label data-setup="3" class="field">PULL-UPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="Auto" /></label>
-          <label data-setup="3" class="field">HANGING LEG RAISES<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="Auto" /></label>
-          <label data-setup="3" class="field field-wide">DIPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="Auto" /></label>
+          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">PULL-UPS OR ALTERNATIVE<select name="choice-pullups"></select></label><label class="field">REPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
+          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">HANGING LEG RAISES OR ALTERNATIVE<select name="choice-hangingLegRaises"></select></label><label class="field">REPS<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="Auto" /></label></div>
+          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">DIPS OR ALTERNATIVE<select name="choice-dips"></select></label><label class="field">REPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
           <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Leave blank to estimate from your first session.</span></div>
-          <label data-setup="4" class="field">BENCH PRESS<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label>
-          <label data-setup="4" class="field">DEADLIFT<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label>
-          <label data-setup="4" class="field field-wide">BARBELL SQUAT<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label>
+          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">BENCH PRESS OR ALTERNATIVE<select name="choice-benchPress"></select></label><label class="field">KG<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
+          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">DEADLIFT OR ALTERNATIVE<select name="choice-deadlift"></select></label><label class="field">KG<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
+          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">BARBELL SQUAT OR ALTERNATIVE<select name="choice-squat"></select></label><label class="field">KG<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
         </div>
         <section id="optional-starts" data-setup="5" hidden></section>
         <div data-setup="6" class="avatar-picker-block">
@@ -806,15 +806,19 @@
     <dialog id="n-scan" class="modal" aria-labelledby="n-scan-title">
       <div class="n-head"><h2 id="n-scan-title">Scan barcode</h2><button type="button" class="icon-button" id="n-scan-close" aria-label="Close scanner">×</button></div>
       <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. ASCND sends unsaved codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
-      <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline></video></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="button button-primary" id="n-camera-toggle">Start camera</button>
+        <button type="button" class="button button-secondary" id="n-take-photo">Take photo</button>
+        <input type="file" id="n-snap" accept="image/*" capture="environment" hidden>
+      </div>
+      <p role="status" id="n-scan-status"></p>
+      <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline webkit-playsinline></video></div>
       <button type="button" id="n-capture" class="button button-secondary" hidden>Read frame</button>
       <button type="button" id="n-zoom" class="n-link" hidden>Zoom in</button>
-      <p role="status" id="n-scan-status"></p>
       <form id="n-lookup" class="n-line">
         <label class="field">Barcode number<input required id="n-code" type="text" inputmode="numeric" autocomplete="off" maxlength="40" enterkeyhint="search" placeholder="All digits, including zeros"></label>
         <button type="submit" class="button button-secondary">Look up</button>
       </form>
-      <button type="button" class="n-link" id="n-camera-toggle">Start camera</button>
       <button type="button" class="n-link" id="n-photo-pick">Choose a barcode photo</button>
       <input type="file" id="n-photo" accept="image/*" hidden>
       <form id="n-review" hidden>
@@ -906,11 +910,11 @@
 
     <script src="./foods.js?v=3"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=5"></script>
-    <script src="./nutrition.js?v=16"></script>
+    <script src="./barcode.js?v=6"></script>
+    <script src="./nutrition.js?v=17"></script>
     <script src="./friends.js?v=4"></script>
-    <script src="./muscles.js?v=13"></script>
+    <script src="./muscles.js?v=14"></script>
     <script src="./timer.js?v=1"></script>
-    <script src="./app.js?v=54"></script>
+    <script src="./app.js?v=55"></script>
   </body>
 </html>

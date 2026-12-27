@@ -139,3 +139,29 @@ test("manual first max and future sessions do not create free strength XP",()=>{
   assert.equal(compute(data).trainingProfile.squatMax,70);
   assert.equal(compute(data).markers.length,1);
 });
+
+test("each alternative uses its own units, workout history and strength XP",()=>{
+  const options=Function(part("const WEIGHTED_EXERCISES","// Rows follow")+
+    part("function rankPresetForName(","function recordName(")+
+    "return RANK_PRESETS.map(slot=>[slot,baselineChoices(slot).slice(1)])")();
+  assert.equal(options.length,6);
+  for (const [slot,choices] of options) {
+    assert.ok(choices.length>=2);
+    for (const p of choices) {
+      assert.equal(p.metric,slot.metric);
+      const kg=p.metric==="kg";
+      const profile={createdAt:date(0),[slot.profileField]:30,baselineChoices:{[slot.key]:p.key}};
+      const set=n=>({name:p.exercise,weight:kg?n:0,reps:kg?1:n,isBodyweight:!kg});
+      const data={profile,sessions:[workout(0,[set(kg?100:5)]),workout(1,[set(kg?105:6)])],maxEntries:[]};
+      const result=compute(data);
+      assert.equal(result.markers.length,1);
+      assert.equal(result.markers[0].name,p.name);
+      assert.equal(result.trainingProfile[slot.profileField],kg?100:5);
+      assert.equal(result.strength,50);
+      assert.equal(result.records,0);
+      assert.equal(profile[slot.profileField],30);
+      profile.baselineChoices={};
+      assert.equal(compute(data).markers[0].baseline,30);
+    }
+  }
+});

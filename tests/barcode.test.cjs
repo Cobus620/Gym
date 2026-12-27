@@ -171,3 +171,28 @@ test("live camera reads soft bars on the detailed pass without a native detector
     assert.equal(await scanner.capture(video,control.signal),found);
   } finally {clearTimeout(timer);control.abort();}
 });
+
+test("mobile startup retries a rejected facing preference and releases a failed preview",async()=>{
+  const calls=[];
+  let stopped=false;
+  const mediaDevices={async getUserMedia(opts){
+    calls.push(opts);
+    if (calls.length===1) throw Object.assign(Error(),{name:"NotFoundError"});
+    return {getTracks:()=>[{stop(){stopped=true;}}]};
+  }};
+  const camera=Function("navigator",source+";return RiseBarcode.camera")({mediaDevices});
+  const video={play(){assert.ok(this.muted && this.playsInline);throw Error("preview failed");}};
+  await assert.rejects(camera(video,new AbortController().signal,()=>{}),/preview failed/);
+  assert.equal(calls[0].video.facingMode.ideal,"environment");
+  assert.equal(calls[1].video,true);
+  assert.ok(stopped);
+  assert.equal(video.srcObject,null);
+});
+
+test("denied camera permission does not cause a second prompt",async()=>{
+  let calls=0;
+  const mediaDevices={async getUserMedia(){calls++;throw Object.assign(Error(),{name:"NotAllowedError"});}};
+  const camera=Function("navigator",source+";return RiseBarcode.camera")({mediaDevices});
+  await assert.rejects(camera({},new AbortController().signal,()=>{}),{name:"NotAllowedError"});
+  assert.equal(calls,1);
+});

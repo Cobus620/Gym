@@ -184,14 +184,16 @@ const MuscleMap = (() => {
     const name=set.name==="Squats" && !set.isBodyweight && set.weight>0 ? "Barbell squats" :
       ({"Weighted pull-ups":"Pull-ups","Weighted dips":"Dips"})[set.name] || set.name;
     const weight=Math.max(0,Number(set.weight)||0);
-    const lift=Number(profile[liftFields.get(name)]);
-    const start=profile[repFields.get(name)];
+    const field=profile.anchorNames ? Object.keys(profile.anchorNames).find(k=>profile.anchorNames[k]===name) :
+      liftFields.get(name) || repFields.get(name);
+    const lift=field?.endsWith("Max") ? Number(profile[field]) : 0;
+    const start=field && !field.endsWith("Max") ? profile[field] : null;
     const body=Number(profile.weight)||0;
     let ratio;
     if (lift>0 && weight>0) {
       // Eight reps at 75% of the initial max receive standard set credit.
       ratio=weight/(.75*lift)*Math.sqrt(reps/8);
-    } else if (repFields.has(name) && start!=null && start!=="") {
+    } else if (start!=null && start!=="") {
       ratio=Math.sqrt(reps/Math.max(1,Number(start))) * (body>0 ? 1+weight/body : 1);
     } else {
       const load=(set.isBodyweight ? body : 0)+weight;

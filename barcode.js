@@ -280,9 +280,9 @@ const RiseBarcode = (() => {
     if (!media?.getUserMedia) throw Error("No camera API");
     let stream;
     try {
-      stream=await media.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+      stream=await media.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});
     } catch(error) {
-      if (signal.aborted || error.name!=="OverconstrainedError") throw error;
+      if (signal.aborted || !["OverconstrainedError","NotFoundError","TypeError","NotReadableError","AbortError"].includes(error.name)) throw error;
       stream=await media.getUserMedia({audio:false,video:true});
     }
     let timer;
@@ -293,10 +293,15 @@ const RiseBarcode = (() => {
     }
     if(signal.aborted) return stop();
     signal.addEventListener("abort",stop,{once:true});
+    video.defaultMuted=true;
     video.muted=true;
     video.playsInline=true;
-    video.srcObject=stream;
-    try { await video.play(); }
+    try {
+      video.srcObject=stream;
+      await video.play();
+      while (!signal.aborted && video.readyState<2) await new Promise(resolve=>setTimeout(resolve,80));
+      if (signal.aborted) return;
+    }
     catch(error) { stop(); throw error; }
     const track=stream.getVideoTracks?.()[0];
     try {

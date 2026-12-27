@@ -558,8 +558,15 @@ const Nutrition = (() => {
     el("code").value="";
     camera=new AbortController();
     const signal=camera.signal;
-    el("camera-toggle").textContent="Stop camera";
-    el("scan-status").textContent="Waiting for the camera…";
+    el("scan").scrollTop=0;
+    el("camera-toggle").textContent="Cancel";
+    el("scan-status").textContent="Allow camera access when prompted…";
+    const timeout=setTimeout(()=>{
+      if (signal.aborted) return;
+      stopCamera();
+      el("scan-status").textContent="Camera didn’t start. Check camera permissions or tap Take photo.";
+    },20000);
+    signal.addEventListener("abort",()=>clearTimeout(timeout),{once:true});
     try {
       el("camera").hidden=false;
       await RiseBarcode.camera(el("video"),signal,code=>{
@@ -570,10 +577,17 @@ const Nutrition = (() => {
         if (!signal.aborted) el("scan-status").textContent=message;
       });
       if (signal.aborted) return;
+      if (document.hidden) { stopCamera(); return; }
+      el("camera-toggle").textContent="Stop camera";
       el("capture").hidden=false;
       el("capture").disabled=false;
       el("scan-status").textContent="Scanning… Line up the bars across the centre line. Leave white space at both ends.";
       const track=el("video").srcObject?.getVideoTracks?.()[0];
+      track?.addEventListener?.("ended",()=>{
+        if (signal.aborted) return;
+        stopCamera();
+        el("scan-status").textContent="Camera disconnected. Tap Start camera to retry.";
+      },{once:true});
       let zoom;
       try { zoom=track?.getCapabilities?.().zoom; } catch { return; }
       if (zoom?.max>1 && zoom.min<=1) {
@@ -594,10 +608,13 @@ const Nutrition = (() => {
     } catch (error) {
       if (signal.aborted) return;
       stopCamera();
-      const reason=error.name==="NotAllowedError" ? "Allow camera access in your browser’s site settings and tap Start camera." :
-        error.name==="NotReadableError" ? "Close other apps using the camera and retry." : "Camera unavailable on this device.";
-      el("scan-status").textContent=reason+" You can also choose a photo or enter the number.";
-    }
+      const reason=window.isSecureContext===false ? "Open ASCND over HTTPS to scan live." :
+        !navigator.mediaDevices?.getUserMedia ? "Live camera unavailable here. Open ASCND directly in Safari or Chrome." :
+        ["NotAllowedError","SecurityError"].includes(error.name) ? "Allow camera access for this site and browser in your phone settings, then retry." :
+        error.name==="NotReadableError" ? "Close other apps using the camera and retry." :
+        error.name==="NotFoundError" ? "No camera detected." : "Camera couldn’t start. Try opening ASCND in Safari or Chrome.";
+      el("scan-status").textContent=reason+" You can also tap Take photo or enter the digits.";
+    } finally { clearTimeout(timeout); }
   }
   function openScan(recipe,code="") {
     scanOwner=activeAccountId;
@@ -608,7 +625,7 @@ const Nutrition = (() => {
     if(code) {
       el("code").value=code;
       lookupCode();
-    } else startCamera();
+    } else el("scan-status").textContent="Start the live camera, take a photo or enter the digits.";
   }
   function codeHint() {
     const digits=el("code").value.trim().replace(/[\s-]/g,"");
@@ -723,7 +740,12 @@ const Nutrition = (() => {
       el("scan-status").textContent="Choose a clear photo or tap Start camera to scan live.";
       el("photo").click();
     };
-    el("photo").onchange=async event=>{
+    el("take-photo").onclick=()=>{
+      stopCamera();
+      resetScan();
+      el("snap").click();
+    };
+    el("snap").onchange=el("photo").onchange=async event=>{
       const file=event.target.files?.[0];
       if(!file) return;
       event.target.value="";
@@ -756,7 +778,10 @@ const Nutrition = (() => {
     el("lookup").addEventListener("submit",event=>{event.preventDefault();lookupCode();});
     el("review").addEventListener("submit",useProduct);
     window.addEventListener("pagehide",endScan);
-    document.addEventListener("visibilitychange",()=>{ if(document.hidden && camera) stopCamera(); });
+    document.addEventListener("visibilitychange",()=>{ if(document.hidden && camera && el("video").srcObject) {
+      stopCamera();
+      el("scan-status").textContent="Camera paused. Tap Start camera to resume.";
+    } });
   }
   function init() {
     initScanner();

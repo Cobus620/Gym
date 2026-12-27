@@ -1,4 +1,4 @@
-const CACHE_NAME = "rise-app-shell-v82";
+const CACHE_NAME = "rise-app-shell-v83";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,10 +8,10 @@ const APP_SHELL = [
   "./styles.css?v=43",
   "./foods.js?v=3",
   "./nutrition-model.js?v=3",
-  "./barcode.js?v=5",
-  "./nutrition.js?v=16",
-  "./muscles.js?v=13",
-  "./app.js?v=54",
+  "./barcode.js?v=6",
+  "./nutrition.js?v=17",
+  "./muscles.js?v=14",
+  "./app.js?v=55",
   "./firebase-client.js?v=5",
   "./friends.js?v=4",
   "./timer.js?v=1",
