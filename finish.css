@@ -323,3 +323,81 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
   #setup-welcome[open] .intro-copy,.intro-phone img { animation:intro-enter .36s ease-out; }
   @keyframes intro-enter { from { opacity:0; transform:translateY(9px); } }
 }
+
+/* Account screens */
+:is(#auth-modal,#profile-modal.setup-screen,#setup-complete,#verify-registration) .modal-form {
+  width:min(100%,570px); padding-inline:clamp(20px,5vw,40px);
+}
+#auth-form .modal-top { justify-content:flex-end; flex-direction:row-reverse; gap:12px; margin-bottom:30px; }
+.account-brand { font:800 italic 24px var(--font); letter-spacing:.04em; color:white; }
+#auth-form .modal-logo, #profile-form .modal-logo { border-radius:23%; }
+#auth-form #auth-title { margin-bottom:26px; }
+#auth-form #forgot-password { color:#ff96a6; margin:2px 0 0 auto; }
+#auth-form #remember-login-field { margin:8px 0 12px; }
+#auth-form #auth-create-account { background:#19161dcc; border:1px solid #ffffff40; color:white; }
+#setup-progress { height:7px; margin:4px 0 26px; }
+#setup-progress::-webkit-progress-value { border-radius:5px; }
+#setup-counter { color:#ff95a5; letter-spacing:.09em; }
+#profile-modal.setup-screen .modal-intro,#auth-form .modal-intro,#recovery-modal .modal-intro {
+  line-height:1.5; margin:10px 0 20px; font-size:15px; color:#d5ced5;
+}
+#profile-modal.setup-screen #password-setup-fields .form-grid { grid-template-columns:1fr; }
+#profile-modal.setup-screen .password-setup-fields .remember-device,#auth-form .remember-device { align-items:flex-start; line-height:1.45; font-size:14px; }
+#profile-modal.setup-screen .setup-actions { margin:18px 0 8px; }
+#profile-modal.setup-screen .setup-actions button,#auth-form .button { border-radius:13px; min-height:50px; }
+#profile-modal.setup-screen .setup-actions button { padding-inline:14px; }
+#profile-modal.setup-screen .account-switch-prompt { margin-top:6px; font-size:14px; }
+#profile-modal.setup-screen .privacy-note { font-size:14px; color:#c7c0cd; }
+#profile-modal.setup-screen #setup-policies .remember-device { display:grid; grid-template-columns:auto 1fr; }
+#setup-policies .account-error { grid-column:1/-1; }
+:is(#auth-form,#password-setup-fields,#reset-password-form) .field.password-field {
+  display:grid; grid-template-columns:minmax(0,1fr) 46px; grid-template-rows:auto auto; gap:0;
+}
+:is(#auth-form,#password-setup-fields,#reset-password-form) .password-field > input { grid-area:2/1/3/-1; min-height:48px; }
+:is(#auth-form,#password-setup-fields,#reset-password-form) .password-field > .password-eye {
+  grid-area:2/2; position:static; align-self:end; width:46px; height:48px; z-index:1; color:#e9e2eb;
+}
+:is(#auth-form,#profile-form,#recovery-modal) [aria-invalid="true"] { border-color:#ff6c85; outline-color:#ff6c85; }
+.account-error,.password-guide { display:block; grid-column:1/-1; margin-top:7px; font:500 14px/1.4 var(--font); letter-spacing:0; text-transform:none; color:#ff9dad; }
+.account-error:empty { display:none; }
+.password-guide { color:#cbc4ce; --fill:0%; --tone:#f77286; }
+.password-guide[data-level="1"] { --fill:33%; }
+.password-guide[data-level="2"] { --fill:66%; --tone:#ffbf74; }
+.password-guide[data-level="3"] { --fill:100%; --tone:#64dfbb; }
+.password-guide::before { content:""; display:block; height:4px; border-radius:5px; margin:3px 0 7px; background:linear-gradient(to right,var(--tone) var(--fill),#423b47 var(--fill)); }
+#recovery-modal { background:#131218; border-radius:20px; border-color:#ffffff26; color:white; }
+#recovery-modal .field input { min-height:48px; font-size:16px; border-radius:10px; }
+#recovery-modal .text-button,#setup-secret .text-button { color:#ff98a8; }
+#recovery-status:not(:empty) { line-height:1.5; padding:12px; background:#ffffff09; border-radius:10px; }
+#setup-secret { margin:0 0 24px; padding:18px; border:1px solid #ffffff2b; background:#151319; border-radius:16px; text-align:left; }
+#setup-secret p { line-height:1.5; font-size:15px; color:#d4ced7; margin:8px 0 14px; }
+#setup-code { display:block; padding:12px; color:white; background:#09080d; border-radius:8px; }
+#setup-secret button { margin-top:10px; }
+#verification-address { overflow-wrap:anywhere; }
+:is(#auth-submit,#profile-form .modal-submit)[aria-busy="true"] span:last-child { display:none; }
+:is(#auth-submit,#profile-form .modal-submit)[aria-busy="true"]::after,
+#recovery-modal[data-busy="true"] form:not([hidden]):not(#backup-form) .modal-submit::after {
+  content:""; width:15px; height:15px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #setup-progress::-webkit-progress-value { transition:width .2s ease-out; }
+  :is(#auth-submit,#profile-form .modal-submit)[aria-busy="true"]::after,
+  #recovery-modal[data-busy="true"] .modal-submit::after { animation:account-spin .8s linear infinite; }
+  @keyframes account-spin { to { transform:rotate(360deg); } }
+}
+#auth-form .modal-submit { flex:none; }
+:is(#auth-form,#profile-modal.setup-screen) .modal-error:empty { display:none; }
+#profile-modal.setup-screen #profile-error:not(:empty),#auth-error:not(:empty) { color:#ff9dad; line-height:1.45; }
+#recovery-modal .button-primary:enabled { background:linear-gradient(#e12b48,#b50e2b); color:white; --edge:#7d0b22; }
+#recovery-modal .modal-top { margin-bottom:16px; }
+#recovery-modal .text-button { display:block; }
+#profile-modal.setup-screen .avatar-option[aria-pressed="true"] .avatar-glyph { outline-color:#ff657e; }
+#profile-modal.setup-screen .avatar-option[aria-pressed="true"] { border-color:#ff657e; background:#381a22; color:white; }
+:is(#auth-form,#profile-modal.setup-screen) .remember-device input { width:19px; height:19px; accent-color:#d72142; }
+#profile-modal.setup-screen [data-step="8"] .password-setup-fields { margin:0; }
+#profile-modal.setup-screen [data-step="8"] .form-grid { margin:0 0 16px; gap:16px; }
+#profile-modal.setup-screen [data-step="8"] .privacy-note { margin-top:10px; line-height:1.45; }
+#profile-modal.setup-screen [data-step="8"] #setup-progress { margin-bottom:18px; }
+@media (max-width:365px) {
+  #profile-modal.setup-screen .setup-actions button { padding-inline:9px; font-size:14px; }
+}

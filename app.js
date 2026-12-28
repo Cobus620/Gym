@@ -4397,13 +4397,13 @@ $("#goals-list").addEventListener("click", async (event) => {
 });
 $$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 const setupPages = [
-  ["About you", "You can update these details later."],
-  ["Your starting point", "Choose your usual activity level. ASCND learns your strength from your workouts."],
+  ["About you", "Your name appears on your profile. Age and gender help personalise nutrition estimates for adults."],
+  ["Your starting point", "Height, weight and activity help estimate nutrition needs. Skip the optional lifts and ASCND will learn from your workouts."],
   ["Baseline · Bodyweight", "Pick one exercise per group. Leave unknown rep counts blank. Enter 0 only if you know you cannot do one rep yet."],
   ["Baseline · Lifts", "Choose your lifts. Enter known maxes in kg or leave them blank. Your first session will give us an estimate."],
   ["Personal bests · Optional", "Add any maxes you know or continue without them. Use estimated one-rep maxes in kg, added weight for weighted bodyweight moves and best single-set reps for bodyweight."],
-  ["Choose your look", "Pick a starter avatar. Unlock more in the shop."],
-  ["Terms & privacy", "Open each document in a new tab to read the full conditions. Test versions · 27 December 2026."],
+  ["Choose your look", "Keep the selected avatar or pick a different one. You can change it later."],
+  ["Terms & privacy", "Review both documents before continuing. Each opens in a new tab. These are test versions."],
   ["Secure your account", "Use an email you can access to sign in and recover your password."]
 ];
 let setupPage = 1;
@@ -4459,6 +4459,13 @@ function showSetupPage(page) {
   $("#setup-counter").textContent = `STEP ${step} OF ${count}`;
   $("#setup-progress").max = count;
   $("#setup-progress").value = step;
+  profileForm.dataset.step = page;
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const element of profileForm.querySelectorAll("#profile-modal-title, .modal-intro, [data-setup='" + page + "']")) {
+      element.animate([{opacity:0,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:200});
+    }
+  }
   $$("#profile-form [data-setup]").forEach(section => {
     section.hidden = Number(section.dataset.setup) !== page;
   });
@@ -4494,10 +4501,11 @@ function advanceSetup() {
       (field.hasAttribute("required") && (field.type==="checkbox" ? !field.checked : !field.value.trim()))));
     if (invalid) {
       showSetupPage(page);
-      $("#profile-error").textContent = invalid.id==="accept-policies"
+      const message = invalid.id==="accept-policies"
         ? "Tick the box to accept the terms and acknowledge the privacy policy before continuing."
         : invalid.id==="accept-risks" ? "Review and acknowledge the risks and liability limits to continue."
-        : invalid.validationMessage || "Complete this field to continue.";
+        : accountValidationMessage(invalid);
+      if (!accountFieldError(invalid,message)) $("#profile-error").textContent = message;
       const group=invalid.closest("details");
       if (group) group.open=true;
       invalid.focus();
@@ -4676,6 +4684,76 @@ function setupPasswordEyes() {
   }
 }
 setupPasswordEyes();
+// Keep field feedback local. Never copy or persist password values.
+function accountFieldError(input, message) {
+  const field = input.closest(".field, .remember-device");
+  if (!field) return false;
+  let hint = field.querySelector(".account-error");
+  if (!hint && message) {
+    hint = document.createElement("span");
+    hint.id = "account-error-" + document.querySelectorAll(".account-error").length;
+    hint.className = "account-error";
+    hint.setAttribute("role","alert");
+    field.append(hint);
+    input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"),hint.id].filter(Boolean).join(" "));
+  }
+  if (hint) hint.textContent = message;
+  if (message) input.setAttribute("aria-invalid","true");
+  else input.removeAttribute("aria-invalid");
+  return true;
+}
+
+function accountValidationMessage(input) {
+  if (input.validity.typeMismatch && input.type === "email") return "Enter an email address like alex@example.com.";
+  if (input.validity.tooShort) return "Use at least " + input.minLength + " characters.";
+  if (input.validity.valueMissing) return input.tagName === "SELECT" ? "Choose an option." : "Please fill in this field.";
+  return input.validationMessage || "Please fill in this field.";
+}
+
+for (const form of $$("#auth-form, #profile-form, #reset-email-form, #reset-code-form, #reset-password-form")) {
+  form.addEventListener("invalid", event => {
+    if (form === profileForm) return; // Setup handles hidden steps in advanceSetup.
+    const input = event.target;
+    if (!accountFieldError(input, accountValidationMessage(input))) return;
+    event.preventDefault();
+    if (form.querySelector(":invalid") === input) input.focus();
+  },true);
+  form.addEventListener("input", event => {
+    if (event.target.matches('[aria-invalid="true"]')) accountFieldError(event.target,"");
+    if (form.id === "auth-form") $("#auth-error").textContent = "";
+  },true);
+  form.addEventListener("reset", () => {
+    form.querySelectorAll('[aria-invalid="true"]').forEach(input => accountFieldError(input,""));
+  });
+}
+
+function passwordFeedback(password, confirmation) {
+  const note = document.createElement("span");
+  note.className = "password-guide";
+  note.id = password.id + "-guide";
+  note.setAttribute("aria-live","polite");
+  password.closest(".field").append(note);
+  password.setAttribute("aria-describedby",note.id);
+  function update() {
+    const length = password.value.length;
+    // Length guidance only, not a guarantee of password strength.
+    const repeated = /^(.)\1+$/.test(password.value);
+    note.dataset.level = !length ? 0 : length < 8 || repeated ? 1 : length < 15 ? 2 : 3;
+    note.textContent = !length ? "At least 8 characters." : length < 8 ? "Too short · 8 characters minimum" :
+      repeated ? "Weak · avoid repeated characters" : length < 15 ? "Try 15+ characters for more strength." : "Good length · use a unique password.";
+    const mismatch = confirmation.value && confirmation.value !== password.value;
+    if (mismatch || confirmation.hasAttribute("aria-invalid")) {
+      accountFieldError(confirmation,mismatch ? "Passwords don’t match." : "");
+    }
+  }
+  password.addEventListener("input",update);
+  confirmation.addEventListener("input",update);
+  password.form.addEventListener("reset",()=>queueMicrotask(update));
+  update();
+}
+passwordFeedback($("#signup-password"),$("#signup-confirm"));
+passwordFeedback($("#reset-new"),$("#reset-confirm"));
+
 
 // Keep downloads local. Only accept a backup that authenticates to this account.
 function downloadFile(name,content) {
@@ -4924,6 +5002,7 @@ const SIX_DIGIT_RESET = false;
 let useResetPin=SIX_DIGIT_RESET;
 function configureReset(pin){
   useResetPin=pin && SIX_DIGIT_RESET;
+  $("#reset-instructions").textContent = useResetPin ? "Enter your account email to receive a six-digit code." : "Enter your account email. We’ll send a reset link. Keep this screen open to paste it here.";
   $("#reset-send").textContent=useResetPin ? "Send six-digit code" : "Send reset email";
   $("#reset-alternative").hidden=!SIX_DIGIT_RESET;
   $("#reset-alternative").textContent=useResetPin ? "Use an email link instead" : "Use a six-digit code instead";
@@ -4980,6 +5059,7 @@ recoveryDialog.addEventListener("close", () => {
   resetStage("email");
 });
 function recoveryBusy(busy) {
+  recoveryDialog.dataset.busy = String(busy);
   for (const control of recoveryDialog.querySelectorAll("button,input")) control.disabled = busy;
 }
 recoveryDialog.addEventListener("cancel", event => {
@@ -5098,7 +5178,8 @@ $("#reset-password-form").addEventListener("submit",async event => {
   }
   const password = $("#reset-new").value;
   if (password.length < 8 || password !== $("#reset-confirm").value) {
-    recoveryStatus.textContent = "Use at least 8 characters and enter the same password twice.";
+    accountFieldError($("#reset-confirm"),"Passwords don’t match.");
+    $("#reset-confirm").focus();
     return;
   }
   if (writingVault || uploading || (isAuthenticated && pendingFor(activeAccountId))) {
@@ -5190,7 +5271,8 @@ $("#auth-form").addEventListener("submit", async (event) => {
   const migrating = authMode === "migrate";
   const rememberDevice = $("#remember-login").checked;
   if (migrating && password !== confirmation) {
-    $("#auth-error").textContent = "Your passwords do not match.";
+    accountFieldError($("#auth-password-confirm"),"Passwords don’t match.");
+    $("#auth-password-confirm").focus();
     return;
   }
   const submitButton = $("#auth-submit");
@@ -5200,6 +5282,10 @@ $("#auth-form").addEventListener("submit", async (event) => {
   if (submitButton.disabled) return;
   const otherActions = [$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
   otherActions.forEach(button => button.disabled = true);
+  $("#auth-error").textContent = "";
+  const idleLabel = $("#auth-submit-label").textContent;
+  $("#auth-submit-label").textContent = migrating ? "Securing account…" : "Logging in…";
+  submitButton.setAttribute("aria-busy","true");
   submitButton.disabled = true;
   try {
     const cloud = await cloudClient();
@@ -5291,6 +5377,8 @@ $("#auth-form").addEventListener("submit", async (event) => {
     if (afterReset) $("#auth-description").textContent = "Your password was saved. Use the new password to log in.";
     $("#auth-error").textContent = firebaseErrorMessage(error);
   } finally {
+    $("#auth-submit-label").textContent = idleLabel;
+    submitButton.removeAttribute("aria-busy");
     otherActions.forEach(button => button.disabled = false);
     submitButton.disabled = false;
   }
@@ -5379,7 +5467,8 @@ $("#profile-form").addEventListener("submit", async (event) => {
     return;
   }
   if (creatingAccount && password !== passwordConfirm) {
-    $("#profile-error").textContent = "Your passwords do not match.";
+    accountFieldError($("#signup-confirm"),"Passwords don’t match.");
+    $("#signup-confirm").focus();
     return;
   }
   if (!Number.isInteger(nextProfile.age) || nextProfile.age < 1 || nextProfile.age > 120 ||
@@ -5410,6 +5499,10 @@ $("#profile-form").addEventListener("submit", async (event) => {
   let rememberError = null;
   submitButton.disabled = true;
   $("#setup-back").disabled = $("#open-login").disabled = true;
+  if (creatingAccount) {
+    submitButton.setAttribute("aria-busy","true");
+    $("#profile-submit-label").textContent = "Creating account…";
+  }
   try {
     if (creatingAccount) {
       const cloud = await cloudClient();
@@ -5447,11 +5540,18 @@ $("#profile-form").addEventListener("submit", async (event) => {
     state.weighIns = oldWeights;
     state.nutrition.history = oldHistory;
     console.error("Could not save the ASCND account.", error);
-    $("#profile-error").textContent = firebaseErrorMessage(error);
+    const field = creatingAccount && (error.code === "auth/email-already-in-use" || error.code === "auth/invalid-email"
+      ? $('#password-setup-fields input[name="email"]') : error.code === "auth/weak-password" ? $("#signup-password") : null);
+    if (field) { accountFieldError(field,firebaseErrorMessage(error)); field.focus(); }
+    else $("#profile-error").textContent = firebaseErrorMessage(error);
     return;
   } finally {
     submitButton.disabled = false;
     $("#setup-back").disabled = $("#open-login").disabled = false;
+    if (creatingAccount) {
+      submitButton.removeAttribute("aria-busy");
+      $("#profile-submit-label").textContent = "Create my account";
+    }
   }
   if (creatingAccount) $("#setup-complete").showModal();
   else if (!oldProfile) startTour("overview");
