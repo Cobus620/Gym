@@ -676,7 +676,7 @@ const Nutrition = (() => {
       status.textContent="From My Foods. Changes apply to future entries.";
     } else if(info) {
       source=info.source;
-      status.textContent="Rhodes Quality · Values per 100 g. Check your tin and adjust the serving size before saving.";
+      status.textContent=source+". Check your label and serving size before saving.";
     } else if(navigator.onLine===false) {
       status.textContent="Offline. Enter the values on the packaging to save this food.";
     } else {
@@ -693,6 +693,7 @@ const Nutrition = (() => {
         else status.textContent="Check the values and serving size against your label before saving.";
       } catch {
         if(request!==controller || scanOwner!==activeAccountId) return;
+        globalThis.ascndDiagnostics?.record("barcode",null,"nutrition.js");
         status.textContent="Lookup unavailable. Retry or enter the values from the label.";
       } finally { clearTimeout(timeout); }
     }

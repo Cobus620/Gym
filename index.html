@@ -8,6 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ASCND" />
     <meta name="application-name" content="ASCND" />
+    <script src="./diagnostics.js?v=1"></script>
     <title>ASCND — Train beyond limits</title>
     <link rel="manifest" href="manifest.webmanifest?v=13" />
     <link rel="icon" href="Wolf2UP.ico?v=13" sizes="any" />
@@ -728,10 +729,21 @@
           <button class="button button-primary modal-submit" type="submit"><span id="profile-submit-label">Create my account</span><span>→</span></button>
         </div>
         <p class="account-switch-prompt">Already have an ASCND account? <button class="text-button" id="open-login" type="button">Log in</button></p>
-        <p data-setup="8" class="privacy-note">Your email is used to sign in on every device. Training data is encrypted before it is synced. Keep your recovery code private.</p>
+        <p data-setup="8" class="privacy-note">We’ll email you a verification link to finish registration. Training data is encrypted before it is synced. Keep your recovery code private.</p>
       </form>
     </dialog>
 
+    <dialog class="modal setup-screen" id="verify-registration" aria-labelledby="verification-heading">
+      <div class="modal-form" style="gap:16px">
+        <h2 id="verification-heading">Verify your email</h2>
+        <strong id="verification-address"></strong>
+        <p class="modal-intro" id="verification-status" role="status"></p>
+        <button type="button" class="button button-primary" id="verification-check">I’ve verified</button>
+        <button type="button" class="button button-secondary" id="verification-resend">Resend email</button>
+        <button type="button" class="text-button" id="verification-backup" hidden>Download recovery code</button>
+        <button type="button" class="text-button" id="verification-exit">Sign out and finish later</button>
+      </div>
+    </dialog>
     <dialog class="modal setup-screen" id="setup-complete" aria-labelledby="setup-ready">
       <div class="modal-form">
         <div class="setup-check" aria-hidden="true">✓</div>
@@ -760,6 +772,12 @@
         <p class="privacy-note">Your profile, logs, goals, unfinished workout and collection. Friends and messages are separate.</p>
         <button class="button button-primary full-button" id="download-backup">Download encrypted backup</button>
         <button class="button button-secondary full-button" id="download-data">Export readable data (.json)</button>
+        <details class="fold"><summary>Device diagnostics</summary>
+          <p class="privacy-note">Technical errors from this browser only. No account details, messages or fitness data. Nothing is sent automatically.</p>
+          <p id="diagnostic-count" role="status"></p>
+          <button type="button" class="button button-secondary full-button" id="diagnostic-export">Download diagnostics</button>
+          <button type="button" class="text-button" id="diagnostic-clear">Clear diagnostics</button>
+        </details>
         <details class="fold"><summary>Restore an encrypted backup</summary>
           <p>Choose this account’s backup file and enter the password you used to save it.</p>
           <form id="restore-form"><input type="file" id="backup-file" accept=".ascnd,.rise" aria-label="Encrypted backup" required>
@@ -945,12 +963,12 @@
 
     <script src="./foods.js?v=4"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=7"></script>
-    <script src="./nutrition.js?v=20"></script>
+    <script src="./barcode.js?v=8"></script>
+    <script src="./nutrition.js?v=21"></script>
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=19"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=60"></script>
+    <script src="./app.js?v=61"></script>
     <script src="./progress-card.js?v=1"></script>
   </body>
 </html>

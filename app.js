@@ -955,8 +955,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=5", appScriptUrl).href
-  : new URL("./firebase-client.js?v=5", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=6", appScriptUrl).href
+  : new URL("./firebase-client.js?v=6", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -1122,6 +1122,7 @@ async function saveState() {
     if(profile) fresh=awardBadges(state);
     result=await writeVault();
   } catch (error) {
+    globalThis.ascndDiagnostics?.record("save",error,"app.js");
     if (profile) { profile.avatarRank = previousRank; profile.achievements = previousBadges; }
     throw error;
   } finally {
@@ -1320,6 +1321,7 @@ async function syncPendingVault() {
       if (!retry && id===activeAccountId) syncProblem = "Sync paused. Open My profile → Data & privacy to review both copies.";
     } else {
       retry = true;
+      globalThis.ascndDiagnostics?.record("sync",error,"app.js");
       syncProblem = "Saved on this device. ASCND will retry syncing automatically.";
     }
     console.warn("Pending changes remain on this device.", error);
@@ -1446,6 +1448,77 @@ function persistAccounts() {
     const obsoleteKey = migrationKey === STORAGE_KEY ? LEGACY_STORAGE_KEY : STORAGE_KEY;
     localStorage.removeItem(obsoleteKey);
   }
+}
+
+// Only new encrypted profiles opt into this gate. No device key is remembered
+// until verification succeeds, so an interrupted sign-up resumes via login.
+async function verifyRegistration(cloud,user,sendNow=false) {
+  if (user.emailVerified) return;
+  const dialog=$("#verify-registration"), status=$("#verification-status");
+  const check=$("#verification-check"), resend=$("#verification-resend"), exit=$("#verification-exit");
+  const retryKey="ascnd.verify."+user.uid;
+  let next=0;
+  try { next=Number(sessionStorage.getItem(retryKey)) || 0; } catch {}
+  $("#verification-address").textContent=user.email;
+  $("#verification-backup").hidden=!sendNow || !$("#setup-code").textContent;
+  status.textContent="Open the link in your email, then return here. Check spam if it’s missing.";
+  dialog.oncancel=event=>event.preventDefault();
+  dialog.showModal();
+  return new Promise(resolve=>{
+    let busy=false;
+    function update(){
+      const seconds=Math.ceil((next-Date.now())/1000);
+      resend.textContent=seconds>0 ? "Resend in "+seconds+"s" : "Resend email";
+      resend.disabled=busy || seconds>0;
+      check.disabled=exit.disabled=busy;
+    }
+    const timer=setInterval(update,1000);
+    async function action(task){
+      if(busy) return;
+      busy=true;
+      update();
+      try {
+        if(cloud.auth.currentUser?.uid!==user.uid) throw Error();
+        if(task==="send"){
+          if(Date.now()<next) return;
+          status.textContent="Sending verification link…";
+          await cloud.sendEmailVerification(user);
+          next=Date.now()+60000;
+          try { sessionStorage.setItem(retryKey,String(next)); } catch {}
+          status.textContent="Link sent. Open it, then come back and tap I’ve verified. Check spam too.";
+        } else {
+          await cloud.reload(user);
+          if(!user.emailVerified){
+            status.textContent="Still waiting for verification. Open the latest email link, then try again.";
+            return;
+          }
+          await user.getIdToken(true);
+          if(cloud.auth.currentUser?.uid!==user.uid) throw Error();
+          clearInterval(timer);
+          check.onclick=resend.onclick=exit.onclick=null;
+          dialog.close();
+          resolve();
+        }
+      } catch(error) {
+        status.textContent=error?.code==="auth/too-many-requests" ? "Too many attempts. Wait a few minutes before trying again."
+          : task==="send" ? "Email couldn’t be sent. Check your connection and tap Resend email."
+          : "Couldn’t check verification. Reconnect and try again or return to login.";
+      } finally { busy=false; update(); }
+    }
+    check.onclick=()=>action("check");
+    resend.onclick=()=>action("send");
+    exit.onclick=async()=>{
+      if(busy) return;
+      busy=true;
+      update();
+      try { await cloud.signOut(cloud.auth); }
+      catch { busy=false; update(); status.textContent="Reconnect to sign out."; return; }
+      clearInterval(timer);
+      location.reload();
+    };
+    update();
+    if(sendNow) action("send");
+  });
 }
 
 // If Firebase registration succeeded but the initial save failed, verify the
@@ -4029,7 +4102,7 @@ const TOUR_STEPS = [
   ["gems", ".gem-summary", "Shop", "Your gems, achievements, avatars, backgrounds and My items."],
   ["timer", "#timer-builder", "Timer", "Your training rounds, rests and saved timers."],
   ["friends", "#friends-view .panel", "Friends", "Friend requests, chat and shared calendars."],
-  ["profile", "#edit-profile", "My profile", "Your baselines, Data & privacy, backups and tutorial replay."]
+  ["profile", "#edit-profile", "My profile", "Your baselines, Data & privacy, backups, diagnostics and tutorial replay."]
 ];
 
 const tour = $("#app-tour");
@@ -4779,8 +4852,17 @@ function exportReadable(data) {
 }
 $("#renewed-modal").addEventListener("close",()=>$("#renewed-code").textContent="");
 $("#new-code-file").onclick=()=>downloadFile("recovery.txt",$("#renewed-code").textContent);
+$("#verification-backup").onclick=()=>$("#save-code").click();
 $("#save-code").onclick=()=>downloadFile("recovery.txt",$("#setup-code").textContent);
+function showDiagnostics(){
+  const rows=window.ascndDiagnostics?.report();
+  $("#diagnostic-count").textContent=rows ? rows.reduce((n,r)=>n+r.count,0)+" errors recorded on this device" : "Diagnostics unavailable";
+  $("#diagnostic-export").disabled=$("#diagnostic-clear").disabled=!rows?.length;
+}
+$("#diagnostic-export").onclick=()=>downloadFile("diagnostics.json",JSON.stringify(window.ascndDiagnostics.report(),null,2));
+$("#diagnostic-clear").onclick=()=>{ window.ascndDiagnostics.clear(); showDiagnostics(); };
 $("#data-settings").onclick=()=>{
+  showDiagnostics();
   displayCopies();
   privacyDialog.showModal();
 };
@@ -5061,7 +5143,9 @@ $("#auth-form").addEventListener("submit", async (event) => {
       }
       hydrateState(migrationData);
       signedInUser = await registrationUser(cloud,email,password);
+      state.profile.verifyEmail=true;
       await createVault(password, signedInUser.uid);
+      await verifyRegistration(cloud,signedInUser,true);
       migrationData = null;
       migrationKey = null;
       persistAccounts();
@@ -5091,6 +5175,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
           throw failure;
         }
       }
+      if(unlocked.account.profile?.verifyEmail) await verifyRegistration(cloud,signedInUser);
       activeAccountId = signedInUser.uid;
       vaultRecord = saved.vault;
       cloudRevision = saved.revision;
@@ -5162,8 +5247,8 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const oldWeights = state.weighIns.slice();
   const nextProfile = {
     ...oldProfile,
-    ...(creatingAccount ? {policyAcceptance:{
-      termsVersion:"2026-12-27-test",privacyVersion:"2026-12-27-test",acceptedAt:new Date().toISOString()
+    ...(creatingAccount ? {verifyEmail:true,policyAcceptance:{
+      termsVersion:"2026-12-27-test",privacyVersion:"2026-12-28-test",acceptedAt:new Date().toISOString()
     }} : {}),
     age: Number(formData.get("age")),
     gender: formData.get("gender"),
@@ -5266,6 +5351,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
       const code=await createVault(password, user.uid,true);
       $("#setup-code").textContent=code;
       $("#setup-secret").hidden=false;
+      await verifyRegistration(cloud,user,true);
       const savedAccountId = localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
       if (rememberDevice) {
         try {

@@ -10,13 +10,25 @@ const RiseBarcode = (() => {
   const key = code => code.padStart(14,"0");
   const number = value => (typeof value==="number" || (typeof value==="string" && value.trim())) &&
     Number.isFinite(+value) && +value>=0 ? +value : null;
-  // Rhodes Quality, as packed, per 100 g. Energy is printed in kJ.
-  // https://test.rhodesquality.com/product/mixed-vegetables-in-curry-sauce/
-  // https://app.trollie.ai/find/product/6005044001482
+  // Rhodes Quality, as packed per 100 g. kJ, protein, glycaemic carbs, fat.
+  // Compare https://app.trollie.ai/find/product/{barcode} with
+  // https://test.rhodesquality.com/product/{slug}/ before adding a row.
+  const labels = new Map([
+    ["6005044001482","Mixed Vegetables in Curry Sauce",267,3.9,9,.5,"mixed-vegetables-in-curry-sauce"],
+    ["6005044000379","Baked Beans in Tomato Sauce",397,5,14,.7,"baked-beans-in-tomato-sauce"],
+    ["6005044004070","Cream Style Sweetcorn",225,1.2,10,.7,"cream-style-sweetcorn"],
+    ["6005044005299","Chakalaka Mild & Spicy",228,.4,5,3.6,"chakalaka-mild-spicy"],
+    ["6005044000478","Tomato & Onion Mix",99,1.2,3,0,"tomato-onion-mix"],
+    ["6005044004087","Whole Kernel Corn in Brine",270,2.9,12,1.6,"whole-kernel-corn-in-brine"],
+    ["6005044005633","Chickpeas in Brine",478,4.8,21,2.4,"chicks-peas-in-brine"],
+    ["6005044000393","Butter Beans in Brine",210,3.4,9,.2,"butter-beans-in-brine"]
+  ].map(([code,...row])=>[key(code),row]));
   function localProduct(code) {
-    if(key(code)!==key("6005044001482")) return null;
-    return {brand:"Rhodes Quality",name:"Mixed Vegetables in Curry Sauce",
-      unit:"g",serving:100,base:[Math.round(267/4.184*100)/100,3.9,9,0.5],
+    const row=labels.get(key(code));
+    if(!row) return null;
+    const [name,kj,protein,carbs,fat]=row;
+    return {brand:"Rhodes Quality",name,unit:"g",serving:100,
+      base:[Math.round(kj/4.184*100)/100,protein,carbs,fat],
       source:"Rhodes Quality · as packed, per 100 g"};
   }
   function product(p) {
@@ -25,7 +37,14 @@ const RiseBarcode = (() => {
     const unit = (p.serving_quantity_unit || serving?.[2] || "").toLowerCase();
     const size = number(p.serving_quantity) || (serving && +serving[1].replace(",","."));
     function values(suffix) {
-      const read=key=>number(n[key+"_"+suffix]);
+      const read=key=>{
+        const known=number(n[key+"_"+suffix]);
+        if(known!==null || p.nutrition_data_per!==suffix) return known;
+        // Raw label entries require an explicit basis and matching units.
+        const unit=String(n[key+"_unit"] || "").toLowerCase();
+        if(unit!==(key==="energy-kcal" ? "kcal" : key.startsWith("energy") ? "kj" : "g")) return null;
+        return number(n[key+"_value"]);
+      };
       const kj=read("energy-kj") ?? read("energy");
       return [read("energy-kcal") ?? (kj===null ? null : kj/4.184),
         read("proteins"),read("carbohydrates"),read("fat")];
@@ -33,15 +52,17 @@ const RiseBarcode = (() => {
     const base=values("100g");
     // Convert serving-only records only when the portion has a known mass or volume.
     // Do not mix per-serving and per-100 records from conflicting labels.
-    if(base.every(v=>v===null) && size>0 && size<=10000 && ["g","ml"].includes(unit)
+    if(base.includes(null) && size>0 && size<=10000 && ["g","ml"].includes(unit)
         && (number(p.serving_quantity) || /^\s*\d+(?:[.,]\d+)?\s*(?:g|ml)\s*$/i.test(p.serving_size))) {
-      values("serving").forEach((v,i)=>{
-        if(v!==null) base[i]=Math.round(v*10000/size)/100;
-      });
+      const scaled=values("serving").map(v=>v===null ? null : Math.round(v*10000/size)/100);
+      const shared=base.map((v,i)=>i).filter(i=>base[i]!==null && scaled[i]!==null);
+      if(base.every(v=>v===null) || (shared.length && shared.every(i=>Math.abs(base[i]-scaled[i])<=Math.max(.1,base[i]*.03)))){
+        scaled.forEach((v,i)=>{ if(base[i]===null) base[i]=v; });
+      }
     }
     if(base[0]!==null) base[0]=Math.round(base[0]*100)/100;
     return {
-      name:String(p.product_name_en || p.product_name || "").trim().slice(0,96),
+      name:String(p.product_name_en || p.product_name || p.product_name_af || p.generic_name || "").trim().slice(0,96),
       brand:String(p.brands || "").trim().slice(0,64),
       unit:["g","ml"].includes(unit) ? unit : "",
       serving:size && size<=10000 && ["g","ml"].includes(unit) ? size : 100,
@@ -49,7 +70,7 @@ const RiseBarcode = (() => {
     };
   }
   async function lookup(code,signal) {
-    const fields="product_name,product_name_en,brands,serving_size,serving_quantity,serving_quantity_unit,nutriments";
+    const fields="product_name,product_name_en,product_name_af,generic_name,nutrition_data_per,brands,serving_size,serving_quantity,serving_quantity_unit,nutriments";
     const valid=normalize(code);
     if(!valid) throw Error("Invalid barcode");
     const local=localProduct(valid);
@@ -62,16 +83,28 @@ const RiseBarcode = (() => {
       candidates.push(valid.slice(1));
       if(valid.startsWith("00")) candidates.push(valid.slice(2));
     }
+    if(valid.length===14 && valid.startsWith("000000")) candidates.push(valid.slice(6));
+    let best=null, score=-1;
     for(const value of candidates) {
+      try {
       const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+value+".json?fields="+fields+"&app_name=ASCND",{
         signal, credentials:"omit", referrerPolicy:"no-referrer"
       });
       if(response.status===404) continue;
       if(!response.ok) throw Error("Lookup unavailable");
       const result=await response.json();
-      if(result.product) return product(result.product);
+      if(result.product) {
+        const item=product(result.product);
+        const quality=item.base.filter(v=>v!==null).length*2+Number(!!item.name);
+        if(quality>score) { best=item; score=quality; }
+        if(score===9) break;
+      }
+      } catch(error) {
+        if(!best || signal?.aborted) throw error;
+        break;
+      }
     }
-    return null;
+    return best;
   }
 
   // Fallback for browsers without BarcodeDetector. A digit consists of four
