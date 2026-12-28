@@ -477,3 +477,73 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
   #session-form .draft-exercise { padding:8px; }
   #session-form .draft-exercise .draft-set-number { font-size:.74rem; }
 }
+
+/* Nutrition, progress and account tools */
+.food-tools { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0; }
+.food-tools button,#n-results button,#n-library > button {
+  min-height:44px; border:1px solid var(--line); background:#181a22;
+  border-radius:12px; padding:8px 12px; color:var(--text); cursor:pointer;
+  font:600 .9rem/1.35 var(--font); overflow-wrap:anywhere;
+}
+.food-tools button { flex:1; min-width:46px; padding-inline:8px; }
+.food-tools button[aria-pressed="true"],#n-results [data-n="more-foods"] {
+  border-color:var(--lime); color:var(--lime); background:var(--rank-surface);
+}
+#n-results { overscroll-behavior:contain; padding:3px; }
+#n-results button { text-align:left; }
+#n-results [data-n="more-foods"] { grid-column:1/-1; text-align:center; }
+#n-calc { padding:12px; border-radius:12px; background:var(--rank-surface); line-height:1.55; }
+#n-recipe-filter { margin:16px 0; }
+#n-recipes .n-row { align-items:flex-start; gap:12px; padding-block:16px; }
+#n-recipe-list .n-line { flex-wrap:wrap; max-width:100%; }
+#n-recipe-list [data-n="log-recipe"] { padding-inline:12px; border-radius:10px; background:var(--rank-surface); }
+#n-recipe-list [data-n="delete-recipe"] { color:#ffa0ac; }
+#n-summary button[aria-pressed="true"] { border-color:var(--tone); box-shadow:inset 0 0 0 1px var(--tone); }
+#n-wheel .n-arc { filter:drop-shadow(0 0 3px #0008); }
+#n-scan-status { color:var(--text); line-height:1.5; padding:10px 12px; background:var(--rank-surface); border-radius:12px; }
+#n-scan-status:empty { display:none; }
+#n-camera::before { content:""; position:absolute; inset:20% 7%; border:2px solid #ffffffbd; border-radius:14px; pointer-events:none; z-index:1; }
+#n-type-code { min-height:44px; }
+#n-lookup .field { min-width:0; flex:1 1 175px; }
+#n-lookup { flex-wrap:wrap; }
+.mm-hint,.settings-label,#help-centre p { color:var(--muted-copy); line-height:1.55; font-size:.925rem; }
+.mm-map path.mm-active { stroke:#fff; stroke-width:2px; filter:brightness(1.25) drop-shadow(0 0 3px #fff4); }
+.mm-list button.mm-active { box-shadow:inset 3px 0 var(--metal); }
+.mm-readout .mm-bar { height:9px; }
+#xp-guide p { font-size:.94rem; line-height:1.6; }
+#xp-guide b { color:var(--text); }
+#record-browser:not([hidden]) { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:6px; align-items:center; margin:10px 0 16px; }
+#record-browser button { min-width:44px; min-height:44px; font-size:25px; border-radius:12px; }
+#record-browser button:disabled { opacity:.42; }
+#record-detail { font-size:.9rem; line-height:1.5; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
+.progression-point[aria-pressed="true"] { stroke:#fff; stroke-width:2px; fill:var(--lime); }
+.progression-chart-wrap text { pointer-events:none; }
+#profile-view .settings-label { margin:22px 0 8px; font-weight:700; }
+#help-centre { background:#13141b; border:1px solid var(--rank-line); border-radius:20px; width:min(94vw,560px); }
+#help-centre .modal-top { position:sticky; top:0; background:#13141b; z-index:2; padding:12px 0; }
+#help-centre .fold { margin:8px 0; }
+#help-centre summary { cursor:pointer; line-height:1.45; }
+#help-centre a { color:var(--lime); }
+#bug-report { margin-top:24px; }
+#bug-report .field { margin:14px 0; }
+#bug-report .remember-device { line-height:1.5; margin-block:16px; }
+#bug-description { width:100%; resize:vertical; margin-top:10px; color:var(--text); font:400 16px/1.5 var(--font); background:#0c0d12; border:1px solid #ffffff40; border-radius:12px; padding:10px; }
+#bug-status:empty { display:none; }
+@media (max-width:480px) {
+  #n-recipe-list .n-row { display:grid; grid-template-columns:minmax(0,1fr); }
+  #n-recipe-list .n-line .field { flex-basis:100%; }
+  #help-centre .modal-form { padding:12px 16px 24px; }
+  #n-scan,#n-day-dialog { max-height:94dvh; }
+  .food-tools button { font-size:.83rem; padding-inline:6px; flex:auto; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #n-wheel g { transition:opacity .2s ease; }
+  .mm-map path[data-muscle] { transition:filter .18s,stroke .18s; }
+  .mm-bar div,#progress-fill { animation:ascnd-fill .35s ease-out; transform-origin:left; }
+  @keyframes ascnd-fill { from { transform:scaleX(0); } }
+}
+@media (max-width:960px) {
+  #goals-view .goals-layout { grid-template-columns:minmax(0,1fr); }
+}
+#goals-view .goals-layout > *, #goal-form .field { min-width:0; }
+#goal-form { grid-template-columns:minmax(0,1fr); }

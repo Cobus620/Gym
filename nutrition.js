@@ -33,8 +33,8 @@ const Nutrition = (() => {
       const motion = start === end ? "" : ' style="--arc-start:'+start+'"';
       const base = 'cx="150" cy="150" r="'+(136-i*18)+'" fill="none" stroke-width="12"';
       const style = 'style="--tone:'+colours[i]+'"';
-      return '<g '+style+' data-n="ring" data-id="'+i+'"><circle '+base+' stroke="currentColor" opacity=".14"/>'+
-        '<circle '+base+' class="n-arc" stroke="currentColor" pathLength="100" stroke-linecap="butt" stroke-dasharray="'+
+      return '<g opacity="'+(i===selected?1:.72)+'" '+style+' data-n="ring" data-id="'+i+'"><circle '+base+' stroke="currentColor" opacity=".14"/>'+
+        '<circle '+base+' class="n-arc" stroke="currentColor" pathLength="100" stroke-linecap="round" stroke-dasharray="'+
         end+'" opacity="'+(r ? 1 : 0)+'"'+motion+'/></g>';
     }).join("");
     el("wheel").innerHTML = '<svg viewBox="0 0 300 300" aria-hidden="true">'+rings+'</svg>'+
@@ -117,7 +117,9 @@ const Nutrition = (() => {
     preview();
   }
 
+  let foodFilter="all";
   function resetPicker() {
+    foodFilter="all";
     food = editing = null;
     el("item").hidden = true;
     el("picker-title").textContent = "Log food";
@@ -138,7 +140,11 @@ const Nutrition = (() => {
     "14066":"whey shake","14148":"coke cooldrink soda","14210":"espresso coffee",
     "21091":"cheese burger","21102":"chicken sandwich","21118":"hotdog"
   };
-  function results() {
+  function results(limit=36) {
+    if (typeof limit!=="number") limit=36;
+    for (const button of el("log").querySelectorAll('[data-n="filter"]')) {
+      button.setAttribute("aria-pressed",String(button.dataset.id===foodFilter));
+    }
     const normal = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-’']/g,"");
     const q = normal(el("search").value.trim()).replace(/\byogurt/g,"yoghurt")
       .replace(/\bsoy milk/g,"soya milk").replace(/\bdonut/g,"doughnut")
@@ -157,7 +163,19 @@ const Nutrition = (() => {
     }
     const terms = q.split(/\s+/).map(term => term.length>3 ? term.replace(/ies$/, "y").replace(/s$/, "") : term);
     const group = el("group").value;
+    const recent = new Map();
+    if (foodFilter==="recent") {
+      const now=today();
+      for (const item of state.nutritionEntries) {
+        if (item.type==="food" && item.date<=now && item.date>=(recent.get(item.food)||"")) {
+          recent.delete(item.food);
+          recent.set(item.food,item.date);
+        }
+      }
+    }
     const matches = all().filter(f => {
+      if (foodFilter==="recent" && !recent.has(f.id)) return false;
+      if (foodFilter==="favourites" && !data().favourites.includes(f.id)) return false;
       const inGroup = !group || f.group === group ||
         (group==="Breakfast" && ["09040","09003"].includes(f.id)) ||
         (group==="Other" && f.id==="16098") ||
@@ -169,13 +187,23 @@ const Nutrition = (() => {
       const name = normal(f.name+" "+(foodAliases[f.id] || "")).replace(/ies\b/g,"y");
       return terms.every(term => name.includes(term));
     });
+    if (foodFilter==="recent") {
+      const order=new Map([...recent.keys()].map((id,index)=>[id,index]));
+      matches.sort((a,b)=>recent.get(b.id).localeCompare(recent.get(a.id)) || order.get(b.id)-order.get(a.id));
+    }
     if (q) {
       const relevance=f=>normal(f.name).startsWith(q) ? 0 : normal(f.name).includes(q) ? 1 : 2;
       matches.sort((a,b)=>relevance(a)-relevance(b));
     }
-    el("results").scrollTop=0;
-    el("results").innerHTML = matches.map(f => action("pick", f.name, f.id)).join("") ||
-       "<p>No matches. Try another search or create a custom food.</p>";
+    const list=el("results");
+    const previousTop=limit>36 ? list.scrollTop : 0;
+    const empty=foodFilter==="recent" && !recent.size ? "Your logged foods will appear here." :
+      foodFilter==="favourites" && !data().favourites.length ? "Choose a food and tap Favourite to save it here." :
+      "No matches. Try All or change the search or category.";
+    list.innerHTML=matches.slice(0,limit).map(f=>action("pick",f.name,f.id)).join("") || "<p>"+empty+"</p>";
+    if(matches.length>limit) list.insertAdjacentHTML("beforeend",action("more-foods","Show more · "+(matches.length-limit)+" left",String(limit)));
+    list.scrollTop=previousTop;
+    if(limit>36) list.children[limit-36]?.focus({preventScroll:true});
     el("results").hidden = false;
     el("item").hidden = true;
   }
@@ -210,6 +238,7 @@ const Nutrition = (() => {
     const amount = portion ? portion[1] : +el("amount").value;
     const qty = +el("qty").value;
     const valid = amount>=.01 && amount<=10000 && qty>=.01 && qty<=100;
+    for(const button of el("item").querySelectorAll('[data-n="quantity"]')) button.setAttribute("aria-pressed",String(+button.dataset.id===qty));
     el("submit").disabled = !valid;
     el("calc").textContent = valid ? format(amount*qty)+" "+food.unit+"  ·  "+line(M.values(food.base,amount,qty)) : "Check the portion and quantity.";
     if (valid) return {type:"food",food:food.id,base:food.base,portion:portion?.[0]||"Custom",amount,qty,meal:el("meal").value,date:selectedDate};
@@ -305,23 +334,29 @@ const Nutrition = (() => {
       return alert("Choose a unique recipe name.");
     if (items.length<2 || items.length!==el("ingredients").childElementCount)
       return alert("Check each ingredient and amount.");
+    el("recipe-search").value="";
     const recipe = {id,name,recipe:true,meal:el("recipe-meal").value,items};
     return commit(()=> {
       data().meals = [...data().meals.filter(m=>m.id!==id),recipe];
     },closeRecipe);
   }
   function recipeList() {
-    el("recipe-list").innerHTML = data().meals.filter(m=>m.recipe).map(m=>
+    const recipes=data().meals.filter(m=>m.recipe);
+    const foods=new Map(all().map(f=>[f.id,f]));
+    el("recipe-filter").hidden=!recipes.length;
+    const query=el("recipe-search").value.trim().toLowerCase();
+    const matching=recipes.filter(m=>!query || [m.name,...m.items.map(i=>foods.get(i.food)?.name||"")].some(name=>name.toLowerCase().includes(query)));
+    el("recipe-list").innerHTML = matching.map(m=>
       '<div class="n-row"><div><strong>'+escapeHtml(m.name)+'</strong><p>'+
       escapeHtml(m.items.map(i=>{
-        const f = all().find(f=>f.id===i.food);
+        const f = foods.get(i.food);
         return format(i.amount*i.qty)+" "+(f?.unit||"g")+" "+(f?.name||"Food");
       }).join(" • "))+'</p><p>'+line(M.totals(m.items))+'</p></div>'+
       '<div class="n-line"><label class="field">MEAL<select>'+
       M.meals.map(x=>'<option'+(x===m.meal?" selected":"")+'>'+x+'</option>').join("")+
       '</select></label>'+action("log-recipe","Log recipe",m.id)+action("edit-recipe","Edit",m.id)+
       action("delete-recipe","Delete",m.id)+'</div></div>').join("") ||
-      '<p>Combine foods and save them under a name to log together later.</p>';
+      (recipes.length ? "<p>No matching recipes. Try a different name or ingredient.</p>" : "<p>Combine foods and save them under a name to log together later.</p>");
   }
 
   function library() {
@@ -354,6 +389,7 @@ const Nutrition = (() => {
     if (el("day-dialog").open) el("day-dialog").close();
     returnPicker();
     closeRecipe();
+    el("recipe-search").value="";
     el("recipe-list").replaceChildren();
     selected = 0;
     lastAdd = "";
@@ -461,6 +497,9 @@ const Nutrition = (() => {
     const old = entries(selectedDate).find(e => e.id===id);
     const saved = data().meals.find(m => m.id===id);
     switch(n) {
+      case "filter": foodFilter=id; results(); break;
+      case "quantity": el("qty").value=id; calculate(); break;
+      case "more-foods": results(Number(id)+36); break;
       case "lookup-code": openScan(false,id); break;
       case "scan-food": openScan(false); break;
       case "scan-recipe": openScan(true); break;
@@ -846,6 +885,13 @@ const Nutrition = (() => {
   }
   function init() {
     initScanner();
+    el("recipe-search").addEventListener("input",recipeList);
+    el("type-code").onclick=()=>{
+      stopCamera();
+      el("code").focus();
+      el("code").scrollIntoView({block:"center"});
+      el("scan-status").textContent=codeHint();
+    };
     el("recipe-meal").innerHTML = M.meals.map(m=>option(m,m)).join("");
     el("recipe").addEventListener("submit",saveRecipe);
     el("recipe").addEventListener("input",previewRecipe);
@@ -864,9 +910,9 @@ const Nutrition = (() => {
     $("#nutrition-date").addEventListener("change",e=>go(e.target.value));
     el("search").addEventListener("input",results);
     el("search").addEventListener("keydown",event=>{
-      if(event.key!=="Enter" || el("results").hidden || !RiseBarcode.normalize(el("search").value)) return;
+      if(event.key!=="Enter" || event.isComposing || el("results").hidden) return;
       event.preventDefault();
-      el("results").querySelector("button")?.click();
+      if(el("search").value.trim()) el("results").querySelector("button")?.click();
     });
     el("search").addEventListener("focus",results);
     el("group").addEventListener("change",results);

@@ -1,7 +1,7 @@
 // Load before the application so startup failures are visible after a reload.
 // Never persist raw exceptions, URLs, stack traces, input values or account IDs.
 (() => {
-  const storageKey="ascnd.diagnostics.1", release=94;
+  const storageKey="ascnd.diagnostics.1", release=100;
   const types=["Error","TypeError","ReferenceError","RangeError","SyntaxError","QuotaExceededError","SecurityError","AbortError"];
   const kinds=["runtime","promise","asset","sync","barcode","save"];
   const files=["app.js","nutrition.js","nutrition-model.js","barcode.js","firebase-client.js","friends.js","timer.js","muscles.js","foods.js","progress-card.js","styles.css","finish.css"];

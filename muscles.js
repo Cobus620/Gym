@@ -444,6 +444,7 @@ const MuscleMap = (() => {
     }
     root.innerHTML=`<div class="mm-head"><div><p class="eyebrow">Training history</p><h2>Muscle levels</h2></div>
       <div class="mm-key">${stages.map(([name,min,color])=>`<span style="--metal:${color}">${name} · ${min}</span>`).join("")}</div></div>
+      <p class="mm-hint">Select a muscle on the map or in the list to see its progress.</p>
       <div class="mm-body"><div class="mm-map">${["Front","Back"].map((side,i)=>`<figure>${figure(i,profile.gender==="Female",stats)}<figcaption>${side}</figcaption></figure>`).join("")}</div>
       <div class="mm-info"><div class="mm-readout" aria-live="polite"></div>
       <div class="mm-list">${Object.entries(labels).map(([key,name])=>{
@@ -470,13 +471,19 @@ const MuscleMap = (() => {
       root.querySelector(".mm-readout").innerHTML=`<div style="--metal:${color}">
         <div class="mm-head"><h3>${labels[key]}</h3><strong>${name}</strong></div>
         <p>${points} pts · ${sets} ${sets===1?"set":"sets"} · ${days.size} training ${days.size===1?"day":"days"}</p>
-        <div class="mm-bar"><div style="width:${percent}%"></div></div>
+        <div class="mm-bar" role="progressbar" aria-label="${labels[key]} level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}"><div style="width:${percent}%"></div></div>
         <b>${next?Math.round((next[1]-points)*100)/100+" pts to "+next[0]:name+" reached · Highest level"}</b>
         <details><summary>Exercises that count</summary>${examples.map(([move,credits])=>`<div class="mm-move"><span>${move}</span><strong>${credits[key]===2?"Main":"Support"}</strong></div>`).join("")}</details></div>`;
     }
     root.onclick=event=>{
       const hit=event.target.closest("[data-muscle]");
-      if (hit) select(hit.dataset.muscle);
+      if (hit) {
+        select(hit.dataset.muscle);
+        const panel=root.querySelector(".mm-readout");
+        if (panel.getBoundingClientRect().bottom>window.innerHeight-80 || panel.getBoundingClientRect().top<60) {
+          panel.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+        }
+      }
     };
     if (!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       for (const node of root.querySelectorAll("[data-muscle]")) {

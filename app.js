@@ -2809,6 +2809,9 @@ function nextBadge() {
     const reward=badgeReward(b);
     toast.innerHTML=`${badgeImage(b)}<span>Achievement unlocked<strong>${b.name}</strong>${reward?"New "+reward:"View achievements"}</span>`;
   }
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && toast.animate) {
+    toast.animate([{opacity:0,scale:".95"},{opacity:1,scale:"1.02"},{opacity:1,scale:"1"}],{duration:b.promotion?500:300});
+  }
   badgeTimer=setTimeout(nextBadge,4100);
 }
 
@@ -2898,7 +2901,7 @@ function renderWalls(balance) {
     const partial = !equipped && targets.some(id => applied.includes(id));
     return `<article data-owned="${owned}" data-equipped="${equipped}">
       <button class="wall-thumb" data-preview="${w.id}" aria-label="Preview ${w.name}">
-        <img src="shop/${w.id}.webp" alt="" /><span>Preview</span>
+        <img loading="lazy" decoding="async" src="shop/${w.id}.webp" alt="" /><span>Preview</span>
       </button>
       <div class="n-head"><strong>${w.name}</strong>${shopControl(w,owned,equipped,balance)}
         ${inCollection() && partial ? `<button class="button button-secondary" data-unequip="${w.id}">Unequip</button>` : ""}
@@ -3447,6 +3450,9 @@ function renderStrengthProgression() {
   if (!container || !summary || !exercises) return;
   syncPrHistory();
   const graph = $("#progression-graph");
+  $("#record-browser").hidden=true;
+  $("#record-detail").textContent="";
+  $("#record-prev").onclick=$("#record-next").onclick=null;
   if (graph) graph.innerHTML = "";
   const presets = ALL_PRESETS.filter((preset) => state.prHistory.some((entry) => entry.exercise === preset.key && entry.baseline));
   if (!presets.length) {
@@ -3564,6 +3570,23 @@ function drawProgressionChart(container, preset, entries) {
     svg.appendChild(text);
   })
   // Keep every point interactive, but leave room between printed values.
+  const browser=$("#record-browser");
+  let currentIndex=n-1;
+  function selectRecord(index) {
+    currentIndex=Math.max(0,Math.min(n-1,index));
+    const entry=entries[currentIndex];
+    const value=entry.value.toFixed(preset.metric==="kg" ? 1 : 0)+" "+preset.unit;
+    const type=entry.baseline ? "Baseline" : "Personal best";
+    $("#record-detail").textContent=formatDate(entry.date)+" · "+type+" · "+value;
+    $("#record-prev").disabled=currentIndex===0;
+    $("#record-next").disabled=currentIndex===n-1;
+    svg.querySelectorAll(".progression-point").forEach((point,i)=>{
+      point.setAttribute("aria-pressed",String(i===currentIndex));
+      point.setAttribute("r",i===currentIndex ? 7 : 5);
+    });
+  }
+  $("#record-prev").onclick=()=>selectRecord(currentIndex-1);
+  $("#record-next").onclick=()=>selectRecord(currentIndex+1);
   let lastLabelX = -Infinity;
   points.forEach((point,index) => {
     const entry = point.entry;
@@ -3579,6 +3602,13 @@ function drawProgressionChart(container, preset, entries) {
     circle.setAttribute("role", "button");
     circle.setAttribute("aria-label", `${escapeHtml(preset.name)} · ${isBaseline ? "Original baseline" : "New PR"} · ${formatDate(entry.date)} · ${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}`);
     circle.classList.add("progression-point");
+    circle.addEventListener("click",()=>selectRecord(index));
+    circle.addEventListener("keydown",event=>{
+      if (!["Enter"," ","ArrowLeft","ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      selectRecord(index+(event.key==="ArrowLeft"?-1:event.key==="ArrowRight"?1:0));
+      svg.querySelectorAll(".progression-point")[currentIndex].focus({preventScroll:true});
+    });
     circle.addEventListener("pointerenter", () => showProgressionTooltip(circle, point.x, point.y, svg, preset, entry));
     circle.addEventListener("pointerleave", hideProgressionTooltip);
     circle.addEventListener("focus", () => showProgressionTooltip(circle, point.x, point.y, svg, preset, entry));
@@ -3594,6 +3624,8 @@ function drawProgressionChart(container, preset, entries) {
     label.textContent = isBaseline ? "Baseline" : `${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}`;
     svg.appendChild(label);
   });
+  browser.hidden=false;
+  selectRecord(n-1);
 }
 
 function ensureProgressionTooltip() {
@@ -4213,7 +4245,7 @@ const tabColors = {
 function paintBackdrop(view) {
   const wall = isAuthenticated && ownedWall(state.profile,view);
   const src = wall ? "shop/"+wall.id+".webp" : "backgrounds/" + (tabColors[view] || "Red") + "-Clean.webp";
-  const target = backgrounds.find(img => img.getAttribute("src") === src);
+  const target = backgrounds.find(img => (img.dataset.src || img.getAttribute("src")) === src) || backgrounds[0];
   backdrop.dataset.view = view;
   requestedBackdrop = target;
   const reveal = () => {
@@ -4221,16 +4253,22 @@ function paintBackdrop(view) {
     backgrounds.forEach(img => img.hidden = img !== target);
   };
   if (target.complete && target.naturalWidth) reveal();
-  else target.onload = reveal;
+  else {
+    target.onload = reveal;
+    target.onerror = () => {
+      if (requestedBackdrop === target) backgrounds.forEach(img=>img.hidden=img!==backgrounds[0]);
+    };
+    if (target.dataset.src) target.src=target.dataset.src;
+  }
 }
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
   ["overview", "#home-calendar", "Pick a training day", "Select a date to see its workouts and meals. Choose tomorrow to plan a workout or a rest day."],
   ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
-  ["progress", "#muscle-map .mm-map", "See what you’ve trained", "The muscle map changes colour as you log sets. Select a muscle to see its level and points."],
-  ["nutrition", "#n-wheel", "Track your meals", "Log food by searching, scanning a barcode or using a saved recipe. The rings update as you log."],
-  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. You can replay this tour from My profile."],
+  ["progress", "#muscle-map .mm-map", "See what you’ve trained", "Select a muscle to see its level. Under Charts, tap a result or use the arrows to compare personal bests."],
+  ["nutrition", "#n-wheel", "Track your meals", "Find foods under Recent or Favourites, scan a barcode or log a recipe. Select a ring to see its total."],
+  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. My profile also has the Help centre and tutorial replay."],
   ["overview", "#log-selected-day", "Log a workout", "Choose an exercise, enter the set details and tap +. Edit individual sets or repeat the last one, then tap Log session."]
 ];
 
@@ -4244,7 +4282,7 @@ function showTourStep(index) {
   tourIndex = index;
   tourTarget?.classList.remove("tour-focus");
   if ($(".view.active")?.id !== view + "-view") showView(view);
-  tourTarget = $(selector);
+  tourTarget = $(selector) || $("#" + view + "-view");
   tourTarget.classList.add("tour-focus");
   const nav = $('.nav-link[data-view="' + view + '"]');
   $("#tour-icon").src = nav.querySelector("img").getAttribute("src");
@@ -5072,6 +5110,30 @@ $("#renewed-modal").addEventListener("close",()=>$("#renewed-code").textContent=
 $("#new-code-file").onclick=()=>downloadFile("recovery.txt",$("#renewed-code").textContent);
 $("#verification-backup").onclick=()=>$("#save-code").click();
 $("#save-code").onclick=()=>downloadFile("recovery.txt",$("#setup-code").textContent);
+const helpCentre=$("#help-centre");
+$("#open-help").onclick=()=>{ helpCentre.showModal(); helpCentre.scrollTop=0; };
+$("#help-close").onclick=()=>helpCentre.close();
+helpCentre.addEventListener("close",()=>{
+  $("#bug-report").reset();
+  $("#bug-status").textContent="";
+  helpCentre.querySelectorAll("details").forEach(section=>section.open=false);
+});
+$("#bug-report").onsubmit=event=>{
+  event.preventDefault();
+  const description=$("#bug-description").value.trim();
+  if (!description) {
+    $("#bug-status").textContent="Please describe the issue.";
+    $("#bug-description").focus();
+    return;
+  }
+  const lines=["ASCND · Bug report",localDate(new Date()),$("#bug-area").value,"",description];
+  if ($("#bug-technical").checked) {
+    lines.push("","Device diagnostics",JSON.stringify(globalThis.ascndDiagnostics?.report() || [],null,2));
+  }
+  downloadFile("bug-report.txt",lines.join("\n"));
+  $("#bug-status").textContent="Report prepared. Review the downloaded file before sharing it privately.";
+};
+
 function showDiagnostics(){
   const rows=window.ascndDiagnostics?.report();
   $("#diagnostic-count").textContent=rows ? rows.reduce((n,r)=>n+r.count,0)+" errors recorded on this device" : "Diagnostics unavailable";

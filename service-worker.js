@@ -1,22 +1,22 @@
-const CACHE_NAME = "rise-app-shell-v99";
+const CACHE_NAME = "rise-app-shell-v100";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./diagnostics.js?v=1",
+  "./diagnostics.js?v=2",
   "./privacy.html",
   "./terms.html",
   "./Inter.woff2",
   "./styles.css?v=45",
-  "./finish.css?v=5",
+  "./finish.css?v=6",
   "./welcome-overview.webp",
   "./welcome-progress.webp",
   "./welcome-nutrition.webp",
   "./foods.js?v=4",
   "./nutrition-model.js?v=3",
   "./barcode.js?v=9",
-  "./nutrition.js?v=22",
-  "./muscles.js?v=19",
-  "./app.js?v=65",
+  "./nutrition.js?v=23",
+  "./muscles.js?v=20",
+  "./app.js?v=66",
   "./progress-card.js?v=1",
   "./firebase-client.js?v=6",
   "./friends.js?v=4",
@@ -41,52 +41,12 @@ const APP_SHELL = [
   "./avatars.webp",
   "./avatars-2.webp",
   "./shop/avatars-3.webp",
-  "./shop/highveld.webp",
-  "./shop/redline.webp",
-  "./shop/undertow.webp",
-  "./shop/afterhours.webp",
-  "./shop/moonrise.webp",
   "./shop/avatars-4.webp",
-  "./shop/fynbos.webp",
-  "./shop/circuit.webp",
-  "./shop/polar.webp",
-  "./shop/grove.webp",
-  "./shop/eclipse.webp",
   "./shop/avatars-5.webp",
   "./shop/medals.webp",
-  "./shop/savanna.webp",
-  "./shop/ripple.webp",
-  "./shop/pagoda.webp",
-  "./shop/nighttrain.webp",
-  "./shop/quartz.webp",
-  "./shop/dunes.webp",
-  "./shop/medusa.webp",
-  "./shop/alpine.webp",
-  "./shop/neon.webp",
-  "./shop/contour.webp",
-  "./shop/caldera.webp",
-  "./shop/skyrealm.webp",
   "./shop/marks.webp",
   "./shop/badges-2.webp",
-  "./shop/mainspring.webp",
-  "./shop/lanes.webp",
-  "./shop/kelp.webp",
-  "./shop/thunder.webp",
-  "./shop/swell.webp",
-  "./shop/form.webp",
-  "./shop/bamboo.webp",
-  "./shop/cederberg.webp",
-  "./shop/atlantic.webp",
-  "./shop/carbon.webp",
-  "./shop/drivetrain.webp",
-  "./shop/beacon.webp",
-  "./shop/courtside.webp",
-  "./shop/glacial.webp",
-  "./shop/berg.webp",
-  "./shop/nightrail.webp",
-  "./shop/saturn.webp",
   "./shop/portraits-7.webp",
-  "./shop/moonlit.webp",
   "./tab-overview.webp",
   "./tab-progress.webp",
   "./tab-level-up.webp",
@@ -119,6 +79,49 @@ self.addEventListener("activate", (event) => {
   ]));
 });
 
+// Optional shop art is cached only on use. The app can install without it.
+const wallpaperUrls = new Set([
+  "./shop/highveld.webp",
+  "./shop/redline.webp",
+  "./shop/undertow.webp",
+  "./shop/afterhours.webp",
+  "./shop/moonrise.webp",
+  "./shop/fynbos.webp",
+  "./shop/circuit.webp",
+  "./shop/polar.webp",
+  "./shop/grove.webp",
+  "./shop/eclipse.webp",
+  "./shop/savanna.webp",
+  "./shop/ripple.webp",
+  "./shop/pagoda.webp",
+  "./shop/nighttrain.webp",
+  "./shop/quartz.webp",
+  "./shop/dunes.webp",
+  "./shop/medusa.webp",
+  "./shop/alpine.webp",
+  "./shop/neon.webp",
+  "./shop/contour.webp",
+  "./shop/caldera.webp",
+  "./shop/skyrealm.webp",
+  "./shop/mainspring.webp",
+  "./shop/lanes.webp",
+  "./shop/kelp.webp",
+  "./shop/thunder.webp",
+  "./shop/swell.webp",
+  "./shop/form.webp",
+  "./shop/bamboo.webp",
+  "./shop/cederberg.webp",
+  "./shop/atlantic.webp",
+  "./shop/carbon.webp",
+  "./shop/drivetrain.webp",
+  "./shop/beacon.webp",
+  "./shop/courtside.webp",
+  "./shop/glacial.webp",
+  "./shop/berg.webp",
+  "./shop/nightrail.webp",
+  "./shop/saturn.webp",
+  "./shop/moonlit.webp",
+].map(path=>new URL(path,self.registration.scope).href));
 const shellUrls = new Set(APP_SHELL.map(path => new URL(path,self.registration.scope).href));
 const entryPages = new Set(["./","./index.html"].map(path => new URL(path,self.registration.scope).pathname));
 
@@ -126,7 +129,20 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Serve only the versioned app shell. Account and auth traffic never enters this cache.
+  // Only allowlisted static assets. Account and auth traffic never enters this cache.
+  if (wallpaperUrls.has(url.href) && request.destination==="image") {
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE_NAME);
+      const cached=await cache.match(request);
+      if(cached) return cached;
+      const response=await fetch(request);
+      if (response.ok && response.headers.get("content-type")?.startsWith("image/")) {
+        try { await cache.put(request,response.clone()); } catch {} // Full storage must not block display.
+      }
+      return response;
+    })());
+    return;
+  }
   const entry = request.mode === "navigate" && entryPages.has(url.pathname);
   if (!entry && !shellUrls.has(url.href)) return;
   event.respondWith((async () => {
