@@ -17,7 +17,9 @@
 .side-label { margin-block:26px 10px; font-weight:600; }
 .sidebar-note { display:none; }
 .nav-link { border-radius:12px; font-weight:590; }
-.nav-link:not(.active) .nav-icon { filter:grayscale(1) brightness(2.55); opacity:.76; }
+/* Keep the original red artwork independent of rank and selection. */
+.side-nav .nav-link.active .nav-icon,.side-nav .nav-icon,#phone-links .nav-icon { filter:none; opacity:1; }
+#more-tabs svg { color:#f31908; }
 .nav-link.active { background:linear-gradient(110deg,var(--rank-surface),#ffffff06); box-shadow:inset 3px 0 var(--lime); }
 .nav-link:hover { background-color:#ffffff0a; }
 .panel,.stat-card,.goal-banner,.mm-readout,.marker-card,.modal:where(:not(.setup-screen):not(#tm-live)) {
@@ -231,3 +233,33 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
 #session-form .unit { white-space:nowrap; color:var(--muted-copy); }
 #session-form .session-list-heading { font-weight:680; font-size:.94rem; }
 #session-form .exercise-recent-hint { line-height:1.5; }
+
+/* Gold highlights distinguish goals from rank-coloured controls. */
+#goal-banner,.goal-card {
+  --goal-accent:#ffcf64;
+  border:1px solid #ffbf4866;
+  border-inline-start:4px solid var(--goal-accent);
+  background:linear-gradient(110deg,#493014,#241d19 60%,#19191e);
+  color:#fff9e9;
+}
+#goal-banner {
+  box-shadow:inset 0 1px #ffe6b21a,0 6px 24px #ffac1414;
+  background:radial-gradient(ellipse at top left,#ffb52b26,transparent 68%),
+    linear-gradient(115deg,#422809,#261c16 55%,#19181c);
+}
+#goal-banner .goal-banner-icon {
+  color:#332006;
+  background:linear-gradient(145deg,#ffe7a6,var(--goal-accent));
+  box-shadow:0 0 20px #ffc94338;
+}
+#goal-banner .eyebrow,#goal-banner-days,.goal-card b { color:var(--goal-accent); font-weight:760; }
+#goal-banner-unit,.goal-card div span { color:#f8dfb9; }
+#goal-banner-description,.goal-card strong { overflow-wrap:anywhere; line-height:1.3; }
+#goal-banner-description { margin:0; letter-spacing:-.02em; }
+.goal-card { border-radius:13px; }
+.goal-card strong { font-size:1rem; }
+@media (max-width:400px) {
+  .goal-card { grid-template-columns:minmax(0,1fr) 32px; }
+  .goal-card b { grid-row:2; }
+  .goal-card .goal-remove { grid-column:2; grid-row:1/3; }
+}
