@@ -196,3 +196,21 @@ test("denied camera permission does not cause a second prompt",async()=>{
   await assert.rejects(camera({},new AbortController().signal,()=>{}),{name:"NotAllowedError"});
   assert.equal(calls,1);
 });
+
+test("Rhodes mixed vegetables in curry sauce fills all four fields offline",async()=>{
+  const api=Function("fetch",source+";return RiseBarcode")(()=>{throw Error("Unexpected network request")});
+  for(const code of ["6005044001482","06005044001482"]){
+    const info=await api.lookup(code);
+    assert.equal(info.unit,"g");
+    assert.deepEqual(info.base,[63.81,3.9,9,.5]);
+    assert.equal(info.serving,100);
+    assert.match(info.name,/Mixed Vegetables in Curry Sauce/);
+  }
+  assert.equal(api.localProduct("4006381333931"),null);
+});
+test("serving-only labels require a known portion, preserve zeros and leave gaps blank",()=>{
+  const nutriments={"energy-kj_serving":104.6,proteins_serving:2,fat_serving:0};
+  assert.deepEqual(B.product({serving_size:"25 g",nutriments}).base,[100,8,null,0]);
+  assert.deepEqual(B.product({serving_quantity:250,serving_quantity_unit:"ml",nutriments}).base,[10,.8,null,0]);
+  assert.deepEqual(B.product({serving_size:"1 bowl",nutriments}).base,[null,null,null,null]);
+});

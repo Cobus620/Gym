@@ -150,7 +150,7 @@ const Nutrition = (() => {
     if(barcode) {
       const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(barcode));
       el("results").innerHTML=saved ? action("pick",saved.name,saved.id) :
-        action("lookup-code","Look up "+barcode+" on Open Food Facts",barcode);
+        action("lookup-code","Look up "+barcode,barcode);
       el("results").hidden=false;
       el("item").hidden=true;
       return;
@@ -670,10 +670,13 @@ const Nutrition = (() => {
     el("code").value=code;
     el("code").blur?.();
     const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(code));
-    let info,source=saved?.source || "Your label";
+    let info=RiseBarcode.localProduct(code),source=saved?.source || "Your label";
     if(saved) {
       info={...saved,name:saved.product || saved.name,serving:saved.portions[0][1]};
       status.textContent="From My Foods. Changes apply to future entries.";
+    } else if(info) {
+      source=info.source;
+      status.textContent="Rhodes Quality · Values per 100 g. Check your tin and adjust the serving size before saving.";
     } else if(navigator.onLine===false) {
       status.textContent="Offline. Enter the values on the packaging to save this food.";
     } else {
@@ -684,8 +687,10 @@ const Nutrition = (() => {
         info=await RiseBarcode.lookup(code,controller.signal);
         if(request!==controller || scanOwner!==activeAccountId) return;
         if(info) source="Open Food Facts · ODbL";
-        status.textContent=info ? "Check the values per 100 g or 100 ml and serving size against your label. Fill any gaps." :
-          "Barcode read. No matching product found. Enter the label values to save it for next time.";
+        if(!info) status.textContent="Barcode read. Product not found. Enter the label once to save it for next time.";
+        else if(info.base.every(v=>v===null)) status.textContent="Product found, but nutrition values are missing. Enter them from the label once to save them.";
+        else if(info.base.includes(null)) status.textContent="Some nutrition values are missing. Fill in the blanks from the label.";
+        else status.textContent="Check the values and serving size against your label before saving.";
       } catch {
         if(request!==controller || scanOwner!==activeAccountId) return;
         status.textContent="Lookup unavailable. Retry or enter the values from the label.";

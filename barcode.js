@@ -10,25 +10,50 @@ const RiseBarcode = (() => {
   const key = code => code.padStart(14,"0");
   const number = value => (typeof value==="number" || (typeof value==="string" && value.trim())) &&
     Number.isFinite(+value) && +value>=0 ? +value : null;
+  // Rhodes Quality, as packed, per 100 g. Energy is printed in kJ.
+  // https://test.rhodesquality.com/product/mixed-vegetables-in-curry-sauce/
+  // https://app.trollie.ai/find/product/6005044001482
+  function localProduct(code) {
+    if(key(code)!==key("6005044001482")) return null;
+    return {brand:"Rhodes Quality",name:"Mixed Vegetables in Curry Sauce",
+      unit:"g",serving:100,base:[Math.round(267/4.184*100)/100,3.9,9,0.5],
+      source:"Rhodes Quality · as packed, per 100 g"};
+  }
   function product(p) {
     const n = p.nutriments || {};
-    const kj = number(n["energy-kj_100g"]) ?? number(n.energy_100g);
-    const kcal = number(n["energy-kcal_100g"]) ?? (kj===null ? null : Math.round(kj/4.184*100)/100);
     const serving = String(p.serving_size || "").match(/(\d+(?:[.,]\d+)?)\s*(ml|g)\b/i);
     const unit = (p.serving_quantity_unit || serving?.[2] || "").toLowerCase();
     const size = number(p.serving_quantity) || (serving && +serving[1].replace(",","."));
+    function values(suffix) {
+      const read=key=>number(n[key+"_"+suffix]);
+      const kj=read("energy-kj") ?? read("energy");
+      return [read("energy-kcal") ?? (kj===null ? null : kj/4.184),
+        read("proteins"),read("carbohydrates"),read("fat")];
+    }
+    const base=values("100g");
+    // Convert serving-only records only when the portion has a known mass or volume.
+    // Do not mix per-serving and per-100 records from conflicting labels.
+    if(base.every(v=>v===null) && size>0 && size<=10000 && ["g","ml"].includes(unit)
+        && (number(p.serving_quantity) || /^\s*\d+(?:[.,]\d+)?\s*(?:g|ml)\s*$/i.test(p.serving_size))) {
+      values("serving").forEach((v,i)=>{
+        if(v!==null) base[i]=Math.round(v*10000/size)/100;
+      });
+    }
+    if(base[0]!==null) base[0]=Math.round(base[0]*100)/100;
     return {
       name:String(p.product_name_en || p.product_name || "").trim().slice(0,96),
       brand:String(p.brands || "").trim().slice(0,64),
       unit:["g","ml"].includes(unit) ? unit : "",
       serving:size && size<=10000 && ["g","ml"].includes(unit) ? size : 100,
-      base:[kcal,number(n.proteins_100g),number(n.carbohydrates_100g),number(n.fat_100g)]
+      base
     };
   }
   async function lookup(code,signal) {
     const fields="product_name,product_name_en,brands,serving_size,serving_quantity,serving_quantity_unit,nutriments";
     const valid=normalize(code);
     if(!valid) throw Error("Invalid barcode");
+    const local=localProduct(valid);
+    if(local) return local;
     // UPC-A may be indexed with or without the leading EAN zero.
     const candidates=[valid];
     if(valid.length===12) candidates.push("0"+valid);
@@ -348,5 +373,5 @@ const RiseBarcode = (() => {
     }
     await scan();
   }
-  return {normalize,key,product,lookup,camera,capture,photo,decodeRow,readFrame};
+  return {normalize,key,product,localProduct,lookup,camera,capture,photo,decodeRow,readFrame};
 })();
