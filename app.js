@@ -2496,6 +2496,8 @@ function resumeProfileSetup() {
 
 function setPasswordSetupVisible(visible) {
   $("#setup-policies").hidden=true;
+  $("#accept-risks").disabled=!visible;
+  $("#accept-risks").checked=false;
   $("#accept-policies").disabled=!visible;
   $("#accept-policies").checked=false;
   const fields = $("#password-setup-fields");
@@ -4479,6 +4481,7 @@ function endSetup() {
   $("#manual-starts").hidden=true;
   $("#optional-starts").hidden=true;
   $("#setup-policies").hidden=true;
+  $("#accept-risks").disabled=true;
   $("#accept-policies").disabled=true;
 }
 
@@ -4493,6 +4496,7 @@ function advanceSetup() {
       showSetupPage(page);
       $("#profile-error").textContent = invalid.id==="accept-policies"
         ? "Tick the box to accept the terms and acknowledge the privacy policy before continuing."
+        : invalid.id==="accept-risks" ? "Review and acknowledge the risks and liability limits to continue."
         : invalid.validationMessage || "Complete this field to continue.";
       const group=invalid.closest("details");
       if (group) group.open=true;
@@ -5248,7 +5252,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const nextProfile = {
     ...oldProfile,
     ...(creatingAccount ? {verifyEmail:true,policyAcceptance:{
-      termsVersion:"2026-12-27-test",privacyVersion:"2026-12-28-test",acceptedAt:new Date().toISOString()
+      termsVersion:"2026-12-28-test",risksAcknowledged:true,privacyVersion:"2026-12-28-test",acceptedAt:new Date().toISOString()
     }} : {}),
     age: Number(formData.get("age")),
     gender: formData.get("gender"),
