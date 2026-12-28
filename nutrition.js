@@ -66,13 +66,13 @@ const Nutrition = (() => {
         (complete ? (target ? "  ✓ Goals met" : "  ✓ Estimate reached") : "")
       : "";
     el("note").textContent = target
-      ? "Your plan uses your height, baseline weight, age, gender and activity, plus any personal adjustments. Energy needs are estimates."
-      : energy ? "Each ring adds up the whole day. A full ring marks an estimate, not a limit. Macro guides use an example split of 15% protein, " + (state.profile.age < 4 ? "50% carbs and 35% fat" : "55% carbs and 30% fat") + ". Individual needs vary. Select a nutrient to see each meal."
+      ? "Your targets are estimates based on your profile and any changes you make."
+      : energy ? "Each ring shows your daily total. The estimates are guides, not limits. Tap a ring to see each meal."
       : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. Select a nutrient for amounts by meal."
       : "Complete your height, starting weight, age, gender and activity in Edit profile for a daily estimate.";
     el("legend").textContent = target
-      ? "The solid calendar ring marks energy at 90–110%, protein at least 100%, and carbs and fat at 80–120%."
-      : energy ? "The solid calendar ring appears when logged food reaches the daily energy estimate. It stays filled if you eat more."
+      ? "The ring fills when you reach your protein goal and get close to your calorie, carb and fat targets."
+      : energy ? "The ring stays full once you reach your daily energy estimate."
       : "A dashed ring marks a food log. A complete profile enables daily estimates.";
   }
 
@@ -98,14 +98,14 @@ const Nutrition = (() => {
       el("kcal").value = 4*(protein + Number(el("carbs").value)) + 9*fat;
       p = planDraft();
     } else if (changed !== "carbs") el("carbs").value = "";
-    el("estimate").textContent = "Estimated BMR "+format(e.bmr)+" · TDEE "+format(e.tdee)+" kcal. Goal estimate "+format(e.suggested)+" kcal.";
+    el("estimate").textContent = "Estimated daily target for your goal · "+format(e.suggested)+" kcal";
     const plan = M.targets(p);
     el("kcal").placeholder = e.suggested;
     el("protein").placeholder = Math.round(p.weight*1.8);
     el("fat").placeholder = Math.round(energy*.28/9);
     el("carbs").placeholder = plan ? plan[2] : "";
     el("preview").textContent = plan ? line(plan) :
-      "Check your targets. Use "+Math.ceil(.85*e.tdee)+"–"+Math.round(e.tdee+Math.max(500,.25*e.tdee))+" kcal, 20–35% from fat and leave room for carbs.";
+      "Check your calorie and fat targets. Leave room for carbs, or clear the fields to use estimates.";
     el("apply").disabled = !plan;
   }
   function resetPlan(auto=false) {

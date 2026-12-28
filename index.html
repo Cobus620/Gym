@@ -253,10 +253,10 @@
               <p id="xp-week"></p>
               <details class="fold" id="xp-guide">
                 <summary>How your rank is earned</summary>
-                <p><b>Strength</b> · Earn 50 XP per 5% above your starting max on your three selected lifts. Each extra rep above your starting bodyweight maxes earns 50 XP. After 20 milestones per exercise, each earns 10 XP up to 1,500 XP per exercise. Improve all six for 250 bonus XP. Estimated lifting maxes use up to 15 reps per set. Your muscle map counts all reps.</p>
-                <p><b>Consistency</b> · Earn 15 XP for your first logged workout each day and 30 extra for training on three days in a Monday–Sunday week. Each block of four consecutive qualifying weeks earns 150 XP. Every twelve in a row adds another 500 XP. Planned rest preserves your daily streak.</p>
-                <p><b>Records</b> · Optional maxes earn 20 XP per improvement, once per exercise per day, up to five bonuses per week. Other exercises earn 20 XP for beating an earlier day’s record, once each for up to three exercises per week. Workout records outside the six can earn up to 5 extra XP based on related starting strength.</p>
-                <p>Each milestone counts once. Editing your logs or starting values recalculates XP. Your highest rank stays unlocked. Rank protection fills any gap to its starting XP until you earn those points back. Previous rank credit protects progress earned before this update.</p>
+                <p><b>Beat your personal bests.</b> Improving your baseline lifts and rep records gives you a big XP boost.</p>
+                <p><b>Log regular workouts.</b> Each training day earns XP. Keep training week after week for bonus XP.</p>
+                <p>You also earn extra XP for new records on other exercises.</p>
+                <p>Planned rest days keep your streak going. Your highest rank stays unlocked.</p>
               </details>
             </section>
             <section class="panel rank-ladder-panel">
@@ -291,7 +291,7 @@
           <section class="panel max-log-panel">
             <button class="tab-return" id="marker-back" hidden>← Progress</button>
             <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Record a max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
-            <p class="checkin-copy">Your first session for each of the six baseline exercises sets its starting value unless you enter one first. Add optional bests here. Workout sets can improve them automatically using estimated one-rep maxes or unweighted reps.</p>
+            <p class="checkin-copy">Enter your starting maxes or let ASCND use your first workout for each baseline exercise. Future workouts update your bests automatically.</p>
             <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
             <form id="max-form" class="max-form">
               <label class="field">Exercise
@@ -356,7 +356,7 @@
                     <label class="field">Fat · g<input id="n-fat" type="number" min="1" step="1"></label>
                     <label class="field">Carbs · g<input id="n-carbs" type="number" min="0.25" step="0.25"></label>
                   </div>
-                  <p>Leave fields blank for estimates. Carbs balance the remaining energy. Editing carbs changes calories. Strength training defaults to 1.8 g protein/kg and 28% fat.</p>
+                  <p>Leave fields blank for estimates. ASCND fills in carbs automatically. Changing carbs also updates calories.</p>
                   <p id="n-preview" role="status"></p>
                   <div class="n-line"><button class="button button-primary" id="n-apply">Apply from today</button><button type="button" class="n-link" data-n="auto">Use estimates</button></div>
                 </form>
@@ -466,7 +466,7 @@
             <p class="eyebrow">Available gems</p><h2 id="gem-balance"></h2>
             <p id="gem-today"></p>
             <button class="phone-only" type="button" id="earn-info" aria-expanded="false" aria-controls="earn-details">How to earn</button>
-            <p id="earn-details">Earn 4 gems per set, plus 12 once a day on your third set. A 12-set day earns 60 gems. Past workouts count. Removing logs adjusts earnings, but you keep your items.</p>
+            <p id="earn-details">Every set you log earns gems. Your third set of the day earns a bonus. If you remove a workout, you lose its gems but keep your purchases.</p>
             <small id="gem-totals"></small>
           </section>
           <section class="panel" id="shop-panel">
@@ -761,7 +761,7 @@
         <button class="button button-primary full-button" id="download-backup">Download encrypted backup</button>
         <button class="button button-secondary full-button" id="download-data">Export readable data (.json)</button>
         <details class="fold"><summary>Restore an encrypted backup</summary>
-          <p>Use your own ASCND file for this account. Keep the password you used when you saved it.</p>
+          <p>Choose this account’s backup file and enter the password you used to save it.</p>
           <form id="restore-form"><input type="file" id="backup-file" accept=".ascnd,.rise" aria-label="Encrypted backup" required>
             <label class="field">Password when backed up<input type="password" id="file-password" autocomplete="off" required></label>
             <button class="button button-secondary full-button">Check backup</button>
@@ -769,7 +769,7 @@
         </details>
         <p><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p>
         <details class="fold"><summary>Delete account permanently</summary>
-          <p>This removes your sign-in, private history, public card and accessible connections. Old chat records and blocks by others may remain. Clear other devices and downloads separately. This cannot be undone.</p>
+          <p>This permanently deletes your login, private history, public card and connections you can access. Old chats and blocks set by others may remain. Clear downloads and copies on other devices separately.</p>
           <form id="delete-form">
             <label class="field">Current password<input type="password" autocomplete="current-password" id="delete-password" required></label>
             <label class="field">Type DELETE<input id="delete-word" required pattern="DELETE" autocomplete="off"></label>
@@ -888,7 +888,7 @@
         <p class="eyebrow"><span class="status-dot"></span> MAKE IT COUNT</p>
         <h2>Log a session.</h2>
         <button type="button" class="phone-only text-button" id="session-tips" aria-expanded="false" aria-controls="logging-tips">How to log sets</button>
-        <p class="modal-intro" id="logging-tips">Choose an exercise and log your sets. Cardio duration is in minutes; distance activities can also be logged by kilometres alone. Flutter kicks, planks, side planks and dead hangs use seconds.</p>
+        <p class="modal-intro" id="logging-tips">Choose an exercise, enter your set details and tap +. Use seconds for timed holds and minutes or kilometres for cardio.</p>
         <div id="draft-notice" hidden><span role="status" id="draft-status"></span> <button type="button" class="text-button" id="discard-draft">Discard</button></div>
         <div class="session-context">
         <label class="field date-field" id="session-template-picker-field"><span class="wide-caption">Load a saved session</span><span class="phone-only">Routine</span>
@@ -946,9 +946,9 @@
     <script src="./foods.js?v=4"></script>
     <script src="./nutrition-model.js?v=3"></script>
     <script src="./barcode.js?v=6"></script>
-    <script src="./nutrition.js?v=18"></script>
+    <script src="./nutrition.js?v=19"></script>
     <script src="./friends.js?v=4"></script>
-    <script src="./muscles.js?v=18"></script>
+    <script src="./muscles.js?v=19"></script>
     <script src="./timer.js?v=3"></script>
     <script src="./app.js?v=60"></script>
     <script src="./progress-card.js?v=1"></script>

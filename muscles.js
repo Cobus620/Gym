@@ -451,8 +451,9 @@ const MuscleMap = (() => {
         const [material,,color]=stages[level];
         return `<button type="button" data-tier="${level}" data-muscle="${key}" style="--metal:${color}">${name}<small>${material}</small></button>`;
       }).join("")}</div></div></div>
-      <details><summary>How muscles level up</summary><p>Every muscle starts at Wood with 0 points. Each set earns 1–3 points per main muscle and half that for supporting muscles. Reps and load are compared with your six starting values, including extra weight on bodyweight exercises. Other movements compare against your first set, with a small adjustment from the baselines for the muscles involved. Each muscle can earn up to 10 points per day. Timed holds and cardio compare with your first entry in the same unit. Distance takes priority when both are logged. Removing a set recalculates progress.</p>
-      <p>These levels track exercise history. They don’t measure muscle size or strength and never affect your rank.</p></details>`;
+      <details><summary>How muscles level up</summary><p>Each set helps the muscles you use. The main muscles earn more points than the ones that help.</p>
+      <p>Each muscle has a daily limit. Once you reach it, that muscle can earn points again tomorrow.</p>
+      <p>Levels show your training history. They don’t measure muscle size or change your rank.</p></details>`;
     function select(key) {
       selected=key;
       for (const node of root.querySelectorAll("[data-muscle]")) {
