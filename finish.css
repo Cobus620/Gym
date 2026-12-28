@@ -401,3 +401,79 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
 @media (max-width:365px) {
   #profile-modal.setup-screen .setup-actions button { padding-inline:9px; font-size:14px; }
 }
+
+/* Guided tour and overview */
+#app-tour { background:linear-gradient(130deg,#23232d,#101016); border-color:var(--rank-line); }
+#app-tour h2 { margin:0 0 8px; letter-spacing:-.035em; }
+#tour-log:not([hidden]) { width:100%; margin:0 0 10px; min-height:46px; }
+.touring .tour-focus { outline:2px solid var(--lime); outline-offset:3px; scroll-margin-top:85px; }
+#overview-view .stats-grid .stat-card:first-child { background:linear-gradient(110deg,var(--rank-surface),transparent); }
+#overview-view .rank-mini-track { height:9px; border-radius:10px; max-width:none; }
+#overview-view #rank-mini-fill { border-radius:inherit; }
+#overview-view .streak-pill { border:1px solid #ffad6044; font-weight:650; }
+#resume-workout:not([hidden]) { width:100%; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center; color:var(--lime); background:#15161df2; border:1px solid var(--rank-line); padding:14px 16px; border-radius:14px; font:inherit; cursor:pointer; margin-bottom:14px; }
+#resume-detail { font-size:.9rem; color:var(--muted-copy); }
+#week-summary { font-size:.84rem; font-weight:600; color:var(--muted-copy); margin-top:12px; }
+#home-calendar .calendar-day.selected { outline:2px solid var(--lime); outline-offset:-2px; }
+#home-calendar .calendar-day.today:not(.selected) { text-decoration:underline; text-underline-offset:3px; }
+#day-actions #log-selected-day:enabled { background:var(--lime); color:#101116; border-color:transparent; font-weight:750; }
+#overview-view .day-empty { min-height:0; align-items:flex-start; text-align:left; padding:8px 0; }
+#overview-view .day-empty .empty-calendar-icon { display:none; }
+#overview-view .day-empty p { display:block; line-height:1.45; font-size:.9rem; color:var(--muted-copy); margin:4px 0 0; }
+#overview-view .day-empty strong { color:var(--text); }
+@media (max-width:760px) {
+  #app-tour { bottom:max(10px,env(safe-area-inset-bottom)); max-height:61dvh; }
+  #tour-copy { font-size:.94rem; margin-bottom:12px; }
+  #overview-view .day-empty { padding-block:2px; }
+  #overview-view .stats-grid .stat-card:first-child { padding-block:15px; }
+}
+/* Workout editor */
+#exercise-shortcuts:not([hidden]) { display:flex; overflow-x:auto; gap:7px; padding:3px 0 9px; margin-bottom:6px; max-width:100%; scrollbar-width:thin; }
+#exercise-shortcuts button,.repeat-set,#undo-remove { font:600 .875rem var(--font); color:var(--lime); background:var(--rank-surface); border:1px solid var(--rank-line); border-radius:12px; min-height:42px; padding:8px 12px; cursor:pointer; }
+#exercise-shortcuts button { white-space:nowrap; flex:none; }
+#exercise-last { font-size:.88rem; line-height:1.5; margin:0 0 12px; padding:10px 12px; color:var(--text); background:#ffffff09; border-left:3px solid var(--lime); }
+#session-form .draft-exercise { display:flex; flex-direction:column; gap:7px; padding:10px; background:#101117; border-radius:14px; border-color:var(--line); }
+#session-form .draft-exercise-heading strong { color:var(--text); }
+#session-form .repeat-set { order:2; width:100%; }
+.repeat-set:disabled { opacity:.45; cursor:default; }
+#session-form .draft-set { border-radius:9px; padding:6px 3px; align-items:center; }
+#session-form .draft-set input { border-radius:8px; min-height:42px; }
+#session-form .remove-exercise { color:#ff9da9; min-height:36px; }
+#session-form .draft-set-number { letter-spacing:0; font-size:.75rem; overflow-wrap:anywhere; }
+#session-form .draft-bodyweight { font-size:.82rem; overflow-wrap:anywhere; }
+#session-form .session-exercises { max-height:none; overflow:visible; }
+#undo-remove { margin-top:10px; }
+#session-form .session-list-heading { gap:8px; flex-wrap:wrap; }
+#session-form #session-error:empty { display:none; }
+#session-form #session-submit { margin-top:16px; }
+#session-form #add-exercise { background:var(--lime); color:#111218; border-radius:12px; }
+#workout-summary { background:#15151d; border:1px solid var(--rank-line); border-radius:22px; }
+#workout-summary h2 { letter-spacing:-.04em; margin-bottom:6px; }
+#summary-count,#summary-pr { color:var(--muted-copy); line-height:1.5; margin:0 0 20px; }
+.summary-rewards { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:16px; border-radius:14px; background:var(--rank-surface); color:var(--lime); font-size:1.15rem; }
+#summary-list { list-style:none; margin:14px 0; padding:0; }
+#summary-list li { display:flex; justify-content:space-between; gap:10px; padding:12px 0; border-bottom:1px solid #ffffff18; }
+#summary-list span { flex-shrink:0; color:var(--muted-copy); }
+#workout-summary .full-button { min-height:48px; }
+@media (prefers-reduced-motion:no-preference) {
+  #workout-summary[open] .modal-form { animation:intro-enter .24s ease-out; }
+  #rank-mini-fill { transition:width .35s ease-out; }
+}
+@media (prefers-reduced-motion:reduce) { #tour-bar { transition:none; } }
+#tour-log[hidden],#resume-workout[hidden],#undo-remove[hidden] { display:none; }
+#day-actions #log-selected-day:enabled::before { background:currentColor; }
+#overview-view .day-empty p { max-width:100%; }
+#tour-log:not([hidden]),#workout-summary .full-button { justify-content:center; }
+#workout-summary .full-button { text-align:center; }
+#exercise-shortcuts button { max-width:100%; white-space:normal; }
+#workout-summary #summary-list strong { overflow-wrap:anywhere; }
+#session-form .session-list-heading { align-items:center; }
+#session-form #exercise-count { font-variant-numeric:tabular-nums; }
+#session-form .draft-set.cardio-draft-set:not(.cardio-duration-only-draft) { grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 36px; }
+#session-form .draft-set label { min-width:0; }
+@media(max-width:740px) {
+  .touring .tour-focus { scroll-margin-top:8px; }
+  #session-form .draft-set { gap:4px; }
+  #session-form .draft-exercise { padding:8px; }
+  #session-form .draft-exercise .draft-set-number { font-size:.74rem; }
+}

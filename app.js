@@ -2586,6 +2586,8 @@ function renderOverview(progress = getProgress()) {
   const weightDelta = weight - Number(state.profile.weight);
   $("#stat-rank").textContent = progress.current.name;
   $("#home-xp").textContent = formatXP(progress.score);
+  refreshDraftLink();
+  $(".rank-mini-track").setAttribute("aria-valuenow",Math.round(progress.progressToNext));
   $("#rank-mini-fill").style.width = `${progress.progressToNext}%`;
   $("#rank-next-label").textContent = progress.next
     ? `${formatXP(progress.next.threshold-progress.score)} to ${progress.next.name}`
@@ -3096,6 +3098,10 @@ function renderCalendar() {
   const today = localDate(new Date());
   const calendar = $("#calendar-days");
   const [monday,sunday] = weekFor(selectedDate);
+  const trained=[...workoutDays].filter(key=>key>=monday && key<=sunday && key<=today).length;
+  const planned=state.plans.filter(plan=>plan.date>=monday && plan.date<=sunday).length;
+  $("#week-summary").textContent=trained+" training "+(trained===1?"day":"days")+
+    (today>=monday && today<=sunday ? " this week" : " in selected week")+(planned?" · "+planned+" planned":"");
   const shortDay = {day:"numeric",month:"short"};
   $("#week-range").textContent = formatDate(monday,monday.slice(0,7) === sunday.slice(0,7) ? {day:"numeric"} : shortDay)
     + " – " + formatDate(sunday,shortDay);
@@ -3108,7 +3114,7 @@ function renderCalendar() {
     button.type = "button";
     button.className = "calendar-day";
     if (date.getMonth() !== month) button.classList.add("outside");
-    if (key === today) button.classList.add("today");
+    if (key === today) { button.classList.add("today"); button.setAttribute("aria-current","date"); }
     if (key === selectedDate) button.classList.add("selected");
     if (workoutDays.has(key)) button.classList.add("has-session");
     if (planDays.has(key)) button.classList.add("has-plan");
@@ -3173,6 +3179,7 @@ async function resolvePlan(plan,log) {
   if(!log && !confirm("Remove this planned workout?")) return;
   const previous=state.plans;
   const session={...plan,createdAt:new Date().toISOString()};
+  const previousXP=log ? getProgress().score : 0;
   const reward=log ? workoutReward(session,days.today) : 0;
   if(reward) prepareRewardAudio();
   state.plans=previous.filter(p=>p!==plan);
@@ -3186,6 +3193,7 @@ async function resolvePlan(plan,log) {
   }
   render();
   if(reward) showGemReward(reward);
+  if(log) showWorkoutSummary(session,previousXP,reward);
 }
 
 function requireDay() {
@@ -3271,7 +3279,7 @@ function renderSelectedDay() {
   $("#day-pr").disabled=!allowed || future || planned;
   $("#log-selected-day").disabled=!allowed || planned;
   $("#today-label").textContent=formatDate(selectedDate,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
-  $("#log-selected-day").textContent=future ? "Plan exercise" : "Exercise";
+  $("#log-selected-day").textContent=future ? "Plan workout" : "Workout";
   $("#toggle-rest-label").textContent=planned ? "Cancel rest" : "Rest";
   $("#day-help").textContent=!allowed ? "History only. Log yesterday, today or tomorrow." :
     planned ? "Rest planned. Cancel rest to add a workout." :
@@ -3284,7 +3292,7 @@ function renderSelectedDay() {
   $("#n-day-logs summary").textContent = "Manage logs · " + formatDate(selectedDate);
   if (!sessions.length && !weighIns.length && !nutritionEntries.length && !isRestDay) {
     records.textContent = "No activity logged.";
-    content.innerHTML = state.plans.some(p=>p.date===selectedDate) ? "" : `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>No activity logged</strong><p>A little movement today can become a big win tomorrow.</p></div>`;
+    content.innerHTML = state.plans.some(p=>p.date===selectedDate) ? "" : `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>${future ? "No plans yet" : allowed ? "Ready to log?" : "No activity logged"}</strong><p>${future ? "Choose a workout or plan a rest day." : allowed ? "Choose Workout to add sets or Food to log a meal." : "Select a different date to see your training."}</p></div>`;
     return;
   }
   const removals = [];
@@ -3779,7 +3787,123 @@ function formatExerciseResult(exercise) {
   return `${formatExerciseLoad(exercise)} × ${exercise.reps}`;
 }
 
+// Cache the most recent session per exercise for the lifetime of this editor.
+const lastExercises = new Map();
+let removedDraft = null;
+function indexExerciseHistory() {
+  lastExercises.clear();
+  const today = localDate(new Date());
+  const sessions = uniqueWorkouts(state.sessions).filter(s => !s.maxId && s.date <= today)
+    .sort((a,b)=>b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+  for (const session of sessions) {
+    for (const set of session.exercises) {
+      if (!validRewardSet(set)) continue;
+      if (!lastExercises.has(set.name)) lastExercises.set(set.name,{session,sets:[]});
+      const last = lastExercises.get(set.name);
+      if (last.session === session) last.sets.push(set);
+    }
+  }
+}
+
+function exerciseShortcuts() {
+  const list = $("#exercise-shortcuts");
+  const select = $("#exercise-name");
+  const searching = $("#exercise-search").value.trim();
+  const names = searching ? Array.from(select.options,option=>option.value).filter(Boolean)
+    : [...lastExercises.keys()].filter(name=>EXERCISES.includes(name));
+  list.replaceChildren();
+  list.hidden = !names.length;
+  list.setAttribute("aria-label",searching ? "Matching exercises" : "Recent exercises");
+  for (const name of names.slice(0,5)) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent=name;
+    button.addEventListener("click",()=>{
+      $("#exercise-search").value="";
+      renderExerciseOptions(select);
+      select.value=name;
+      updateExerciseLoadControls(true);
+      exerciseShortcuts();
+      $("#exercise-inputs input:enabled").focus();
+      queueDraft();
+    });
+    list.append(button);
+  }
+}
+function showLastExercise() {
+  const last = lastExercises.get($("#exercise-name").value);
+  const note = $("#exercise-last");
+  note.hidden = !last;
+  note.textContent = "";
+  if (!last) return;
+  const results = last.sets.map(formatExerciseResult);
+  const runs = [];
+  for (const value of results) {
+    if (runs.at(-1)?.value === value) runs.at(-1).count++;
+    else runs.push({value,count:1});
+  }
+  const details = runs.slice(0,3).map(({value,count})=>count===1 ? value : count+" sets of "+value).join(" · ")
+    + (runs.length>3 ? " …" : "");
+  note.textContent = "Last logged · "+formatDate(last.session.date,{day:"numeric",month:"short"})+" — "+details;
+}
+
+function refreshDraftLink() {
+  const draft=state.draft;
+  $("#resume-workout").hidden=!draft;
+  if (!draft) return;
+  const count=(draft.groups || []).reduce((total,group)=>total+group.sets.length,0);
+  $("#resume-detail").textContent=count ? count+" "+(count===1?"entry":"entries")+" added" : "Continue editing";
+}
+$("#resume-workout").addEventListener("click",()=>openSession());
+$("#undo-remove").addEventListener("click",()=>{
+  if (!removedDraft) return;
+  const {index,group,replaced}=removedDraft;
+  draftExercises.splice(index,replaced ? 1 : 0,group);
+  removedDraft=null;
+  renderDraftExercises();
+  queueDraft(true);
+  revealDraft(index);
+});
+function revealDraft(index) {
+  const group=$("#session-exercises").children[index];
+  const row=group?.querySelector(".draft-set:last-of-type");
+  if (!row) return;
+  (group.querySelector(".repeat-set") || row).scrollIntoView({block:"nearest"});
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    row.animate([{opacity:.35,transform:"translateY(-5px)"},{opacity:1,transform:"none"}],{duration:200});
+  }
+}
+
+$("#workout-summary").addEventListener("close",()=>{
+  if (!$("#badge-toast").hidden) {
+    clearTimeout(badgeTimer);
+    badgeTimer=setTimeout(nextBadge,4100);
+  }
+});
+function showWorkoutSummary(session,previousXP,gems) {
+  const sets = session.exercises;
+  const counts = new Map();
+  for (const set of sets) counts.set(set.name,(counts.get(set.name)||0)+1);
+  const records=buildPrHistory().filter(entry=>!entry.baseline && entry.source==="workout"
+    && entry.date===session.date && entry.createdAt===session.createdAt);
+  const change=getProgress().score-previousXP;
+  $("#summary-date").textContent=formatDate(session.date);
+  $("#summary-xp").textContent=(change>0?"+":"")+formatXP(change);
+  $("#summary-gems").textContent="+"+gems+" gems";
+  const countLabel=(n,word)=>n+" "+word+(n===1?"":"s");
+  const cardio=sets.filter(set=>isCardioExercise(set.name)).length;
+  $("#summary-count").textContent=[countLabel(counts.size,"exercise"),
+    cardio<sets.length && countLabel(sets.length-cardio,"set"),cardio && (cardio===1?"1 cardio activity":cardio+" cardio activities")].filter(Boolean).join(" · ");
+  $("#summary-list").innerHTML=[...counts].map(([name,count])=>
+    '<li><strong>'+escapeHtml(name)+'</strong><span>'+(isCardioExercise(name) ? count+" × cardio" : countLabel(count,"set"))+'</span></li>').join("");
+  $("#summary-pr").textContent=records.length ? "Personal bests · "+records.map(record=>record.exerciseName).join(", ") : "No new personal records this session.";
+  // Leave the rank and achievement notifications for after the modal closes.
+  if (!$("#badge-toast").hidden) clearTimeout(badgeTimer);
+  $("#workout-summary").showModal();
+}
+
 function updateExerciseLoadControls(reset = false) {
+  showLastExercise();
   const name = $("#exercise-name").value;
   const isBodyweight = BODYWEIGHT_EXERCISES.includes(name);
   const isTimed = isTimedExercise(name);
@@ -3907,6 +4031,7 @@ function stopDraft() {
 $("#session-form").addEventListener("input",()=>queueDraft());
 $("#session-form").addEventListener("change",()=>queueDraft());
 $("#session-modal").addEventListener("close",()=>{
+  refreshDraftLink();
   if (syncProblem && !draftTimer) scheduleSync();
   if (draftTimer && sessionMode==="log") {
     // The dialog has closed. Flush the last captured values without reading a new form.
@@ -3950,6 +4075,8 @@ function openSession(date = selectedDate, template = null, mode = "log") {
     $("#profile-modal").showModal();
     return;
   }
+  indexExerciseHistory();
+  removedDraft=null;
   $("#session-tips").setAttribute("aria-expanded","false");
   sessionMode = mode;
   editingTemplateId = mode === "edit-template" && template ? template.id : null;
@@ -3996,6 +4123,7 @@ function openSession(date = selectedDate, template = null, mode = "log") {
     }
   }
   updateSessionDate();
+  exerciseShortcuts();
   $("#session-modal").showModal();
   if (mode==="log" && template) queueDraft(true);
   $("#session-modal").scrollTop = 0;
@@ -4013,9 +4141,11 @@ function renderSessionTemplateOptions() {
 function renderDraftExercises() {
   const container = $("#session-exercises");
   const setCount = draftExercises.reduce((total, exercise) => total + exercise.sets.length, 0);
-  $("#exercise-count").textContent = String(setCount);
+  $("#undo-remove").hidden=!removedDraft;
+  if (removedDraft) $("#undo-remove").textContent="Undo removal · "+removedDraft.group.name;
+  $("#exercise-count").textContent = setCount+" "+(setCount===1?"entry":"entries");
   if (!draftExercises.length) {
-    container.innerHTML = `<p class="empty-exercises">Your exercises will show up here.</p>`;
+    container.innerHTML = `<p class="empty-exercises">Enter your set details and tap + to add them here.</p>`;
     return;
   }
   container.innerHTML = draftExercises.map((exercise, groupIndex) => {
@@ -4028,8 +4158,9 @@ function renderDraftExercises() {
       <strong>${escapeHtml(exercise.name)}</strong>
       <button class="remove-exercise" type="button" data-remove-group="${groupIndex}" aria-label="Remove ${escapeHtml(exercise.name)}">×</button>
     </div>
+    ${isCardio ? "" : `<button type="button" class="repeat-set" data-repeat="${groupIndex}" ${exercise.sets.length>=30?"disabled":""}>＋ Repeat last set</button>`}
     ${exercise.sets.map((set, setIndex) => `<div class="draft-set${isTimed || isCardio ? " timed-draft-set" : ""}${isCardio ? ` cardio-draft-set${hasDistance ? "" : " cardio-duration-only-draft"}` : ""}">
-      <span class="draft-set-number">${isCardio ? "ACTIVITY" : `SET ${setIndex + 1}`}</span>
+      <span class="draft-set-number">${isCardio ? "LOG" : `SET ${setIndex + 1}`}</span>
       ${isCardio
         ? `${hasDistance ? `<label>KM<input type="number" min="0.01" max="1000" step="0.01" value="${set.distance ? escapeHtml(set.distance) : ""}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-distance /></label>` : ""}
       <label>MIN<input type="number" min="0.1" max="600" step="0.1" value="${set.duration ? escapeHtml(set.duration / 60) : ""}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-cardio-duration /></label>`
@@ -4095,16 +4226,12 @@ function paintBackdrop(view) {
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
-  ["overview", ".welcome-row", "Overview", "Your calendar, quick logs and upcoming sessions."],
-  ["progress", "#muscle-map", "Progress", "Your share card, muscle map, rank and bests. On mobile, use Explore progress."],
-  ["level-up", ".max-log-panel", "Level Up", "Your personal records and starting maxes."],
-  ["saved-sessions", "#create-session-template", "Saved sessions", "Your reusable workout routines."],
-  ["nutrition", "#n-wheel", "Nutrition", "Food log, recipes and barcode scanner. Tap Start camera and allow access to scan."],
-  ["goals", "#goal-form", "Goals", "Your milestones and countdowns."],
-  ["gems", ".gem-summary", "Shop", "Your gems, achievements, avatars, backgrounds and My items."],
-  ["timer", "#timer-builder", "Timer", "Your training rounds, rests and saved timers."],
-  ["friends", "#friends-view .panel", "Friends", "Friend requests, chat and shared calendars."],
-  ["profile", "#edit-profile", "My profile", "Your baselines, Data & privacy, backups, diagnostics and tutorial replay."]
+  ["overview", "#home-calendar", "Pick a training day", "Select a date to see its workouts and meals. Choose tomorrow to plan a workout or a rest day."],
+  ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
+  ["progress", "#muscle-map .mm-map", "See what you’ve trained", "The muscle map changes colour as you log sets. Select a muscle to see its level and points."],
+  ["nutrition", "#n-wheel", "Track your meals", "Log food by searching, scanning a barcode or using a saved recipe. The rings update as you log."],
+  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. You can replay this tour from My profile."],
+  ["overview", "#log-selected-day", "Log a workout", "Choose an exercise, enter the set details and tap +. Edit individual sets or repeat the last one, then tap Log session."]
 ];
 
 const tour = $("#app-tour");
@@ -4123,9 +4250,12 @@ function showTourStep(index) {
   $("#tour-icon").src = nav.querySelector("img").getAttribute("src");
   $("#tour-step").textContent = nav.textContent.trim() + " · " + (index+1) + " / " + TOUR_STEPS.length;
   $("#tour-title").textContent = title;
-  $("#tour-copy").textContent = index===0 && phoneScreen?.matches
-    ? "Calendar and quick logs here. More contains the other tabs."
-    : copy;
+  $("#tour-copy").textContent = copy;
+  $("#tour-log").hidden = index !== TOUR_STEPS.length-1;
+  $("#tour-log").textContent = state.draft ? "Resume workout" : "Start a workout";
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    $("#tour-copy").animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:180});
+  }
   $("#tour-bar").style.width = (index+1)*100/TOUR_STEPS.length + "%";
   $("#tour-back").disabled = index === 0;
   $("#tour-next").textContent = index === TOUR_STEPS.length-1 ? "Finish" : "Next →";
@@ -4135,6 +4265,7 @@ function showTourStep(index) {
 
 function startTour(returnView) {
   tourReturn = returnView;
+  selectTrainingDate(localDate(new Date()));
   document.body.classList.add("touring");
   tour.showModal();
   showTourStep(0);
@@ -4153,6 +4284,11 @@ function finishTour() {
 
 $("#replay-tour").addEventListener("click", () => startTour("profile"));
 $("#tour-next").addEventListener("click", () => tourIndex+1 < TOUR_STEPS.length ? showTourStep(tourIndex+1) : finishTour());
+$("#tour-log").addEventListener("click",()=>{
+  tourReturn="overview";
+  finishTour();
+  openSession(localDate(new Date()));
+});
 $("#tour-back").addEventListener("click", () => { if (tourIndex) showTourStep(tourIndex-1); });
 $("#tour-skip").addEventListener("click", finishTour);
 tour.addEventListener("cancel", event => { event.preventDefault(); finishTour(); });
@@ -5606,6 +5742,7 @@ $("#add-exercise").addEventListener("click", () => {
     return exerciseError("#exercise-reps", "Enter a whole number of reps from 1 to 1000.");
   if (!Number.isInteger(setCount) || setCount < 1 || setCount > 30)
     return exerciseError("#exercise-sets", "Enter a whole number of sets from 1 to 30.");
+  removedDraft=null;
   draftExercises.push({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     name,
@@ -5622,6 +5759,7 @@ $("#add-exercise").addEventListener("click", () => {
   $("#session-error").textContent = "";
   renderDraftExercises();
   queueDraft(true);
+  revealDraft(draftExercises.length-1);
 });
 
 $("#session-exercises").addEventListener("input", (event) => {
@@ -5629,6 +5767,8 @@ $("#session-exercises").addEventListener("input", (event) => {
   const group = draftExercises[Number(input.dataset.groupIndex)];
   const set = group?.sets[Number(input.dataset.setIndex)];
   if (!set) return;
+  removedDraft=null;
+  $("#undo-remove").hidden=true;
   if (input.hasAttribute("data-draft-weight")) set.weight = parseExerciseWeight(input.value);
   if (input.hasAttribute("data-draft-reps")) set.reps = input.value === "" ? "" : Number(input.value);
   if (input.hasAttribute("data-draft-duration")) set.duration = input.value === "" ? "" : Number(input.value);
@@ -5636,10 +5776,24 @@ $("#session-exercises").addEventListener("input", (event) => {
   if (input.hasAttribute("data-draft-distance")) set.distance = input.value === "" ? 0 : Number(input.value);
 });
 $("#session-exercises").addEventListener("click", (event) => {
+  const repeat=event.target.closest("[data-repeat]");
+  if (repeat) {
+    const index=Number(repeat.dataset.repeat);
+    const group=draftExercises[index];
+    if (!group || group.sets.length>=30) return;
+    removedDraft=null;
+    group.sets.push({...group.sets.at(-1)});
+    renderDraftExercises();
+    queueDraft(true);
+    revealDraft(index);
+    return;
+  }
   const button = event.target.closest("[data-remove-group]");
   if (!button) return;
   const groupIndex = Number(button.dataset.removeGroup);
   const setIndex = button.dataset.removeSet;
+  const group=draftExercises[groupIndex];
+  removedDraft={index:groupIndex,group:structuredClone(group),replaced:setIndex!==undefined && group.sets.length>1};
   if (setIndex === undefined) {
     draftExercises.splice(groupIndex, 1);
   } else {
@@ -5648,17 +5802,26 @@ $("#session-exercises").addEventListener("click", (event) => {
   }
   renderDraftExercises();
   queueDraft(true);
+  $("#undo-remove").focus({preventScroll:true});
+  $("#undo-remove").scrollIntoView({block:"nearest"});
 });
 
 $("#exercise-sets").addEventListener("input", event => event.target.classList.add("edited"));
+$("#exercise-search").addEventListener("keydown",event=>{
+  if (event.key!=="Enter" || event.isComposing) return;
+  event.preventDefault();
+  $("#exercise-shortcuts button")?.click();
+});
 $("#exercise-search").addEventListener("input", () => {
   renderExerciseOptions($("#exercise-name"), $("#exercise-search").value);
+  exerciseShortcuts();
   updateExerciseLoadControls(true);
 });
 $("#exercise-name").addEventListener("change", () => updateExerciseLoadControls(true));
 $("#exercise-load-mode").addEventListener("change", () => updateExerciseLoadControls());
 $("#session-template-picker").addEventListener("change", () => {
   const template = state.savedSessions.find((saved) => saved.id === $("#session-template-picker").value);
+  removedDraft=null;
   draftExercises = template ? copyTemplateExercises(template) : [];
   $("#session-error").textContent = "";
   renderDraftExercises();
@@ -5776,32 +5939,44 @@ $("#session-form").addEventListener("submit", async (event) => {
     createdAt: new Date().toISOString(),
     exercises
   };
-  if (draftWrite) await draftWrite;
-  if (writingVault || !$("#session-modal").open) return;
-  stopDraft();
-  const oldDraft=state.draft;
-  state.draft=null;
-  const today=localDate(new Date());
-  const planning=date>today;
-  const reward=planning ? 0 : workoutReward(session,today);
-  if (reward) prepareRewardAudio();
-  const collection=planning ? state.plans : state.sessions;
-  collection.push(session);
+  if ($("#session-submit").disabled) return;
+  $("#session-submit").disabled=true;
   try {
-    await saveState();
-  } catch (error) {
-    state.draft=oldDraft;
-    collection.pop();
-    $("#session-error").textContent = error.message || "The session could not be saved.";
-    return;
+    if (draftWrite) await draftWrite;
+    if (!$("#session-modal").open) return;
+    if (writingVault) {
+      $("#session-error").textContent="A save is in progress. Please try again in a moment.";
+      return;
+    }
+    stopDraft();
+    const oldDraft=state.draft;
+    state.draft=null;
+    const today=localDate(new Date());
+    const planning=date>today;
+    const previousXP=planning ? 0 : getProgress().score;
+    const reward=planning ? 0 : workoutReward(session,today);
+    if (reward) prepareRewardAudio();
+    const collection=planning ? state.plans : state.sessions;
+    collection.push(session);
+    try {
+      await saveState();
+    } catch (error) {
+      state.draft=oldDraft;
+      collection.pop();
+      $("#session-error").textContent = error.message || "The session could not be saved.";
+      return;
+    }
+    selectedDate = date;
+    const parsedDate = dateFromKey(date);
+    visibleMonth = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1);
+    $("#session-modal").close();
+    render();
+    showView("overview");
+    if (reward) showGemReward(reward);
+    if (!planning) showWorkoutSummary(session,previousXP,reward);
+  } finally {
+    $("#session-submit").disabled=false;
   }
-  selectedDate = date;
-  const parsedDate = dateFromKey(date);
-  visibleMonth = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1);
-  $("#session-modal").close();
-  render();
-  showView("overview");
-  if (reward) showGemReward(reward);
 });
 
 $("#checkin-form").addEventListener("submit", async (event) => {

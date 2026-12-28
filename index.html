@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="styles.css?v=45" />
-    <link rel="stylesheet" href="finish.css?v=4" />
+    <link rel="stylesheet" href="finish.css?v=5" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -141,11 +141,12 @@
             <div class="streak-pill" title="Consecutive training and rest days"><svg aria-hidden="true" width="19" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 1c1 8-7 8-5 14-2-1-3-3-3-5C-2 22 15 28 20 18c3-7-2-13-7-17Z"/><path fill="#602e13" d="M12 21c-4-1-2-5 1-8 0 3 5 5-1 8Z"/></svg><span><strong id="streak-value">0</strong> day streak</span></div>
           </div>
 
+          <button id="resume-workout" type="button" hidden><strong>Resume workout →</strong><span id="resume-detail"></span></button>
           <div class="stats-grid">
             <article class="stat-card">
               <div class="stat-top"><span>Current rank</span><span id="home-xp"></span><span aria-hidden="true" class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
               <div class="stat-value" id="stat-rank">Novice</div>
-              <div class="stat-foot"><span class="rank-mini-track"><span id="rank-mini-fill"></span></span><span id="rank-next-label">300 XP to Contender</span></div>
+              <div class="stat-foot"><span class="rank-mini-track" role="progressbar" aria-label="Rank progress" aria-valuemin="0" aria-valuemax="100"><span id="rank-mini-fill"></span></span><span id="rank-next-label">300 XP to Contender</span></div>
             </article>
             <article class="stat-card">
               <div class="stat-top"><span>Total sessions</span></div>
@@ -174,7 +175,7 @@
                 <button type="button" id="week-prev" aria-label="Previous week">‹</button>
                 <strong id="week-range" aria-live="polite"></strong>
                 <button type="button" id="week-next" aria-label="Next week">›</button>
-                <button type="button" id="jump-today">Go to today</button>
+                <button type="button" id="jump-today">Today</button>
                 <button type="button" id="calendar-range" aria-expanded="false" aria-controls="calendar-days">Month</button>
               </div>
               <div class="panel-heading">
@@ -189,6 +190,7 @@
                 <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
               </div>
               <div class="calendar-days" id="calendar-days"></div>
+              <div id="week-summary"></div>
               <div class="calendar-legend"><div class="day-key">
                   <span><i class="key-train"></i>Trained</span>
                   <span><i class="key-plan"></i>Planned workout</span>
@@ -293,7 +295,7 @@
             <button class="tab-return" id="marker-back" hidden>← Progress</button>
             <div class="panel-heading"><div><p class="eyebrow">PERSONAL BESTS</p><h2>Record a max</h2></div><span class="quiet-label">Counts toward your rank</span></div>
             <p class="checkin-copy">Enter your starting maxes or let ASCND use your first workout for each baseline exercise. Future workouts update your bests automatically.</p>
-            <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
+            <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Try bench press or DB row" autocomplete="off" /></label>
             <form id="max-form" class="max-form">
               <label class="field">Exercise
                 <select id="max-exercise" name="exercise" required></select>
@@ -650,6 +652,7 @@
         <h2 id="tour-title"></h2>
         <p id="tour-copy"></p>
       </div>
+      <button class="button button-primary" type="button" id="tour-log" hidden>Start a workout</button>
       <div class="tour-actions">
         <button id="tour-back" class="button button-secondary" type="button">← Back</button>
         <button id="tour-next" class="button button-primary" type="button" autofocus>Next →</button>
@@ -934,11 +937,22 @@
         <button type="button" class="icon-button" id="n-day-close" aria-label="Close food log">×</button>
       </div>
     </dialog>
-    <dialog class="modal session-modal" id="session-modal">
+    <dialog class="modal" id="workout-summary" aria-labelledby="summary-title">
+      <form method="dialog" class="modal-form">
+        <div class="modal-top"><span id="summary-date" class="modal-kicker"></span><button class="icon-button" aria-label="Close summary">×</button></div>
+        <h2 id="summary-title">Workout logged</h2>
+        <p id="summary-count"></p>
+        <div class="summary-rewards"><strong id="summary-xp"></strong><strong id="summary-gems"></strong></div>
+        <ul id="summary-list"></ul>
+        <p id="summary-pr"></p>
+        <button class="button button-primary full-button" autofocus>Back to overview</button>
+      </form>
+    </dialog>
+    <dialog class="modal session-modal" id="session-modal" aria-labelledby="workout-heading">
       <form class="modal-form" id="session-form">
         <div class="modal-top"><span class="modal-kicker">TRAINING LOG</span><button class="icon-button close-modal" type="button" aria-label="Close dialog">×</button></div>
         <p class="eyebrow"><span class="status-dot"></span> MAKE IT COUNT</p>
-        <h2>Log a session.</h2>
+        <h2 id="workout-heading">Log a session.</h2>
         <button type="button" class="phone-only text-button" id="session-tips" aria-expanded="false" aria-controls="logging-tips">How to log sets</button>
         <p class="modal-intro" id="logging-tips">Choose an exercise, enter your set details and tap +. Use seconds for timed holds and minutes or kilometres for cardio.</p>
         <div id="draft-notice" hidden><span role="status" id="draft-status"></span> <button type="button" class="text-button" id="discard-draft">Discard</button></div>
@@ -955,10 +969,12 @@
         </div>
         <div class="exercise-entry">
           <label class="field">Search exercises<input id="exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
+          <div id="exercise-shortcuts" role="group" hidden></div>
           <label class="field">Exercise
             <select id="exercise-name" name="exercise"></select>
           </label>
           <p class="exercise-recent-hint">★ Used in the last 30 days</p>
+          <p id="exercise-last" aria-live="polite" hidden></p>
           <div class="exercise-inputs" id="exercise-inputs">
             <label class="field" id="exercise-load-mode-field" hidden>Weight type
               <select id="exercise-load-mode" name="loadMode">
@@ -975,7 +991,8 @@
           </div>
         </div>
         <div class="session-exercises-wrap">
-          <div class="session-list-heading"><span>Exercises and sets</span><span id="exercise-count">0</span></div>
+          <div class="session-list-heading"><span>Exercises and sets</span><span id="exercise-count" aria-live="polite">0</span></div>
+          <button type="button" class="text-button" id="undo-remove" hidden>Undo removal</button>
           <div class="session-exercises" id="session-exercises"><p class="empty-exercises">Your exercises will show up here.</p></div>
         </div>
         <div class="modal-error" id="session-error" role="alert"></div>
@@ -1002,7 +1019,7 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=19"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=64"></script>
+    <script src="./app.js?v=65"></script>
     <script src="./progress-card.js?v=1"></script>
   </body>
 </html>
