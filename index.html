@@ -17,6 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="styles.css?v=45" />
+    <link rel="stylesheet" href="finish.css?v=1" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -85,7 +86,7 @@
           <img class="brand-mark" src="./icon-192.png?v=13" alt="">
           <span class="brand-wordmark">ASCND<span class="brand-period">_</span></span>
         </a>
-        <div class="side-label">WORKSPACE</div>
+        <div class="side-label">Workspace</div>
         <nav class="side-nav" aria-label="Main navigation">
           <button class="nav-link active" data-view="overview"><img class="nav-icon" src="tab-overview.webp" alt="" aria-hidden="true" /> Overview</button>
           <button class="nav-link" data-view="progress"><img class="nav-icon" src="tab-progress.webp" alt="" aria-hidden="true" /> Progress</button>
@@ -136,12 +137,12 @@
             <div>
               <h1 id="welcome-title">Training overview</h1>
             </div>
-            <div class="streak-pill" title="Consecutive training and rest days"><span>✦</span><span><strong id="streak-value">0</strong> day streak</span></div>
+            <div class="streak-pill" title="Consecutive training and rest days"><svg aria-hidden="true" width="19" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 1c1 8-7 8-5 14-2-1-3-3-3-5C-2 22 15 28 20 18c3-7-2-13-7-17Z"/><path fill="#602e13" d="M12 21c-4-1-2-5 1-8 0 3 5 5-1 8Z"/></svg><span><strong id="streak-value">0</strong> day streak</span></div>
           </div>
 
           <div class="stats-grid">
             <article class="stat-card">
-              <div class="stat-top"><span>Current rank</span><span class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
+              <div class="stat-top"><span>Current rank</span><span id="home-xp"></span><span aria-hidden="true" class="stat-icon rank-icon" id="stat-rank-icon">◌</span></div>
               <div class="stat-value" id="stat-rank">Novice</div>
               <div class="stat-foot"><span class="rank-mini-track"><span id="rank-mini-fill"></span></span><span id="rank-next-label">300 XP to Contender</span></div>
             </article>
@@ -160,7 +161,7 @@
           <section class="goal-banner" id="goal-banner" hidden>
             <div class="goal-banner-icon">◎</div>
             <div class="goal-banner-copy">
-              <p class="eyebrow">YOUR CURRENT GOAL</p>
+              <p class="eyebrow">Current goal</p>
               <h2 id="goal-banner-description"></h2>
             </div>
             <div class="goal-banner-countdown"><strong id="goal-banner-days"></strong><span id="goal-banner-unit">DAYS LEFT</span></div>
@@ -233,14 +234,14 @@
             </button>
             
           </div>
-          <nav class="phone-only phone-jumps" aria-label="Progress sections">
+          <details class="section-menu"><summary>Explore progress</summary><nav class="phone-jumps" aria-label="Progress sections">
             <button data-jump="#muscle-map">Muscles</button><button data-jump="#rank-panel">Rank</button>
             <button data-jump="#strength-markers">Bests</button><button data-jump="#strength-progression">Charts</button>
-          </nav>
+          </nav></details>
           <section class="panel" id="muscle-map" aria-label="Muscle levels"></section>
           <div class="progress-layout">
             <section class="panel rank-panel" id="rank-panel">
-              <p class="eyebrow">CURRENT LEVEL</p>
+              <p class="eyebrow">Current level</p>
               <div class="rank-display">
                 <span class="rank-emblem" id="progress-rank-symbol" aria-hidden="true">◌</span>
                 <div><span class="rank-kicker" id="progress-rank-kicker">RANK 01 · THE BEGINNING</span><h2 id="progress-rank">Novice</h2><p id="progress-summary">Your journey starts here.</p></div>
@@ -293,7 +294,7 @@
             <p class="checkin-copy">Your first session for each of the six baseline exercises sets its starting value unless you enter one first. Add optional bests here. Workout sets can improve them automatically using estimated one-rep maxes or unweighted reps.</p>
             <label class="field max-exercise-search">SEARCH EXERCISES<input id="max-exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
             <form id="max-form" class="max-form">
-              <label class="field">EXERCISE
+              <label class="field">Exercise
                 <select id="max-exercise" name="exercise" required></select>
               </label>
               <label class="field"><span id="max-value-label">NEW ONE-REP MAX</span> <span class="unit" id="max-unit">KG</span><input id="max-value" name="value" type="number" min="1" max="1000" step="0.1" placeholder="e.g. 80" required /></label>
@@ -312,7 +313,7 @@
           </div>
           <section class="panel saved-sessions-panel">
             <div class="panel-heading">
-              <div><p class="eyebrow">YOUR ROUTINES</p><h2>Session templates</h2></div>
+              <div><p class="eyebrow">Your routines</p><h2>Session templates</h2></div>
               <button class="button button-primary" id="create-session-template" type="button"><span>＋</span> New saved session</button>
             </div>
             <div class="saved-sessions-list" id="saved-sessions-list"></div>
@@ -321,16 +322,16 @@
 
         <section class="view" id="nutrition-view">
           <div class="n-head view-intro">
-            <div><p class="eyebrow"><span class="status-dot"></span> DAILY FOOD LOG</p><h1>Nutrition</h1></div>
+            <div><p class="eyebrow"><span class="status-dot"></span> Daily food log</p><h1>Nutrition</h1></div>
             <div class="n-line">
               <button class="n-link" data-n="today">Today</button>
               <label class="field"><span class="wide-caption">LOG DATE</span><input aria-label="Log date" id="nutrition-date" type="date" required></label>
             </div>
           </div>
-          <nav class="phone-only phone-jumps" aria-label="Nutrition sections">
+          <details class="section-menu"><summary>Nutrition shortcuts</summary><nav class="phone-jumps" aria-label="Nutrition sections">
             <button data-jump="#n-picker">Log food</button><button data-jump="#n-recipes">Recipes</button>
             <button data-jump="#n-meals-title">Meals</button><button data-jump="#nutrition-view .calendar-panel">Calendar</button>
-          </nav>
+          </nav></details>
           <div class="n-stack">
             <section class="panel n-hero" id="n-top">
               <div class="n-head"><h2 id="nutrition-date-title"></h2><button class="n-link" id="n-settings" data-n="settings"></button></div>
@@ -345,15 +346,15 @@
                 <summary>Adjust daily targets</summary>
                 <form id="n-target-form">
                   <div class="n-grid">
-                    <label class="field">WEIGHT GOAL<select id="n-goal"><option value="maintain">Maintain weight</option><option value="gain">Gain weight</option><option value="lose">Lose weight</option></select></label>
+                    <label class="field">Weight goal<select id="n-goal"><option value="maintain">Maintain weight</option><option value="gain">Gain weight</option><option value="lose">Lose weight</option></select></label>
                     <label class="field" id="n-gain">DAILY SURPLUS<select id="n-surplus"><option value="200">Slow · +200 kcal</option><option value="300">Moderate · +300 kcal</option><option value="500">Faster · +500 kcal</option></select></label>
                   </div>
                   <p id="n-estimate"></p>
                   <div class="n-grid">
-                    <label class="field">CALORIES · KCAL<input id="n-kcal" type="number" min="1" step="1"></label>
-                    <label class="field">PROTEIN · G<input id="n-protein" type="number" min="1" step="1"></label>
-                    <label class="field">FAT · G<input id="n-fat" type="number" min="1" step="1"></label>
-                    <label class="field">CARBS · G<input id="n-carbs" type="number" min="0.25" step="0.25"></label>
+                    <label class="field">Calories · kcal<input id="n-kcal" type="number" min="1" step="1"></label>
+                    <label class="field">Protein · g<input id="n-protein" type="number" min="1" step="1"></label>
+                    <label class="field">Fat · g<input id="n-fat" type="number" min="1" step="1"></label>
+                    <label class="field">Carbs · g<input id="n-carbs" type="number" min="0.25" step="0.25"></label>
                   </div>
                   <p>Leave fields blank for estimates. Carbs balance the remaining energy. Editing carbs changes calories. Strength training defaults to 1.8 g protein/kg and 28% fat.</p>
                   <p id="n-preview" role="status"></p>
@@ -365,8 +366,8 @@
               <div class="n-head"><h2>My recipes</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-recipe"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan ingredient</button><button type="button" class="n-link" data-n="new-recipe">＋ New recipe</button></div>
               <form id="n-recipe" hidden>
                 <div class="n-grid">
-                  <label class="field">RECIPE NAME<input required maxlength="64" id="n-recipe-name" placeholder="e.g. Morning smoothie"></label>
-                  <label class="field">DEFAULT MEAL<select id="n-recipe-meal"></select></label>
+                  <label class="field">Recipe name<input required maxlength="64" id="n-recipe-name" placeholder="e.g. Morning smoothie"></label>
+                  <label class="field">Default meal<select id="n-recipe-meal"></select></label>
                 </div>
                 <div id="n-ingredients"></div>
                 <button type="button" class="n-link" data-n="ingredient">＋ Add ingredient</button>
@@ -380,17 +381,17 @@
               <div class="n-head"><h2 id="n-picker-title">Log food</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-food"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan barcode</button><button class="n-link" data-n="custom">＋ Custom food</button></div>
               <form id="n-log">
                 <div class="n-grid">
-                  <label class="field">SEARCH FOODS<input id="n-search" type="search" placeholder="Food name or barcode" autocomplete="off"></label>
-                  <label class="field">CATEGORY<select id="n-group"></select></label>
+                  <label class="field">Search foods<input id="n-search" type="search" placeholder="Food name or barcode" autocomplete="off"></label>
+                  <label class="field">Category<select id="n-group"></select></label>
                 </div>
                 <div id="n-results"></div>
                 <div id="n-item" hidden>
                   <div class="n-head"><strong id="n-food"></strong><button type="button" class="n-link" data-n="star" id="n-star"></button></div>
                   <p id="n-source"></p>
                   <div class="n-grid">
-                    <label class="field">PORTION<select id="n-portion"></select></label>
+                    <label class="field">Portion<select id="n-portion"></select></label>
                     <label class="field" hidden id="n-manual"><span></span><input id="n-amount" type="number" step="any" min="0.01" max="10000"></label>
-                    <label class="field">QUANTITY<input type="number" step="any" min="0.01" max="100" value="1" required id="n-qty"></label>
+                    <label class="field">Quantity<input type="number" step="any" min="0.01" max="100" value="1" required id="n-qty"></label>
                     <label class="field" id="n-meal-field">MEAL<select id="n-meal"></select></label>
                   </div>
                   <div id="n-calc" aria-live="polite"></div>
@@ -401,20 +402,20 @@
                 <summary>Create a food from a label</summary>
                 <form id="n-custom-form">
                   <div class="n-grid">
-                    <label class="field">FOOD NAME<input id="n-name" required maxlength="64" placeholder="Include brand or preparation"></label>
-                    <label class="field">LABEL BASIS<select id="n-unit"><option value="g">Per 100 g</option><option value="ml">Per 100 ml</option></select></label>
-                    <label class="field">ENERGY · KCAL<input id="n-energy" type="number" min="0" max="1000" step="any" required></label>
-                    <label class="field">PROTEIN · G<input id="n-p" type="number" min="0" max="100" step="any" required></label>
-                    <label class="field">CARBS · G<input id="n-c" type="number" min="0" max="100" step="any" required></label>
-                    <label class="field">FAT · G<input id="n-f" type="number" min="0" max="100" step="any" required></label>
-                    <label class="field">SERVING WEIGHT OR VOLUME · G / ML<input id="n-serving" type="number" step="any" min="0.01" max="10000" required value="100"></label>
+                    <label class="field">Food name<input id="n-name" required maxlength="64" placeholder="Include brand or preparation"></label>
+                    <label class="field">Label basis<select id="n-unit"><option value="g">Per 100 g</option><option value="ml">Per 100 ml</option></select></label>
+                    <label class="field">Energy · kcal<input id="n-energy" type="number" min="0" max="1000" step="any" required></label>
+                    <label class="field">Protein · g<input id="n-p" type="number" min="0" max="100" step="any" required></label>
+                    <label class="field">Carbs · g<input id="n-c" type="number" min="0" max="100" step="any" required></label>
+                    <label class="field">Fat · g<input id="n-f" type="number" min="0" max="100" step="any" required></label>
+                    <label class="field">Serving weight or volume · g / ml<input id="n-serving" type="number" step="any" min="0.01" max="10000" required value="100"></label>
                   </div>
                   <button class="button button-secondary">Save &amp; select food</button>
                 </form>
               </details>
             </section>
             <section class="panel"><div class="n-head"><h2 id="n-meals-title">Meals</h2><button class="n-link" data-n="copy">Copy a meal</button></div>
-              <form id="n-copy" hidden><div class="n-grid"><label class="field">FROM DATE<input id="n-from" type="date" required></label><label class="field">MEAL<select id="n-from-meal"></select></label></div><p id="n-copy-list"></p><button class="button button-secondary">Copy to selected day</button></form>
+              <form id="n-copy" hidden><div class="n-grid"><label class="field">From date<input id="n-from" type="date" required></label><label class="field">Meal<select id="n-from-meal"></select></label></div><p id="n-copy-list"></p><button class="button button-secondary">Copy to selected day</button></form>
               <div id="nutrition-list"></div>
             </section>
             <div class="n-bottom">
@@ -460,9 +461,9 @@
         </section>
 
         <section class="view" id="gems-view">
-          <header class="view-intro"><div><p class="eyebrow">REWARDS</p><h1>Shop</h1></div></header>
+          <header class="view-intro"><div><p class="eyebrow">Rewards</p><h1>Shop</h1></div></header>
           <section class="panel gem-summary">
-            <p class="eyebrow">AVAILABLE GEMS</p><h2 id="gem-balance"></h2>
+            <p class="eyebrow">Available gems</p><h2 id="gem-balance"></h2>
             <p id="gem-today"></p>
             <button class="phone-only" type="button" id="earn-info" aria-expanded="false" aria-controls="earn-details">How to earn</button>
             <p id="earn-details">Earn 4 gems per set, plus 12 once a day on your third set. A 12-set day earns 60 gems. Past workouts count. Removing logs adjusts earnings, but you keep your items.</p>
@@ -489,7 +490,7 @@
             <div id="wall-section" hidden>
               <h3 id="owned-backgrounds" hidden>Backgrounds</h3>
               <div class="n-head">
-                <label class="field">APPLY TO<select id="wall-target">
+                <label class="field">Apply to<select id="wall-target">
                   <option value="all">Entire app (all tabs)</option>
                 </select></label>
                 <button class="button button-secondary" id="restore-walls">Restore originals</button>
@@ -509,7 +510,7 @@
           <div class="interval-grid">
             <div>
               <section class="panel" id="timer-builder">
-                <p class="eyebrow">QUICK SETUP</p><h2>Round timer</h2>
+                <p class="eyebrow">Quick setup</p><h2>Round timer</h2>
                 <div class="timer-fields">
                   <label class="field">Rounds<input type="number" id="tm-count" value="3" min="1" max="50" inputmode="numeric"></label>
                   <label class="field">Train<input id="tm-work" value="3:00" aria-label="Training duration"></label>
@@ -522,7 +523,7 @@
                 </div>
                 <p id="tm-help" class="tm-muted">Tap rests only uses the round count and rest time. Each rest waits for your tap.</p>
               </section>
-              <section class="panel"><button class="tab-return" data-home="timer">← Timer</button><p class="eyebrow">MY TIMERS</p><h2>Saved layouts</h2>
+              <section class="panel"><button class="tab-return" data-home="timer">← Timer</button><p class="eyebrow">My timers</p><h2>Saved layouts</h2>
                 <div id="tm-saved"></div>
               </section>
             </div>
@@ -676,21 +677,21 @@
         <p class="modal-intro">A few starting numbers help ASCND measure how far you go. You can update your profile later.</p>
         <div class="form-grid">
           <label data-setup="1" class="field field-wide">YOUR NAME<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
-          <label data-setup="2" class="field">HEIGHT <span class="unit">CM</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
-          <label data-setup="2" class="field">STARTING WEIGHT <span class="unit">KG</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
-          <label data-setup="1" class="field">GENDER<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
-          <label data-setup="1" class="field">AGE · YEARS<input name="age" type="number" required min="1" max="120" step="1"></label>
+          <label data-setup="2" class="field">Height <span class="unit">cm</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
+          <label data-setup="2" class="field">Starting weight <span class="unit">kg</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
+          <label data-setup="1" class="field">Gender<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
+          <label data-setup="1" class="field">Age · years<input name="age" type="number" required min="1" max="120" step="1"></label>
           <label data-setup="2" class="field field-wide">ACTIVITY LEVEL<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
           <details data-setup="2" class="field-wide fold"><summary>Which activity level fits me?</summary><div id="activity-guide"></div></details>
           <div data-setup="2" class="field-wide" id="manual-starts" hidden><label class="remember-device"><input type="checkbox" id="enter-maxes"><span>Choose baseline exercises or enter maxes (optional)</span></label></div>
           <div data-setup="3" class="field field-wide baseline-caption">YOUR CURRENT MAX REPS <span>Leave blank to use the best set from your first session.</span></div>
-          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">PULL-UPS OR ALTERNATIVE<select name="choice-pullups"></select></label><label class="field">REPS<input name="pullups" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
-          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">HANGING LEG RAISES OR ALTERNATIVE<select name="choice-hangingLegRaises"></select></label><label class="field">REPS<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="Auto" /></label></div>
-          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">DIPS OR ALTERNATIVE<select name="choice-dips"></select></label><label class="field">REPS<input name="dips" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
+          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Pull-ups or alternative<select name="choice-pullups"></select></label><label class="field">Reps<input name="pullups" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
+          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Hanging leg raises or alternative<select name="choice-hangingLegRaises"></select></label><label class="field">Reps<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="Auto" /></label></div>
+          <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Dips or alternative<select name="choice-dips"></select></label><label class="field">Reps<input name="dips" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
           <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Leave blank to estimate from your first session.</span></div>
-          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">BENCH PRESS OR ALTERNATIVE<select name="choice-benchPress"></select></label><label class="field">KG<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
-          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">DEADLIFT OR ALTERNATIVE<select name="choice-deadlift"></select></label><label class="field">KG<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
-          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">BARBELL SQUAT OR ALTERNATIVE<select name="choice-squat"></select></label><label class="field">KG<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
+          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Bench press or alternative<select name="choice-benchPress"></select></label><label class="field">Kg<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
+          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Deadlift or alternative<select name="choice-deadlift"></select></label><label class="field">Kg<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
+          <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Barbell squat or alternative<select name="choice-squat"></select></label><label class="field">Kg<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
         </div>
         <section id="optional-starts" data-setup="5" hidden></section>
         <div data-setup="6" class="avatar-picker-block">
@@ -716,8 +717,8 @@
           <div class="avatar-picker-heading"><strong>SECURE YOUR ACCOUNT</strong><span>At least 8 characters.</span></div>
           <div class="form-grid">
             <label class="field field-wide">EMAIL ADDRESS<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
-            <label class="field">PASSWORD<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
-            <label class="field">CONFIRM PASSWORD<input name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
+            <label class="field">Password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
+            <label class="field">Confirm password<input name="passwordConfirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
           </div>
           <label class="remember-device"><input id="remember-new-device" name="rememberNewDevice" type="checkbox" /><span>Keep me logged in for offline access on this device</span></label>
         </div>
@@ -762,7 +763,7 @@
         <details class="fold"><summary>Restore an encrypted backup</summary>
           <p>Use your own ASCND file for this account. Keep the password you used when you saved it.</p>
           <form id="restore-form"><input type="file" id="backup-file" accept=".ascnd,.rise" aria-label="Encrypted backup" required>
-            <label class="field">PASSWORD WHEN BACKED UP<input type="password" id="file-password" autocomplete="off" required></label>
+            <label class="field">Password when backed up<input type="password" id="file-password" autocomplete="off" required></label>
             <button class="button button-secondary full-button">Check backup</button>
           </form>
         </details>
@@ -770,8 +771,8 @@
         <details class="fold"><summary>Delete account permanently</summary>
           <p>This removes your sign-in, private history, public card and accessible connections. Old chat records and blocks by others may remain. Clear other devices and downloads separately. This cannot be undone.</p>
           <form id="delete-form">
-            <label class="field">CURRENT PASSWORD<input type="password" autocomplete="current-password" id="delete-password" required></label>
-            <label class="field">TYPE DELETE<input id="delete-word" required pattern="DELETE" autocomplete="off"></label>
+            <label class="field">Current password<input type="password" autocomplete="current-password" id="delete-password" required></label>
+            <label class="field">Type DELETE<input id="delete-word" required pattern="DELETE" autocomplete="off"></label>
             <button class="button button-danger full-button">Delete permanently</button>
           </form>
         </details>
@@ -783,19 +784,19 @@
         <div class="modal-top"><span class="modal-kicker">ACCOUNT ACCESS</span><button type="button" class="icon-button" id="recovery-close" aria-label="Close password recovery">×</button></div>
         <h2 id="recovery-title">Reset your password</h2>
         <form id="reset-email-form">
-          <label class="field">EMAIL ADDRESS<input type="email" autocomplete="email" id="reset-email" required maxlength="254"></label>
+          <label class="field">Email address<input type="email" autocomplete="email" id="reset-email" required maxlength="254"></label>
           <button class="button button-primary modal-submit" type="submit">Send reset email</button>
           <button class="text-button" type="button" id="have-reset-code">I already have a link or code</button>
         </form>
         <form id="reset-code-form" hidden>
           <p class="modal-intro">Copy the reset link from your email and paste it here. You can also enter just the code from the link.</p>
-          <label class="field">RESET LINK OR CODE<input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
+          <label class="field">Reset link or code<input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
           <button class="button button-primary modal-submit" type="submit">Verify code</button>
           <button class="text-button" type="button" id="resend-reset">Request a new email</button>
         </form>
         <form id="reset-password-form" hidden>
-          <label class="field">NEW PASSWORD<input type="password" id="reset-new" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
-          <label class="field">CONFIRM PASSWORD<input type="password" id="reset-confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+          <label class="field">New password<input type="password" id="reset-new" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+          <label class="field">Confirm password<input type="password" id="reset-confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
           <label class="field" id="reset-proof-field">SAVED ASCND CODE OR OLD PASSWORD (OPTIONAL)<input id="reset-proof" type="password" autocomplete="off" maxlength="128"></label>
           <p class="privacy-note" id="reset-history-note">Use a device where you stayed signed in. Otherwise, unlocking your encrypted history requires your previous password or saved ASCND recovery code.</p>
           <button class="button button-primary modal-submit" type="submit">Save new password</button>
@@ -890,39 +891,39 @@
         <p class="modal-intro" id="logging-tips">Choose an exercise and log your sets. Cardio duration is in minutes; distance activities can also be logged by kilometres alone. Flutter kicks, planks, side planks and dead hangs use seconds.</p>
         <div id="draft-notice" hidden><span role="status" id="draft-status"></span> <button type="button" class="text-button" id="discard-draft">Discard</button></div>
         <div class="session-context">
-        <label class="field date-field" id="session-template-picker-field"><span class="wide-caption">LOAD A SAVED SESSION</span><span class="phone-only">ROUTINE</span>
+        <label class="field date-field" id="session-template-picker-field"><span class="wide-caption">Load a saved session</span><span class="phone-only">Routine</span>
           <select id="session-template-picker" name="savedSession">
             <option value="">Start with a blank session</option>
           </select>
         </label>
-        <label class="field date-field" id="session-template-name-field" hidden>SAVED SESSION NAME
+        <label class="field date-field" id="session-template-name-field" hidden>Saved session name
           <input id="session-template-name" name="templateName" type="text" maxlength="60" placeholder="e.g. Upper body A" />
         </label>
-        <label class="field date-field" id="session-date-field">SESSION DATE<input id="session-date" name="date" type="date" required /></label>
+        <label class="field date-field" id="session-date-field">Session date<input id="session-date" name="date" type="date" required /></label>
         </div>
         <div class="exercise-entry">
-          <label class="field">SEARCH EXERCISES<input id="exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
-          <label class="field">EXERCISE
+          <label class="field">Search exercises<input id="exercise-search" type="search" placeholder="Type an exercise name..." autocomplete="off" /></label>
+          <label class="field">Exercise
             <select id="exercise-name" name="exercise"></select>
           </label>
           <p class="exercise-recent-hint">★ Used in the last 30 days</p>
           <div class="exercise-inputs" id="exercise-inputs">
-            <label class="field" id="exercise-load-mode-field" hidden>WEIGHT TYPE
+            <label class="field" id="exercise-load-mode-field" hidden>Weight type
               <select id="exercise-load-mode" name="loadMode">
                 <option value="bodyweight">Bodyweight</option>
                 <option value="weighted">Additional weight</option>
               </select>
             </label>
-            <label class="field" id="exercise-weight-field">WEIGHT <span class="unit">KG</span><input id="exercise-weight" name="weight" type="text" inputmode="decimal" placeholder="10" /></label>
-            <label class="field" id="exercise-reps-field">REPS<input id="exercise-reps" name="reps" type="number" min="1" max="1000" step="1" placeholder="10" /></label>
-            <label class="field" id="exercise-duration-field" hidden>DURATION <span class="unit" id="exercise-duration-unit">SECONDS</span><input id="exercise-duration" name="duration" type="number" min="1" max="36000" step="1" placeholder="e.g. 60" /></label>
-            <label class="field" id="exercise-distance-field" hidden>DISTANCE <span class="unit">KM</span><input id="exercise-distance" name="distance" type="number" min="0.01" max="1000" step="0.01" placeholder="e.g. 5" /></label>
-            <label class="field" id="exercise-sets-field">SETS<input id="exercise-sets" name="sets" type="number" min="1" max="30" step="1" value="3" required /></label>
+            <label class="field" id="exercise-weight-field">Weight <span class="unit">kg</span><input id="exercise-weight" name="weight" type="text" inputmode="decimal" placeholder="10" /></label>
+            <label class="field" id="exercise-reps-field">Reps<input id="exercise-reps" name="reps" type="number" min="1" max="1000" step="1" placeholder="10" /></label>
+            <label class="field" id="exercise-duration-field" hidden>Duration <span class="unit" id="exercise-duration-unit">seconds</span><input id="exercise-duration" name="duration" type="number" min="1" max="36000" step="1" placeholder="e.g. 60" /></label>
+            <label class="field" id="exercise-distance-field" hidden>Distance <span class="unit">km</span><input id="exercise-distance" name="distance" type="number" min="0.01" max="1000" step="0.01" placeholder="e.g. 5" /></label>
+            <label class="field" id="exercise-sets-field">Sets<input id="exercise-sets" name="sets" type="number" min="1" max="30" step="1" value="3" required /></label>
             <button class="button button-add" id="add-exercise" type="button" aria-label="Add exercise">＋</button>
           </div>
         </div>
         <div class="session-exercises-wrap">
-          <div class="session-list-heading"><span>EXERCISES AND SETS</span><span id="exercise-count">0</span></div>
+          <div class="session-list-heading"><span>Exercises and sets</span><span id="exercise-count">0</span></div>
           <div class="session-exercises" id="session-exercises"><p class="empty-exercises">Your exercises will show up here.</p></div>
         </div>
         <div class="modal-error" id="session-error" role="alert"></div>
@@ -947,9 +948,9 @@
     <script src="./barcode.js?v=6"></script>
     <script src="./nutrition.js?v=18"></script>
     <script src="./friends.js?v=4"></script>
-    <script src="./muscles.js?v=17"></script>
+    <script src="./muscles.js?v=18"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=59"></script>
+    <script src="./app.js?v=60"></script>
     <script src="./progress-card.js?v=1"></script>
   </body>
 </html>

@@ -305,11 +305,11 @@ const MuscleMap = (() => {
       : "M69 183Q68 190 68 196L67 207Q69 211 71 206L72 201L72 213Q74 216 76 212L76 203L77 216Q80 218 81 214L81 202L82 212Q85 215 86 210L84 195Q91 206 92 199L87 189 80 180Z";
     const foot=back?"M18 364L33 364Q35 373 43 377Q50 380 47 385Q45 387 36 387Q33 395 24 394Q16 394 17 385Z":"M18 364L33 364Q36 374 46 382C54 387 51 394 45 394Q31 394 19 389Q15 387 17 380Z";
     const body=`<g stroke="none" fill="#ebebf3"><path d="${outline}"/><path fill="#f5f4fa" d="${hand} ${foot}"/></g>`;
-    add("side","M37 63C54 60 65 72 64 95Q60 89 54 88Q49 72 37 63Z");
+    add("side","M37 63C55 60 67 75 64 95Q61 90 54 90C52 78 45 68 37 63Z");
     add(back?"rear":"front","M29 69Q37 60 46 75Q52 82 54 91L47 99Q42 79 29 69Z");
-    add(back?"triceps":"biceps","M48 100Q57 86 62 101C66 113 64 127 60 135Q45 125 48 100Z");
+    add(back?"triceps":"biceps","M48 100C55 90 61 94 63 106Q66 121 59 134C51 129 45 112 48 100Z");
     add(back?"biceps":"triceps","M60 93Q75 101 70 131L63 136Q69 110 60 93Z");
-    add("forearms","M57 136Q64 140 70 134C81 148 77 165 80 181L69 184C66 170 54 157 57 136Z");
+    add("forearms","M57 136Q64 140 70 134C81 148 76 166 80 181L70 183C65 169 52 154 57 136Z");
     if(back){
       add("traps","M.5 54Q10 50 18 55L40 63C22 70 17 95 1 119Z");
       add("mid","M32 70Q43 81 46 99Q30 108 11 104Q22 79 32 70Z");
@@ -339,7 +339,7 @@ const MuscleMap = (() => {
     const leg=`M0 154H23C40 175 48 195 43 226L37 264Q34 276 39 286Q51 309 41 334Q36 350 38 371L22 372L22 344Q18 322 21 303Q24 287 14 271C9 255 4 227 4 202Q4 190 0 190Z`;
     add("side","M32 67Q61 65 54 99Q48 78 32 67Z");
     add(back?"rear":"front","M31 70Q46 73 53 100L42 101Q38 85 25 79Z");
-    add(back?"triceps":"biceps","M44 100C56 97 60 116 56 131Q40 137 40 117Q40 107 44 100Z");
+    add(back?"triceps":"biceps","M43 101C52 96 58 111 56 130C47 134 39 119 43 101Z");
     add(back?"biceps":"triceps","M52 100Q65 105 61 130L56 135Q60 116 52 100Z");
     add("forearms","M44 133Q51 138 60 131Q70 140 70 153L76 164 65 171Q48 158 44 133Z");
     if (back) {
@@ -369,8 +369,8 @@ const MuscleMap = (() => {
       add("shins","M25 283Q34 276 36 297Q40 324 31 349Q30 314 25 283Z");
     }
     const legs=panels.join("");
-    const hand="M65 168L75 163Q82 164 88 178Q89 184 82 179Q85 192 78 197Q66 204 64 194L65 185Q70 179 65 168Z";
-    const foot=back?"M22 368Q33 369 38 368Q57 364 55 372Q51 379 42 381C39 396 21 399 22 386Z":"M22 368Q30 369 38 368Q44 379 60 387Q66 396 51 395Q35 394 21 387Z";
+    const hand="M64 171L76 163Q82 167 86 178Q87 184 82 180L79 176L81 195Q79 199 77 195L76 185L76 199Q74 202 72 199L71 187L71 198Q69 201 67 198L66 186L66 195Q63 198 62 194Q61 182 64 171Z";
+    const foot=back?"M22 366H38Q39 374 48 378Q53 381 49 385L41 386Q38 395 27 394Q20 394 21 386Z":"M22 366H38Q41 377 51 384Q57 394 48 394Q35 394 21 387Z";
     return `<g transform="scale(1.07 1)">
         <path d="${leg}" fill="#e7e7ee" stroke="none"/>
         <path d="${foot}" fill="#f5f4fa" stroke="none"/>
@@ -392,20 +392,34 @@ const MuscleMap = (() => {
       const colour=tier(points);
       panels.push(`<path data-muscle="${key}" fill="url(#${id}${colour})" d="${d}"><title>${labels[key]} · ${points} pts</title></path>`);
     }
-    const half=female ? femaleFigure(back,add,panels) : maleFigure(back,add,panels);
+    const half=(female ? femaleFigure(back,add,panels) : maleFigure(back,add,panels))
+      .replaceAll(/#(?:ebebf3|e7e7ee|f5f4fa)/g,`url(#${id}-suit)`);
     const head=`<g stroke="none">
-      <path fill="#d5d5e1" d="M-10 42H10V59Q0 65 -10 59Z"/>
-      <ellipse cy="29" rx="${female?18:19}" ry="24" fill="#f3f2f8"/>
+      <path fill="#677688" d="M-10 42H10V59Q0 65 -10 59Z"/>
+      <ellipse cy="29" rx="${female?18:19}" ry="24" fill="url(#${id}-hood)"/>
     </g>`;
+    // A stepped highlight gives metal a sharper reflection than wood.
     const palettes=[
-      ["bc8758","e4b578"],["cf673f","ff9971"],["778699","abb7c6"],
-      ["99b9d0","d5ecfb"],["e9ac27","ffde6b"],["31bfb4","7fe7db"]
+      ["844624","e8af78","bf8050","8e522f"],["953f26","ffb98a","d26e46","94492d"],
+      ["4d586e","b0bdce","8391a8","596782"],["626f86","f4faff","acbfd6","73889d"],
+      ["b07414","fff2ac","ffcb4d","c48411"],["287e96","f4ffff","88f9f1","32a6b8"]
     ];
     return `<svg viewBox="-102 -3 204 404" aria-hidden="true">
-      <defs>${palettes.map(([shadow,light],i)=>
-        `<linearGradient id="${id}${i}" x2=".22" y2="1">
-        <stop stop-color="#${light}"/><stop offset="1" stop-color="#${shadow}"/></linearGradient>`).join("")}</defs>
-      <g stroke="#ffffff" stroke-opacity=".64" stroke-width="1" stroke-linejoin="round">
+      <defs>
+        <radialGradient id="${id}-hood" cx=".4" cy=".28" r=".8">
+          <stop stop-color="#b8c6d4"/><stop offset="1" stop-color="#536377"/>
+        </radialGradient>
+        <linearGradient id="${id}-suit" x2=".8" y2=".36">
+          <stop stop-color="#afbdcb"/><stop offset=".65" stop-color="#728498"/><stop offset="1" stop-color="#526176"/>
+        </linearGradient>
+        ${palettes.map(([edge,glint,face,shade],i)=>
+          `<linearGradient id="${id}${i}" x2=".86" y2=".42">
+            <stop stop-color="#${edge}"/><stop offset=".31" stop-color="#${glint}"/>
+            <stop offset="${i===0 ? .66 : i===5 ? .32 : .45}" stop-color="#${face}"/>
+            <stop offset=".82" stop-color="#${face}"/><stop offset="1" stop-color="#${shade}"/>
+          </linearGradient>`).join("")}
+      </defs>
+      <g stroke="#211e26" stroke-opacity=".78" stroke-width=".95" stroke-linejoin="round">
         ${half}<g transform="scale(-1 1)">${half}</g>${head}
       </g></svg>`;
   }
@@ -428,7 +442,7 @@ const MuscleMap = (() => {
       const change=tier(stats[key].points)-Number(button.dataset.tier);
       if (change>0 || (change===0 && button.classList.contains("mm-upgrade"))) upgrades.add(key);
     }
-    root.innerHTML=`<div class="mm-head"><div><p class="eyebrow">TRAINING HISTORY</p><h2>Muscle levels</h2></div>
+    root.innerHTML=`<div class="mm-head"><div><p class="eyebrow">Training history</p><h2>Muscle levels</h2></div>
       <div class="mm-key">${stages.map(([name,min,color])=>`<span style="--metal:${color}">${name} · ${min}</span>`).join("")}</div></div>
       <div class="mm-body"><div class="mm-map">${["Front","Back"].map((side,i)=>`<figure>${figure(i,profile.gender==="Female",stats)}<figcaption>${side}</figcaption></figure>`).join("")}</div>
       <div class="mm-info"><div class="mm-readout" aria-live="polite"></div>

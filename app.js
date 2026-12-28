@@ -1129,6 +1129,9 @@ async function saveState() {
     scheduleSync();
     updateSyncStatus();
   }
+  if(profile && profile===state.profile && Number.isInteger(previousRank) && profile.avatarRank>previousRank) {
+    announceBadges([{promotion:RANKS[profile.avatarRank]}]);
+  }
   if(profile && profile===state.profile && fresh.length) {
     announceBadges(fresh);
     renderBadges(localDate(new Date()));
@@ -2507,6 +2510,7 @@ function renderOverview(progress = getProgress()) {
   const weight = currentWeight();
   const weightDelta = weight - Number(state.profile.weight);
   $("#stat-rank").textContent = progress.current.name;
+  $("#home-xp").textContent = formatXP(progress.score);
   $("#rank-mini-fill").style.width = `${progress.progressToNext}%`;
   $("#rank-next-label").textContent = progress.next
     ? `${formatXP(progress.next.threshold-progress.score)} to ${progress.next.name}`
@@ -2721,8 +2725,13 @@ function nextBadge() {
   const b=badgeQueue.shift();
   toast.hidden=!b;
   if(!b) return;
-  const reward=badgeReward(b);
-  toast.innerHTML=`${badgeImage(b)}<span>Achievement unlocked<strong>${b.name}</strong>${reward?"New "+reward:"View achievements"}</span>`;
+  toast.dataset.kind=b.promotion?"rank":"badge";
+  if (b.promotion) {
+    toast.innerHTML=`<span class="promotion-icon" aria-hidden="true">${b.promotion.symbol}</span><span>Rank up<strong>${b.promotion.name}</strong>See your progress →</span>`;
+  } else {
+    const reward=badgeReward(b);
+    toast.innerHTML=`${badgeImage(b)}<span>Achievement unlocked<strong>${b.name}</strong>${reward?"New "+reward:"View achievements"}</span>`;
+  }
   badgeTimer=setTimeout(nextBadge,4100);
 }
 
@@ -2759,7 +2768,7 @@ function renderGems() {
   $("#wall-section").hidden = collection ? !ownedItems.some(item => item.sheet === undefined) : shopMode==="see-portraits";
   $("#gem-shop").innerHTML = avatars.filter(a => !collection || ownedItems.includes(a)).map(a => {
     const owned = canEquip(a,state.profile);
-    return `<article>${avatarPortrait(a)}<strong>${a.name}</strong>
+    return `<article data-owned="${owned}" data-equipped="${equippedAvatar(state.profile).id===a.id}">${avatarPortrait(a)}<strong>${a.name}</strong>
       ${shopControl(a,owned,equippedAvatar(state.profile).id===a.id,balance)}</article>`;
   }).join("");
   renderWalls(balance);
@@ -2810,7 +2819,7 @@ function renderWalls(balance) {
     const usage = applied.length === viewIds.length ? "All tabs" :
       applied.map(id => tabLabel(id)).join(", ");
     const partial = !equipped && targets.some(id => applied.includes(id));
-    return `<article>
+    return `<article data-owned="${owned}" data-equipped="${equipped}">
       <button class="wall-thumb" data-preview="${w.id}" aria-label="Preview ${w.name}">
         <img src="shop/${w.id}.webp" alt="" /><span>Preview</span>
       </button>
@@ -2836,7 +2845,13 @@ function tabLabel(id) {
   return $$(".nav-link").find(nav => nav.dataset.view===id)?.textContent.trim() || id;
 }
 $("#badge-toast").addEventListener("click",()=>{
+  const promotion=$("#badge-toast").dataset.kind==="rank";
   nextBadge();
+  if(promotion) {
+    showView("progress");
+    $("#rank-panel").scrollIntoView({block:"start"});
+    return;
+  }
   showView("gems");
   switchShop("see-badges");
   renderGems();
@@ -3708,7 +3723,7 @@ function updateExerciseLoadControls(reset = false) {
   }
   $("#exercise-load-mode-field").hidden = !isBodyweight || isTimed || isCardio;
   $("#exercise-duration-field").hidden = !isTimed && !isCardio;
-  $("#exercise-duration-unit").textContent = isCardio ? "MINUTES" : "SECONDS";
+  $("#exercise-duration-unit").textContent = isCardio ? "minutes" : "seconds";
   $("#exercise-duration").min = isCardio ? "0.1" : "1";
   $("#exercise-duration").max = isCardio ? "600" : "36000";
   $("#exercise-duration").step = isCardio ? "0.1" : "1";
@@ -4006,10 +4021,10 @@ function paintBackdrop(view) {
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
   ["overview", ".welcome-row", "Overview", "Your calendar, quick logs and upcoming sessions."],
-  ["progress", "#muscle-map", "Progress", "Share your progress card here or explore your muscle map, rank and bests."],
+  ["progress", "#muscle-map", "Progress", "Your share card, muscle map, rank and bests. On mobile, use Explore progress."],
   ["level-up", ".max-log-panel", "Level Up", "Your personal records and starting maxes."],
   ["saved-sessions", "#create-session-template", "Saved sessions", "Your reusable workout routines."],
-  ["nutrition", "#n-wheel", "Nutrition", "Your daily totals, food log, recipes and barcode scanner."],
+  ["nutrition", "#n-wheel", "Nutrition", "Food log, recipes and scanner. On mobile, use Nutrition shortcuts."],
   ["goals", "#goal-form", "Goals", "Your milestones and countdowns."],
   ["gems", ".gem-summary", "Shop", "Your gems, achievements, avatars, backgrounds and My items."],
   ["timer", "#timer-builder", "Timer", "Your training rounds, rests and saved timers."],
@@ -4157,15 +4172,17 @@ phoneScreen?.addEventListener?.("change", placePhoneActions);
 $("#phone-shop").addEventListener("click", () => navigateTo("gems"));
 $("#install-app").addEventListener("click", () => { if (moreMenu.open) moreMenu.close(); });
 for (const button of $$("[data-jump]")) {
+  const menu=button.closest(".section-menu");
   const section=$(button.dataset.jump);
   const home=section.closest(".view");
   const back=document.createElement("button");
   back.type="button"; back.className="tab-return";
   back.textContent=home.id==="nutrition-view" ? "← Nutrition" : "← Progress";
-  back.addEventListener("click",()=>{ button.focus({preventScroll:true}); window.scrollTo({top:0}); });
+  back.addEventListener("click",()=>{ (menu?.querySelector("summary") || button).focus({preventScroll:true}); window.scrollTo({top:0}); });
   if(section.id==="muscle-map") section.before(back);
   else (section.closest(".panel") || section).prepend(back);
   button.addEventListener("click", () => {
+    if(menu) menu.open=false;
     const target = section.id==="muscle-map" ? back : section.closest(".panel") || section;
     target.setAttribute("tabindex","-1");
     target.focus({preventScroll:true});
