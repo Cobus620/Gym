@@ -263,3 +263,63 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
   .goal-card b { grid-row:2; }
   .goal-card .goal-remove { grid-column:2; grid-row:1/3; }
 }
+
+/* First visit only. Keep the preview independent of the signed-in app. */
+#setup-welcome {
+  background:linear-gradient(100deg,#08080bf5 8%,#0b090ec9 54%,#12090dc2),
+    url("./backgrounds/Red-Clean.webp") center / cover,#0b090e;
+  color:white; overscroll-behavior:contain;
+}
+.intro-layout {
+  width:min(1130px,100%); margin:auto; min-height:100%; display:grid;
+  grid-template-columns:1.25fr 1fr; grid-template-rows:1fr auto;
+  align-items:center; gap:24px 4%; padding:max(36px,env(safe-area-inset-top)) 5% max(12px,env(safe-area-inset-bottom));
+}
+.intro-brand { display:flex; align-items:center; gap:14px; font:800 italic 32px/1 var(--font); letter-spacing:.04em; }
+.intro-brand img { border-radius:23%; box-shadow:0 0 32px #ff163b35; }
+#setup-welcome #welcome-heading { margin:38px 0 22px; font:850 clamp(48px,6vw,78px)/1 var(--font); letter-spacing:-.065em; }
+#welcome-heading em { color:#ff425d; }
+.intro-copy p { color:#d3cdd2; max-width:40ch; margin:0; font-size:clamp(16px,1.4vw,19px); line-height:1.6; }
+.intro-actions { display:flex; gap:12px; margin-top:32px; }
+#setup-welcome .intro-actions button { width:auto; margin:0; padding:0 26px; font-size:16px; border-radius:14px; }
+#setup-welcome #get-started { gap:18px; }
+#get-started span { font-size:22px; }
+#setup-welcome #welcome-login { background:#161419da; border:1px solid #ffffff45; color:white; }
+#setup-welcome #welcome-login:hover { background:#30262b; }
+.intro-showcase { display:flex; align-items:center; flex-direction:column-reverse; gap:22px; min-width:0; }
+.intro-phone {
+  width:min(100%,clamp(220px,35dvh,310px)); padding:6px; border-radius:12% / 6%;
+  background:linear-gradient(135deg,#58545c,#141316 35%,#2b282e); border:1px solid #ffffff38;
+  box-shadow:0 24px 60px #0009,0 0 100px #ff123524;
+}
+.intro-phone img { display:none; width:100%; height:auto; border-radius:10% / 5%; }
+.intro-phone img:first-child { display:block; }
+.intro-options { display:flex; padding:4px; margin:0; min-width:0; border:1px solid #ffffff29; border-radius:30px; background:#101014f2; }
+.intro-options legend { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+.intro-options label { position:relative; cursor:pointer; padding:0 15px; line-height:44px; font-size:14px; font-weight:600; color:#c7c2ca; border-radius:24px; }
+.intro-options input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.intro-options label:has(:checked) { background:#44202a; color:#ff91a0; }
+.intro-options label:has(:focus-visible), #setup-welcome :is(button,a):focus-visible { outline:2px solid white; outline-offset:2px; }
+.intro-options:has(input:not([value="overview"]):checked) + .intro-phone img:first-child { display:none; }
+.intro-options:has([value="progress"]:checked) + .intro-phone img:nth-child(2),
+.intro-options:has([value="nutrition"]:checked) + .intro-phone img:last-child { display:block; }
+.intro-footer { grid-column:1/-1; display:flex; justify-content:center; gap:26px; }
+.intro-footer a { font-size:13px; color:#bcb5bf; padding:14px 0; text-decoration:none; }
+.intro-footer a:hover { text-decoration:underline; }
+@media (max-width:800px) {
+  .intro-layout { grid-template-columns:100%; grid-template-rows:auto; text-align:center; align-content:center; padding-inline:16px; gap:26px; }
+  .intro-brand,.intro-actions { justify-content:center; }
+  .intro-brand { font-size:25px; gap:10px; }
+  .intro-brand img { width:40px; height:40px; }
+  #setup-welcome #welcome-heading { font-size:clamp(40px,12vw,62px); margin:22px 0 14px; }
+  .intro-copy p { margin:auto; font-size:16px; line-height:1.45; }
+  .intro-actions { margin-top:22px; }
+  #setup-welcome .intro-actions button { padding-inline:clamp(14px,5vw,25px); }
+  .intro-showcase { flex-direction:column; gap:16px; }
+  .intro-options label { padding-inline:clamp(8px,3vw,14px); }
+  .intro-phone { width:min(78vw,285px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #setup-welcome[open] .intro-copy,.intro-phone img { animation:intro-enter .36s ease-out; }
+  @keyframes intro-enter { from { opacity:0; transform:translateY(9px); } }
+}
