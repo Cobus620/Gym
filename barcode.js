@@ -333,14 +333,14 @@ const RiseBarcode = (() => {
     }
     return !signal.aborted && frozen ? readStill(frozen) : "";
   }
-  async function camera(video,signal,found,feedback=()=>{}) {
+  async function camera(video,signal,found,feedback=()=>{},resumePreview) {
     const media=navigator.mediaDevices;
     if (!media?.getUserMedia) throw Error("No camera API");
     let stream;
     try {
       stream=await media.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});
     } catch(error) {
-      if (signal.aborted || !["OverconstrainedError","NotFoundError","TypeError","NotReadableError","AbortError"].includes(error.name)) throw error;
+      if (signal.aborted || !["OverconstrainedError","NotFoundError","TypeError","NotReadableError","AbortError","NotSupportedError","ConstraintNotSatisfiedError"].includes(error.name)) throw error;
       stream=await media.getUserMedia({audio:false,video:true});
     }
     let timer;
@@ -356,7 +356,13 @@ const RiseBarcode = (() => {
     video.playsInline=true;
     try {
       video.srcObject=stream;
-      await video.play();
+      try { await video.play(); }
+      catch(error){
+        // Permission was granted. Some browsers still require a second
+        // user gesture to play an inline preview. Retain the original stream.
+        if(signal.aborted || error.name!=="NotAllowedError" || !resumePreview) throw error;
+        await resumePreview();
+      }
       while (!signal.aborted && video.readyState<2) await new Promise(resolve=>setTimeout(resolve,80));
       if (signal.aborted) return;
     }

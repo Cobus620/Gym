@@ -14,7 +14,7 @@ The password derives a key used to encrypt training data with AES-GCM before it 
 
 Before losing access, open **My profile → Password & recovery** and create a recovery code with your current password. Store the code privately, wait for sync and keep the app updated on all devices. The code protects a wrapped copy of the data key using AES-KW. A replacement code supersedes the previous one after sync.
 
-Use **Reset password → Send reset email** and copy the reset link into ASCND. You can also paste the one-time code from the link. Firebase verifies the code and ASCND checks that the email matches before you can set a new password. Never share the reset link. If you already changed the password in the browser, return and log in with the new one.
+When six-digit delivery is enabled, use **Reset password → Send six-digit code**, then enter the latest six digits within ten minutes. You can still select **Use an email link instead**. See [activation instructions](functions/RESET.md). For standard recovery, use **Reset password → Send reset email** and copy the reset link into ASCND. You can also paste the one-time code from the link. Firebase verifies the code and ASCND checks that the email matches before you can set a new password. Never share the reset link. If you already changed the password in the browser, return and log in with the new one.
 
 ASCND tries to reconnect encrypted history on a remembered device or during a reset from a signed-in profile. On a new device, unlock existing data once with the previous password or saved ASCND recovery code. The email code only verifies your login. Without a working key, previous password or backup code, encrypted history cannot be restored. After reconnecting your history, generate a new backup code.
 

@@ -811,12 +811,13 @@
         <h2 id="recovery-title">Reset your password</h2>
         <form id="reset-email-form">
           <label class="field">Email address<input type="email" autocomplete="email" id="reset-email" required maxlength="254"></label>
-          <button class="button button-primary modal-submit" type="submit">Send reset email</button>
+          <button class="button button-primary modal-submit" type="submit" id="reset-send">Send reset email</button>
+          <button class="text-button" type="button" id="reset-alternative" hidden>Use an email link instead</button>
           <button class="text-button" type="button" id="have-reset-code">I already have a link or code</button>
         </form>
         <form id="reset-code-form" hidden>
-          <p class="modal-intro">Copy the reset link from your email and paste it here. You can also enter just the code from the link.</p>
-          <label class="field">Reset link or code<input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
+          <p class="modal-intro" id="reset-hint">Copy the reset link from your email and paste it here. You can also enter just the code from the link.</p>
+          <label class="field"><span id="reset-label">Reset link or code</span><input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
           <button class="button button-primary modal-submit" type="submit">Verify code</button>
           <button class="text-button" type="button" id="resend-reset">Request a new email</button>
         </form>
@@ -873,6 +874,12 @@
         <input type="file" id="n-snap" accept="image/*" capture="environment" hidden>
       </div>
       <p role="status" id="n-scan-status"></p>
+      <button type="button" class="button button-primary" id="n-resume-preview" hidden>Show camera preview</button>
+      <details id="n-camera-help" hidden>
+        <summary>Camera access help</summary>
+        <p>In Chrome, open the site controls beside the address, choose Permissions and allow Camera. In Safari, open the page menu and check Website Settings → Camera.</p>
+        <p>Also check the browser’s camera permission in device settings. If you opened ASCND inside another app, open the site directly in Chrome or Safari. Return here and tap Start camera again.</p>
+      </details>
       <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline webkit-playsinline></video></div>
       <button type="button" id="n-capture" class="button button-secondary" hidden>Read frame</button>
       <button type="button" id="n-zoom" class="n-link" hidden>Zoom in</button>
@@ -971,12 +978,12 @@
 
     <script src="./foods.js?v=4"></script>
     <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=8"></script>
-    <script src="./nutrition.js?v=21"></script>
+    <script src="./barcode.js?v=9"></script>
+    <script src="./nutrition.js?v=22"></script>
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=19"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=62"></script>
+    <script src="./app.js?v=63"></script>
     <script src="./progress-card.js?v=1"></script>
   </body>
 </html>

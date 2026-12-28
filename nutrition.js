@@ -555,6 +555,10 @@ const Nutrition = (() => {
     camera?.abort();
     camera=null;
     el("camera").hidden=true;
+    el("resume-preview").hidden=true;
+    el("resume-preview").onclick=null;
+    el("camera-help").hidden=true;
+    el("camera-help").open=false;
     el("capture").hidden=true;
     el("zoom").hidden=true;
     el("zoom").onclick=null;
@@ -577,7 +581,17 @@ const Nutrition = (() => {
     el("review").reset();
     if (el("scan").open) el("scan").close();
   }
+  function cameraProblem(message,blocked=false){
+    stopCamera();
+    el("scan-status").textContent=message+" You can also take a photo or enter the digits.";
+    el("camera-help").hidden=false;
+    el("camera-help").open=blocked;
+    el("camera-toggle").textContent="Retry camera";
+    el("scan-status").scrollIntoView({block:"nearest"});
+  }
   async function startCamera() {
+    el("camera-help").hidden=true;
+    el("camera-help").open=false;
     resetScan();
     el("code").value="";
     camera=new AbortController();
@@ -587,11 +601,12 @@ const Nutrition = (() => {
     el("scan-status").textContent="Allow camera access when prompted…";
     const timeout=setTimeout(()=>{
       if (signal.aborted) return;
-      stopCamera();
-      el("scan-status").textContent="Camera didn’t start. Check camera permissions or tap Take photo.";
-    },20000);
+      cameraProblem("Camera timed out. Check site permissions, then retry.",true);
+    },45000);
     signal.addEventListener("abort",()=>clearTimeout(timeout),{once:true});
     try {
+      if(window.isSecureContext===false) return cameraProblem("Open ASCND over HTTPS to use the camera.");
+      if(!navigator.mediaDevices?.getUserMedia) return cameraProblem("Live camera unavailable in this browser. Open ASCND in Safari or Chrome.",true);
       el("camera").hidden=false;
       await RiseBarcode.camera(el("video"),signal,code=>{
         if(signal.aborted) return;
@@ -599,9 +614,25 @@ const Nutrition = (() => {
         lookupCode();
       },message=>{
         if (!signal.aborted) el("scan-status").textContent=message;
-      });
+      },()=>new Promise((resolve,reject)=>{
+        const button=el("resume-preview");
+        el("scan-status").textContent="Access granted. Tap Show camera preview to start scanning.";
+        button.hidden=false;
+        button.onclick=async()=>{
+          try { await el("video").play(); }
+          catch { reject(Error("Preview unavailable")); return; }
+          if(signal.aborted) return;
+          button.hidden=true;
+          button.onclick=null;
+          resolve();
+        };
+        signal.addEventListener("abort",resolve,{once:true});
+      }));
       if (signal.aborted) return;
-      if (document.hidden) { stopCamera(); return; }
+      if (document.hidden) {
+        cameraProblem("Camera paused while the app was hidden. Retry with ASCND open.");
+        return;
+      }
       el("camera-toggle").textContent="Stop camera";
       el("capture").hidden=false;
       el("capture").disabled=false;
@@ -631,13 +662,13 @@ const Nutrition = (() => {
       }
     } catch (error) {
       if (signal.aborted) return;
-      stopCamera();
-      const reason=window.isSecureContext===false ? "Open ASCND over HTTPS to scan live." :
-        !navigator.mediaDevices?.getUserMedia ? "Live camera unavailable here. Open ASCND directly in Safari or Chrome." :
-        ["NotAllowedError","SecurityError"].includes(error.name) ? "Allow camera access for this site and browser in your phone settings, then retry." :
+      const blocked=["NotAllowedError","SecurityError","PermissionDeniedError"].includes(error.name);
+      const reason=blocked ? "Camera access blocked. Allow it in site and device settings, then retry." :
         error.name==="NotReadableError" ? "Close other apps using the camera and retry." :
-        error.name==="NotFoundError" ? "No camera detected." : "Camera couldn’t start. Try opening ASCND in Safari or Chrome.";
-      el("scan-status").textContent=reason+" You can also tap Take photo or enter the digits.";
+        error.name==="NotFoundError" ? "No camera detected." :
+        error.name==="NotSupportedError" ? "This browser does not support live camera access. Open the site in Safari or Chrome." :
+        "Camera couldn’t start. Check the browser’s camera permission.";
+      cameraProblem(reason,blocked);
     } finally { clearTimeout(timeout); }
   }
   function openScan(recipe,code="") {
@@ -649,7 +680,7 @@ const Nutrition = (() => {
     if(code) {
       el("code").value=code;
       lookupCode();
-    } else el("scan-status").textContent="Start the live camera, take a photo or enter the digits.";
+    } else el("scan-status").textContent="Tap Start camera and choose Allow if asked. You can also take a photo or enter the digits.";
   }
   function codeHint() {
     const digits=el("code").value.trim().replace(/[\s-]/g,"");

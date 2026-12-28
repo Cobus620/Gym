@@ -4099,7 +4099,7 @@ const TOUR_STEPS = [
   ["progress", "#muscle-map", "Progress", "Your share card, muscle map, rank and bests. On mobile, use Explore progress."],
   ["level-up", ".max-log-panel", "Level Up", "Your personal records and starting maxes."],
   ["saved-sessions", "#create-session-template", "Saved sessions", "Your reusable workout routines."],
-  ["nutrition", "#n-wheel", "Nutrition", "Food log, recipes and scanner. On mobile, use Nutrition shortcuts."],
+  ["nutrition", "#n-wheel", "Nutrition", "Food log, recipes and barcode scanner. Tap Start camera and allow access to scan."],
   ["goals", "#goal-form", "Goals", "Your milestones and countdowns."],
   ["gems", ".gem-summary", "Shop", "Your gems, achievements, avatars, backgrounds and My items."],
   ["timer", "#timer-builder", "Timer", "Your training rounds, rests and saved timers."],
@@ -4919,7 +4919,51 @@ $("#delete-form").onsubmit=event=>{
 
 const recoveryDialog = $("#recovery-modal");
 const recoveryStatus = $("#recovery-status");
+// Switch only after both functions and the sending domain pass a staging test.
+const SIX_DIGIT_RESET = false;
+let useResetPin=SIX_DIGIT_RESET;
+function configureReset(pin){
+  useResetPin=pin && SIX_DIGIT_RESET;
+  $("#reset-send").textContent=useResetPin ? "Send six-digit code" : "Send reset email";
+  $("#reset-alternative").hidden=!SIX_DIGIT_RESET;
+  $("#reset-alternative").textContent=useResetPin ? "Use an email link instead" : "Use a six-digit code instead";
+  $("#have-reset-code").textContent=useResetPin ? "I already have a six-digit code" : "I already have a link or code";
+  $("#reset-hint").textContent=useResetPin
+    ? "Enter the latest six-digit code from your email. It expires in 10 minutes. Never share it."
+    : "Copy the reset link from your email and paste it here. You can also enter just the code from the link.";
+  $("#reset-label").textContent=useResetPin ? "Six-digit code" : "Reset link or code";
+  const field=$("#reset-code");
+  field.value="";
+  field.inputMode=useResetPin ? "numeric" : "text";
+  field.maxLength=useResetPin ? 6 : 4096;
+  field.placeholder=useResetPin ? "000000" : "";
+  if(useResetPin) field.setAttribute("pattern","[0-9]{6}");
+  else field.removeAttribute("pattern");
+}
+$("#reset-alternative").addEventListener("click",()=>{
+  configureReset(!useResetPin);
+  recoveryStatus.textContent="";
+  $("#reset-email").focus();
+});
+
+async function resetPinRequest(action,email,code){
+  try {
+    const response=await fetch("https://us-central1-rise-gym-tracker.cloudfunctions.net/ascndResetCode",{
+      method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",cache:"no-store",
+      redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(15000),
+      body:JSON.stringify({action,email,code})
+    });
+    if(!response.ok) throw Error();
+    const data=await response.json();
+    if(action==="request" && data.accepted!==true) throw Error();
+    return data.token;
+  } catch {
+    throw Error("Code service unavailable. Check your connection or use an email link instead.");
+  }
+}
+
 function openRecovery() {
+  configureReset(SIX_DIGIT_RESET);
   $("#reset-email").value = isAuthenticated ? "" : $("#auth-email").value;
   resetStage("email");
   $("#backup-code").textContent = "";
@@ -4986,11 +5030,16 @@ $("#reset-email-form").addEventListener("submit",async event => {
   recoveryBusy(true);
   recoveryStatus.textContent = "Requesting reset email…";
   try {
-    const cloud = await cloudClient();
-    try { await cloud.sendPasswordResetEmail(cloud.auth,email); }
-    catch (error) { if (error.code !== "auth/user-not-found") throw error; }
+    if(useResetPin) await resetPinRequest("request",email);
+    else {
+      const cloud = await cloudClient();
+      try { await cloud.sendPasswordResetEmail(cloud.auth,email); }
+      catch (error) { if (error.code !== "auth/user-not-found") throw error; }
+    }
     resetStage("code");
-    recoveryStatus.textContent = "If this email has an account, check your inbox and spam folder.";
+    recoveryStatus.textContent = useResetPin
+      ? "If registered, check your inbox and spam. Wait a minute before requesting another code."
+      : "If this email has an account, check your inbox and spam folder.";
   } catch (error) {
     recoveryStatus.textContent = firebaseErrorMessage(error);
   } finally { recoveryBusy(false); }
@@ -5000,15 +5049,24 @@ $("#reset-email-form").addEventListener("submit",async event => {
 $("#reset-code-form").addEventListener("submit",async event => {
   event.preventDefault();
   if ($("#recovery-close").disabled) return;
-  const code = resetActionCode($("#reset-code").value);
+  const input=$("#reset-code").value.trim();
+  let code = useResetPin ? (/^[0-9]{6}$/.test(input) ? input : "") : resetActionCode(input);
   if (!code) {
-    recoveryStatus.textContent = "Paste the complete password reset link or its one-time code.";
+    recoveryStatus.textContent = useResetPin ? "Enter all six digits." : "Paste the complete password reset link or its one-time code.";
     return;
   }
   recoveryBusy(true);
   recoveryStatus.textContent = "Checking code…";
   try {
     const cloud = await cloudClient();
+    if(useResetPin){
+      const address=$("#reset-email").value.trim();
+      if(isAuthenticated && cloud.auth.currentUser?.email?.toLowerCase()!==address.toLowerCase())
+        throw Error("Use the email for your signed-in account.");
+      code=await resetPinRequest("verify",address,code);
+      $("#reset-code").value="";
+      if(!code) throw Error("Invalid or expired code. Use the latest email or request a new code after a minute.");
+    }
     const email = await cloud.verifyPasswordResetCode(cloud.auth,code);
     if (email.toLowerCase() !== $("#reset-email").value.trim().toLowerCase()) {
       throw new Error("This link belongs to a different email. Check the address and try again.");
@@ -5017,7 +5075,7 @@ $("#reset-code-form").addEventListener("submit",async event => {
         cloud.auth.currentUser?.email?.toLowerCase() !== email.toLowerCase())) {
       throw new Error("Use the email for your signed-in account.");
     }
-    verifiedReset = {code,email};
+    verifiedReset = {code,email,expires:useResetPin ? Date.now()+10*60*1000 : null};
     resetStage("password");
     $("#reset-proof-field").hidden=isAuthenticated;
     $("#reset-history-note").textContent = isAuthenticated
@@ -5032,7 +5090,12 @@ $("#reset-code-form").addEventListener("submit",async event => {
 $("#reset-password-form").addEventListener("submit",async event => {
   event.preventDefault();
   if (!verifiedReset || $("#recovery-close").disabled) return;
-  const {code,email} = verifiedReset;
+  const {code,email,expires} = verifiedReset;
+  if(expires && Date.now()>=expires){
+    resetStage("email");
+    recoveryStatus.textContent="Your reset session expired. Request a new code.";
+    return;
+  }
   const password = $("#reset-new").value;
   if (password.length < 8 || password !== $("#reset-confirm").value) {
     recoveryStatus.textContent = "Use at least 8 characters and enter the same password twice.";
@@ -5252,7 +5315,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const nextProfile = {
     ...oldProfile,
     ...(creatingAccount ? {verifyEmail:true,policyAcceptance:{
-      termsVersion:"2026-12-28-test",risksAcknowledged:true,privacyVersion:"2026-12-28-test",acceptedAt:new Date().toISOString()
+      termsVersion:"2026-12-28-test",risksAcknowledged:true,privacyVersion:"2026-12-28-recovery-test",acceptedAt:new Date().toISOString()
     }} : {}),
     age: Number(formData.get("age")),
     gender: formData.get("gender"),

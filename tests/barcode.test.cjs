@@ -214,3 +214,36 @@ test("serving-only labels require a known portion, preserve zeros and leave gaps
   assert.deepEqual(B.product({serving_quantity:250,serving_quantity_unit:"ml",nutriments}).base,[10,.8,null,0]);
   assert.deepEqual(B.product({serving_size:"1 bowl",nutriments}).base,[null,null,null,null]);
 });
+
+test("unsupported rear-camera preference retries default video without audio",async()=>{
+  let calls=0,stopped=false;
+  const controller=new AbortController();
+  const camera=Function("navigator",source+";return RiseBarcode.camera")({mediaDevices:{
+    async getUserMedia(options){
+      if(++calls===1) throw Object.assign(Error(),{name:"NotSupportedError"});
+      assert.deepEqual(options,{audio:false,video:true});
+      controller.abort();
+      return {getTracks:()=>[{stop(){stopped=true;}}]};
+    }
+  }});
+  await camera({},controller.signal,()=>{});
+  assert.equal(calls,2);
+  assert.ok(stopped);
+});
+
+test("playback permission retries the granted stream without asking for the camera twice",async()=>{
+  let requests=0,stops=0,gestures=0;
+  const controller=new AbortController();
+  const stream={getTracks:()=>[{stop(){stops++;}}]};
+  const camera=Function("navigator",source+";return RiseBarcode.camera")({mediaDevices:{
+    async getUserMedia(){requests++;return stream;}
+  }});
+  const video={play(){throw Object.assign(Error(),{name:"NotAllowedError"});}};
+  await camera(video,controller.signal,()=>{},()=>{},async()=>{
+    gestures++;
+    assert.equal(video.srcObject,stream);
+    controller.abort();
+  });
+  assert.deepEqual([requests,gestures,stops],[1,1,1]);
+  assert.equal(video.srcObject,null);
+});
