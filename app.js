@@ -1874,46 +1874,56 @@ function showInstallInstructions() {
 }
 
 function configureInstallButton() {
-  const button = $("#install-app");
+  const buttons = $$("#install-app, [data-install-app]");
+  const standalone = window.matchMedia?.("(display-mode: standalone)");
   let installPrompt = null;
-  const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
-  let wasInstalled = false;
-  try {
-    wasInstalled = localStorage.getItem(INSTALLED_APP_KEY) === "true";
-  } catch (error) {
-    console.error("Could not read the ASCND installation state.", error);
+  let installed = false;
+  function refresh() {
+    const hidden = standalone?.matches || navigator.standalone === true || installed;
+    buttons.forEach(button => { button.hidden = hidden; });
   }
-  button.hidden = isStandalone || wasInstalled;
-  window.addEventListener("beforeinstallprompt", (event) => {
+  function remember(value) {
+    installed = value;
+    refresh();
+    try {
+      if (value) localStorage.setItem(INSTALLED_APP_KEY, "true");
+      else localStorage.removeItem(INSTALLED_APP_KEY);
+    } catch { /* Installation still works with storage disabled. */ }
+  }
+  try {
+    installed = localStorage.getItem(INSTALLED_APP_KEY) === "true";
+  } catch { /* Use display mode alone. */ }
+  refresh();
+  standalone?.addEventListener?.("change", refresh);
+  window.addEventListener("storage", event => {
+    if (event.key !== INSTALLED_APP_KEY) return;
+    installed = event.newValue === "true";
+    if (installed) installPrompt = null;
+    refresh();
+  });
+  window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;
-    localStorage.removeItem(INSTALLED_APP_KEY);
-    button.hidden = false;
+    remember(false);
   });
   window.addEventListener("appinstalled", () => {
     installPrompt = null;
-    localStorage.setItem(INSTALLED_APP_KEY, "true");
-    button.hidden = true;
+    remember(true);
+    if ($("#install-modal").open) $("#install-modal").close();
   });
-  button.addEventListener("click", async () => {
-    if (!installPrompt) {
-      showInstallInstructions();
-      return;
-    }
+  async function install() {
+    if (!installPrompt) return showInstallInstructions();
     const prompt = installPrompt;
     installPrompt = null;
     try {
       await prompt.prompt();
-      const choice = await prompt.userChoice;
-      if (choice.outcome === "accepted") {
-        localStorage.setItem(INSTALLED_APP_KEY, "true");
-        button.hidden = true;
-      }
+      if ((await prompt.userChoice).outcome === "accepted") remember(true);
     } catch (error) {
       console.error("Could not start the ASCND installation prompt.", error);
       showInstallInstructions();
     }
-  });
+  }
+  buttons.forEach(button => button.addEventListener("click", install));
 }
 
 let shellReady = false;
