@@ -955,8 +955,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=8", appScriptUrl).href
-  : new URL("./firebase-client.js?v=8", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=9", appScriptUrl).href
+  : new URL("./firebase-client.js?v=9", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -1422,6 +1422,10 @@ async function getCurrentFirebaseUser(cloud) {
 
 function firebaseErrorMessage(error) {
   const messages = {
+    "auth/popup-blocked": "Allow pop-ups for ASCND and try Google again.",
+    "auth/popup-closed-by-user": "Google sign-in cancelled.",
+    "auth/operation-not-allowed": "This sign-in option is unavailable. Try email and password.",
+    "auth/account-exists-with-different-credential": "This email already uses another sign-in method. Log in with your original method.",
     "auth/email-already-in-use": "That email already has an ASCND account. Log in instead.",
     "auth/invalid-action-code": "This reset code is invalid or already used. Request a new email.",
     "auth/expired-action-code": "This reset code has expired. Request a new email.",
@@ -2090,6 +2094,9 @@ function showAuthModal(mode) {
   $("#auth-description").hidden = !migrating;
   $("#auth-description").textContent = migrating ? "Add an email and password to encrypt and sync your existing ASCND data." : "";
   $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
+  $("#google-login").hidden = migrating;
+  // Load the SDK before a click so the account chooser can open promptly.
+  if (!migrating && navigator.onLine) cloudClient().catch(() => {});
   $("#auth-create-account").hidden = migrating;
   $("#auth-migrate-account").hidden = migrating || !migrationData;
   $("#auth-confirm-field").hidden = !migrating;
@@ -4783,13 +4790,28 @@ $("#setup-done").addEventListener("click", () => {
   startTour("overview");
 });
 
-$("#open-login").addEventListener("click", () => {
+let googleSignup = null;
+function clearGoogleSignup() {
+  googleSignup = null;
+  $("#google-setup").hidden = true;
+  profileForm.elements.namedItem("email").readOnly = false;
+}
+$("#open-login").addEventListener("click", async () => {
+  if (googleSignup) {
+    const cloud = await clientPromise?.catch(() => null);
+    if (cloud && cloud.auth.currentUser?.uid === googleSignup.uid) {
+      await cloud.signOut(cloud.auth).catch(() => {});
+    }
+    clearGoogleSignup();
+  }
   endSetup();
   $("#profile-error").textContent = "";
   $("#profile-modal").close();
   showAuthModal("login");
 });
-$("#auth-create-account").addEventListener("click", () => {
+$("#auth-create-account").addEventListener("click", () => startSignup());
+function startSignup(user = null) {
+  clearGoogleSignup();
   recoverySession = null;
   $("#auth-modal").close();
   $("#auth-form").reset();
@@ -4810,8 +4832,15 @@ $("#auth-create-account").addEventListener("click", () => {
   $("#profile-modal-title").tabIndex = -1;
   showSetupPage(1);
   if (!profileModal.open) profileModal.showModal();
+  if (user) {
+    googleSignup = user;
+    const field = profileForm.elements.namedItem("email");
+    field.value = user.email;
+    field.readOnly = true;
+    $("#google-setup").hidden = false;
+  }
   $("#profile-modal-title").focus();
-});
+}
 $("#auth-migrate-account").addEventListener("click", () => showAuthModal("migrate"));
 $("#lock-account").addEventListener("click", async () => {
   if (writingVault) return window.alert("Please wait for the save to finish before locking.");
@@ -5576,8 +5605,34 @@ $("#auth-email").addEventListener("input", () => {
   $("#auth-error").textContent = "";
 });
 
-$("#auth-form").addEventListener("submit", async (event) => {
+async function unlockGoogleHistory(user, vault) {
+  const dialog = $("#google-unlock"), secret = $("#google-secret");
+  $("#google-account").textContent = "Signed in with Google as " + user.email + ". Enter your ASCND password to decrypt your workouts.";
+  $("#google-error").textContent = "";
+  while (true) {
+    dialog.returnValue = "";
+    const closed = new Promise(resolve => dialog.addEventListener("close", resolve, {once:true}));
+    dialog.showModal();
+    secret.focus();
+    await closed;
+    const password = secret.value;
+    secret.value = "";
+    if (dialog.returnValue !== "unlock") throw new Error("Google sign-in cancelled.");
+    try { return await unlockVault(password, vault); }
+    catch (error) {
+      if (error.code !== "history-locked") throw error;
+      $("#google-error").textContent = "That password didn't unlock your history. Try again or go back to login for password recovery.";
+    }
+  }
+}
+
+$("#auth-form").addEventListener("submit", event => {
   event.preventDefault();
+  submitLogin(false);
+});
+$("#google-login").addEventListener("click", () => submitLogin(true));
+async function submitLogin(google) {
+  if (google && authMode !== "login") return;
   const email = $("#auth-email").value.trim();
   const password = $("#auth-password").value;
   const afterReset = submittingReset;
@@ -5596,7 +5651,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
   let signedInUser = null;
   let loginCompleted = false, replacementCode;
   if (submitButton.disabled) return;
-  const otherActions = [$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
+  const otherActions = [$("#google-login"),$("#forgot-password"),$("#auth-create-account"),$("#auth-migrate-account")];
   otherActions.forEach(button => button.disabled = true);
   $("#auth-error").textContent = "";
   const idleLabel = $("#auth-submit-label").textContent;
@@ -5605,7 +5660,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   try {
     const cloud = await cloudClient();
-    await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
+    await cloud.setPersistence(cloud.auth, !google && rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
     if (migrating) {
       if (!migrationData || !migrationData.profile) {
         throw new Error("The existing profile could not be found.");
@@ -5619,29 +5674,45 @@ $("#auth-form").addEventListener("submit", async (event) => {
       migrationKey = null;
       persistAccounts();
     } else {
-      const credential = await cloud.signInWithEmailAndPassword(cloud.auth, email, password);
+      const credential = google
+        ? await cloud.signInWithPopup(cloud.auth, new cloud.GoogleAuthProvider())
+        : await cloud.signInWithEmailAndPassword(cloud.auth, email, password);
       signedInUser = credential.user;
-      const saved = await loadForLogin(signedInUser.uid);
+      if (google && (!signedInUser.email || !signedInUser.emailVerified)) throw new Error("Choose a Google account with a verified email.");
+      let saved;
+      try { saved = await loadForLogin(signedInUser.uid); }
+      catch (error) {
+        if (!google || error.code !== "missing-account" || pendingFor(signedInUser.uid) ||
+            accounts.some(item => item.id === signedInUser.uid)) throw error;
+        startSignup(signedInUser);
+        return;
+      }
       let unlocked;
-      try {
-        unlocked = await unlockVault(password, saved.vault);
-      } catch (error) {
-        if (error.code !== "history-locked") throw error;
-        const id = signedInUser.uid;
-        let deviceKey = recoverySession?.id === id ? recoverySession.key : null;
-        if (!deviceKey && localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === id) {
-          deviceKey = await loadRememberedKey(id).catch(() => null);
-        }
+      if (google) {
+        unlocked = await unlockGoogleHistory(signedInUser, saved.vault);
+        if (cloud.auth.currentUser?.uid !== signedInUser.uid) throw new Error("Sign in again to continue.");
+        if (rememberDevice) await cloud.setPersistence(cloud.auth, cloud.browserLocalPersistence);
+      } else {
         try {
-          unlocked = await recoverHistory(id,saved,password,proof,deviceKey,afterReset,true);
-          replacementCode=unlocked.code;
-        } catch (failure) {
-          $("#unlock-label").textContent = saved.vault.recovery
-            ? "SAVED ASCND BACKUP CODE OR PREVIOUS PASSWORD"
-            : "ONLY IF YOU CHANGED YOUR PASSWORD · PREVIOUS PASSWORD";
-          $("#unlock-options").hidden = false;
-          $("#unlock-options").open = Boolean(afterReset || saved.vault.recovery || proof);
-          throw failure;
+          unlocked = await unlockVault(password, saved.vault);
+        } catch (error) {
+          if (error.code !== "history-locked") throw error;
+          const id = signedInUser.uid;
+          let deviceKey = recoverySession?.id === id ? recoverySession.key : null;
+          if (!deviceKey && localStorage.getItem(REMEMBERED_ACCOUNT_KEY) === id) {
+            deviceKey = await loadRememberedKey(id).catch(() => null);
+          }
+          try {
+            unlocked = await recoverHistory(id,saved,password,proof,deviceKey,afterReset,true);
+            replacementCode=unlocked.code;
+          } catch (failure) {
+            $("#unlock-label").textContent = saved.vault.recovery
+              ? "SAVED ASCND BACKUP CODE OR PREVIOUS PASSWORD"
+              : "ONLY IF YOU CHANGED YOUR PASSWORD · PREVIOUS PASSWORD";
+            $("#unlock-options").hidden = false;
+            $("#unlock-options").open = Boolean(afterReset || saved.vault.recovery || proof);
+            throw failure;
+          }
         }
       }
       if(unlocked.account.profile?.verifyEmail) await verifyRegistration(cloud,signedInUser);
@@ -5698,7 +5769,7 @@ $("#auth-form").addEventListener("submit", async (event) => {
     otherActions.forEach(button => button.disabled = false);
     submitButton.disabled = false;
   }
-});
+}
 
 $("#profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -5823,7 +5894,17 @@ $("#profile-form").addEventListener("submit", async (event) => {
     if (creatingAccount) {
       const cloud = await cloudClient();
       await cloud.setPersistence(cloud.auth, rememberDevice ? cloud.browserLocalPersistence : cloud.inMemoryPersistence);
-      const user = await registrationUser(cloud,email,password);
+      let user;
+      if (googleSignup) {
+        user = cloud.auth.currentUser;
+        if (user?.uid !== googleSignup.uid || user.email !== email) throw new Error("Go back to login and continue with Google again.");
+        if (user.providerData.some(provider => provider.providerId === "password")) {
+          user = (await cloud.signInWithEmailAndPassword(cloud.auth,email,password)).user;
+        } else {
+          user = (await cloud.linkWithCredential(user, cloud.EmailAuthProvider.credential(email,password))).user;
+        }
+        if (user.uid !== googleSignup.uid) throw new Error("The Google account changed. Sign in again.");
+      } else user = await registrationUser(cloud,email,password);
       const code=await createVault(password, user.uid,true);
       $("#setup-code").textContent=code;
       $("#setup-secret").hidden=false;
@@ -5846,7 +5927,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
       }
     } else await saveState();
     isAuthenticated = true;
-    if (creatingAccount) { endSetup(); profileForm.reset(); }
+    if (creatingAccount) { clearGoogleSignup(); endSetup(); profileForm.reset(); }
     $("#profile-modal .close-modal").hidden = false;
     $("#profile-modal").close();
     render();
