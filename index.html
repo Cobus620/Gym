@@ -692,6 +692,7 @@
             <button type="button" class="button button-primary" id="get-started">Get Started <span aria-hidden="true">→</span></button>
             <button type="button" class="button" id="welcome-login">Log In</button>
           </div>
+          <button type="button" class="text-button" data-install-app hidden style="min-height:44px;margin-top:8px;color:#ff96a6;font-size:15px;font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Install ASCND</button>
         </div>
         <div class="intro-showcase">
           <fieldset class="intro-options">
@@ -768,6 +769,7 @@
           </label>
         </section>
         <div data-setup="8" class="password-setup-fields" id="password-setup-fields">
+          <p id="google-setup" hidden>Google has verified your email. Choose an ASCND password to protect your encrypted history and sign in without Google.</p>
           <div class="form-grid">
             <label class="field field-wide">Email address<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
             <label class="field">Password<input id="signup-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
@@ -951,6 +953,14 @@
         <button type="button" class="button button-primary app-update" hidden>Update app</button>
         <h2 id="auth-title">Log in to ASCND</h2>
         <p class="modal-intro" id="auth-description">Use the same email and password on your computer and phone.</p>
+        <button class="button button-secondary auth-create-account" type="button" id="google-login" style="background:white;color:#202124;width:100%;gap:10px;margin-bottom:16px">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.93 3.27-4.77 3.27-8.09Z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.99.66-2.25 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/>
+            <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88Z"/>
+            <path fill="#EA4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.6 10.6 0 0 0 12 1a11 11 0 0 0-9.82 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/>
+          </svg>Continue with Google
+        </button>
         <label class="field" for="auth-email">Email address<input placeholder="alex@example.com" id="auth-email" name="email" type="email" maxlength="254" autocomplete="username" required /></label>
         <label class="field" for="auth-password">Password<input id="auth-password" name="password" type="password" minlength="6" maxlength="128" autocomplete="current-password" required /></label>
         <button type="button" class="text-button" id="forgot-password">Forgot password?</button>
@@ -964,7 +974,19 @@
         <button class="button button-primary modal-submit" id="auth-submit" type="submit"><span aria-live="polite" id="auth-submit-label">Log in</span><span>→</span></button>
         <button class="button button-secondary modal-submit auth-create-account" id="auth-create-account" type="button">Create a new account</button>
         <button class="button button-secondary modal-submit auth-create-account" id="auth-migrate-account" type="button" hidden>Secure existing data</button>
+        <button type="button" class="text-button" data-install-app hidden style="min-height:44px;margin-top:8px;color:#ff96a6;font-size:15px;font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Install ASCND</button>
 
+      </form>
+    </dialog>
+
+    <dialog class="modal" id="google-unlock" aria-labelledby="google-unlock-title">
+      <form class="modal-form" method="dialog">
+        <h2 id="google-unlock-title">Unlock your history</h2>
+        <p class="modal-intro" id="google-account"></p>
+        <label class="field">ASCND password<input id="google-secret" type="password" autocomplete="current-password" required /></label>
+        <p class="modal-error" role="alert" id="google-error"></p>
+        <button class="button button-primary" value="unlock">Unlock</button>
+        <button class="text-button" value="cancel" formnovalidate>Back to login</button>
       </form>
     </dialog>
 
@@ -1101,7 +1123,7 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=20"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=72"></script>
+    <script src="./app.js?v=74"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>

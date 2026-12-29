@@ -10,6 +10,7 @@ import {
   sendPasswordResetEmail,
   verifyPasswordResetCode,
   confirmPasswordReset,
+  GoogleAuthProvider, signInWithPopup, linkWithCredential,
   signInWithEmailAndPassword,
   signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
@@ -50,6 +51,7 @@ export {
   sendPasswordResetEmail,
   verifyPasswordResetCode,
   confirmPasswordReset,
+  GoogleAuthProvider, signInWithPopup, linkWithCredential,
   signInWithEmailAndPassword,
   signOut
 };
