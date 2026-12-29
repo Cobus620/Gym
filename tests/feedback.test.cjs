@@ -42,3 +42,18 @@ test("Improvements never inherit bug diagnostics",async()=>{
   assert.equal(window.file.name,"improvement.txt");
   assert.doesNotMatch(window.file.body,/sample error/);
 });
+
+test("Both feedback types use the published ASCND inbox", async()=>{
+  const {$,window,submit}=fixture();
+  $("#bug-description").value="Test &cc=unwanted@example.org";
+  for(const [button,label] of [["#report-bug","Bug report"],["#suggest-change","Improvement idea"]]){
+    $(button).onclick();
+    await submit("email");
+    const draft=new URL(window.location.href);
+    assert.equal(draft.protocol,"mailto:");
+    assert.equal(draft.pathname,"gymwebsite620@gmail.com");
+    assert.ok($("#feedback-route").textContent.includes(draft.pathname));
+    assert.ok(draft.searchParams.get("subject").includes(label));
+    assert.deepEqual([...draft.searchParams.keys()],["subject","body"]);
+  }
+});

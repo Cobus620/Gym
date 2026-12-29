@@ -5176,9 +5176,8 @@ helpCentre.addEventListener("close",()=>{
   helpCentre.querySelectorAll("details").forEach(section=>section.open=false);
 });
 
-// Public support address only. Until configured, the sender selects a recipient.
-const feedbackEmail = "";
-if (feedbackEmail) $("#feedback-route").textContent="Review the draft in your email app and send it to "+feedbackEmail+".";
+const feedbackEmail = "gymwebsite620@gmail.com";
+$("#feedback-route").textContent="Review the draft in your email app and send it to "+feedbackEmail+".";
 const feedbackDialog = $("#feedback-modal");
 const feedbackForm = $("#bug-report");
 const feedbackStatus = $("#bug-status");
