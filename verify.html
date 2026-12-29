@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0c0c11">
+<title>Verify your email · ASCND</title>
+<link rel="icon" href="./icon-192.png">
+<style>
+@font-face{font-family:Inter;src:url(./Inter.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;font:16px/1.6 Inter,system-ui,sans-serif;color:#fff;background:#09090e}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(#09090e80,#09090eeb),url('./backgrounds/Red-Clean.webp') center/cover;z-index:-1}
+main{width:min(100%,504px);padding:32px 18px;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:12px;font-size:26px;font-weight:950;font-style:italic;letter-spacing:-1px;margin-bottom:28px}
+.brand img{border-radius:12px}
+article{border:1px solid #38333c;border-top-color:#80505a;border-radius:26px;padding:clamp(24px,6vw,44px) clamp(20px,6vw,38px);background:radial-gradient(ellipse at 50% -10%,#45121f,transparent 58%),#141419;box-shadow:0 24px 64px #0009}
+svg{width:76px;height:76px;color:#ff6573;filter:drop-shadow(0 4px 14px #e5224650)}
+h1{font-size:clamp(26px,5vw,34px);letter-spacing:-.045em;margin:16px 0 12px;line-height:1.14}
+p{color:#c2bec9;margin:0 auto 24px;max-width:36ch;overflow-wrap:anywhere}
+button,.cta{display:block;width:100%;cursor:pointer;border-radius:13px;font:750 16px/1.4 Inter,system-ui,sans-serif;padding:16px;color:white;text-decoration:none;background:linear-gradient(#e72142,#bc0f30);border:1px solid #f54259;border-bottom:4px solid #850b23;box-shadow:0 6px 18px #930b3030}
+:focus-visible{outline:3px solid white;outline-offset:5px}
+button:disabled{opacity:.67;cursor:wait}
+footer{font-size:14px;margin:24px 0;color:#c3c0ca}
+footer a{color:inherit;text-underline-offset:4px}
+[hidden]{display:none!important}
+</style>
+<script src="./verify.js?v=1" defer></script>
+</head>
+<body>
+<main>
+<div class="brand"><img src="./icon-192.png" width="46" height="46" alt="">ASCND</div>
+<article>
+<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g id="mail"><rect x="8" y="19" width="64" height="44" rx="9"/><path d="m11 24 25 19q4 3 8 0l25-19"/></g>
+<g id="done" hidden style="color:#5ee3ab"><circle cx="40" cy="40" r="31"/><path d="m25 40 10 10 20-21"/></g>
+</svg>
+<div role="status" aria-live="polite"><h1 id="heading">Verify your email</h1>
+<p id="message">Confirm your email to finish setting up your ASCND account.</p></div>
+<button id="confirm" type="button" hidden>Verify email</button>
+<a id="home" class="cta" href="./">Open ASCND</a>
+<noscript>Enable JavaScript and reopen your verification email.</noscript>
+</article>
+<footer>ASCND &nbsp;·&nbsp; <a href="./privacy.html">Privacy</a> &nbsp;·&nbsp; <a href="./terms.html">Terms</a></footer>
+</main>
+</body>
+</html>
