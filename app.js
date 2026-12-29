@@ -955,8 +955,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=6", appScriptUrl).href
-  : new URL("./firebase-client.js?v=6", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=7", appScriptUrl).href
+  : new URL("./firebase-client.js?v=7", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -1457,11 +1457,15 @@ async function verifyRegistration(cloud,user,sendNow=false) {
   const dialog=$("#verify-registration"), status=$("#verification-status");
   const check=$("#verification-check"), resend=$("#verification-resend"), exit=$("#verification-exit");
   const retryKey="ascnd.verify."+user.uid;
-  let next=0;
+  const change=$("#verification-change"), address=$("#verification-new"), sendNew=$("#verification-send-new");
+  const help=$("#verification-help");
+  help.open=false;
+  address.value="";
+  let next=0, pendingEmail="";
   try { next=Number(sessionStorage.getItem(retryKey)) || 0; } catch {}
   $("#verification-address").textContent=user.email;
   $("#verification-backup").hidden=!sendNow || !$("#setup-code").textContent;
-  status.textContent="Open the link in your email, then return here. Check spam if it’s missing.";
+  status.textContent="Open your verification link, then tap I’ve verified. If you need a new link, tap Resend email.";
   dialog.oncancel=event=>event.preventDefault();
   dialog.showModal();
   return new Promise(resolve=>{
@@ -1470,10 +1474,12 @@ async function verifyRegistration(cloud,user,sendNow=false) {
       const seconds=Math.ceil((next-Date.now())/1000);
       resend.textContent=seconds>0 ? "Resend in "+seconds+"s" : "Resend email";
       resend.disabled=busy || seconds>0;
+      sendNew.disabled=resend.disabled;
+      address.disabled=busy;
       check.disabled=exit.disabled=busy;
     }
     const timer=setInterval(update,1000);
-    async function action(task){
+    async function action(task,candidate=""){
       if(busy) return;
       busy=true;
       update();
@@ -1482,10 +1488,21 @@ async function verifyRegistration(cloud,user,sendNow=false) {
         if(task==="send"){
           if(Date.now()<next) return;
           status.textContent="Sending verification link…";
-          await cloud.sendEmailVerification(user);
+          const target=candidate || pendingEmail;
+          if(target) await cloud.verifyBeforeUpdateEmail(user,target);
+          else await cloud.sendEmailVerification(user);
+          pendingEmail=target;
+          if(target){
+            $("#verification-address").textContent=target;
+            address.value="";
+            help.open=false;
+            dialog.scrollTop=0;
+          }
           next=Date.now()+60000;
           try { sessionStorage.setItem(retryKey,String(next)); } catch {}
-          status.textContent="Link sent. Open it, then come back and tap I’ve verified. Check spam too.";
+          status.textContent=target
+            ? "Check the new inbox. Open the link to change your login, then tap I’ve verified. If signed out, log in with the new address."
+            : "Firebase accepted the request. Look for a message from noreply@rise-gym-tracker.firebaseapp.com. Open the link, then tap I’ve verified.";
         } else {
           await cloud.reload(user);
           if(!user.emailVerified){
@@ -1495,16 +1512,37 @@ async function verifyRegistration(cloud,user,sendNow=false) {
           await user.getIdToken(true);
           if(cloud.auth.currentUser?.uid!==user.uid) throw Error();
           clearInterval(timer);
+          change.onsubmit=null;
+          address.value="";
           check.onclick=resend.onclick=exit.onclick=null;
           dialog.close();
           resolve();
         }
       } catch(error) {
-        status.textContent=error?.code==="auth/too-many-requests" ? "Too many attempts. Wait a few minutes before trying again."
+        const messages={
+          "auth/too-many-requests":"Too many requests. Wait a few minutes before trying again.",
+          "auth/quota-exceeded":"The email service has reached its limit. Please try again later.",
+          "auth/network-request-failed":"Check your connection and try again.",
+          "auth/email-already-in-use":"That address is unavailable. Use another address or sign in separately.",
+          "auth/invalid-email":"Check the spelling of your email address.",
+          "auth/requires-recent-login":"Sign out and log in again before changing your address.",
+          "auth/user-token-expired":"Sign in again. If you verified another address, use it with your existing password."
+        };
+        status.textContent=messages[error?.code] ? messages[error.code]
           : task==="send" ? "Email couldn’t be sent. Check your connection and tap Resend email."
           : "Couldn’t check verification. Reconnect and try again or return to login.";
       } finally { busy=false; update(); }
     }
+    change.onsubmit=event=>{
+      event.preventDefault();
+      if(busy || Date.now()<next) return;
+      const candidate=address.value.trim();
+      if(!candidate || candidate.toLowerCase()===user.email.toLowerCase()){
+        status.textContent="Enter a different email address or use Resend email.";
+        return;
+      }
+      return action("send",candidate);
+    };
     check.onclick=()=>action("check");
     resend.onclick=()=>action("send");
     exit.onclick=async()=>{

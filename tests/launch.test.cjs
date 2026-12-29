@@ -71,3 +71,33 @@ test("only fill label gaps from a matching serving with a known basis",()=>{
   p.nutriments.proteins_serving=8;
   assert.deepEqual(B.product(p).base,[null,8,4,null]);
 });
+
+test("a replacement inbox still requires Firebase verification on the original account",async()=>{
+  const app=read("app.js"), controls={};
+  const $=id=>controls[id]??={showModal(){this.open=true},close(){this.open=false}};
+  const user={uid:"fixture",email:"initial@example.invalid",emailVerified:false,getIdToken:async()=>{}};
+  const requested=[];
+  let time=1,confirmed=false;
+  const cloud={auth:{currentUser:user},verifyBeforeUpdateEmail:async(u,email)=>{
+    assert.equal(u,user);
+    requested.push(email);
+  },reload:async u=>{if(confirmed){u.email=requested.at(-1);u.emailVerified=true;}}};
+  const gate=vm.runInNewContext(app.slice(app.indexOf("async function verifyRegistration"),app.indexOf("// If Firebase registration"))+"verifyRegistration",{$,Date:{now:()=>time},setInterval:()=>1,clearInterval(){}});
+  const pending=gate(cloud,user);
+  $("#verification-new").value="second@example.invalid";
+  await $("#verification-change").onsubmit({preventDefault(){}});
+  assert.equal(user.email,"initial@example.invalid");
+  assert.equal($("#verification-address").textContent,"second@example.invalid");
+  await $("#verification-check").onclick();
+  assert.equal($("#verify-registration").open,true);
+  await $("#verification-resend").onclick();
+  assert.equal(requested.length,1);
+  time+=60001;
+  await $("#verification-resend").onclick();
+  assert.deepEqual(requested,["second@example.invalid","second@example.invalid"]);
+  confirmed=true;
+  await $("#verification-check").onclick();
+  await pending;
+  assert.equal($("#verify-registration").open,false);
+  assert.equal(user.uid,"fixture");
+});
