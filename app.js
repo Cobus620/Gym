@@ -2094,7 +2094,7 @@ function showAuthModal(mode) {
   $("#auth-description").hidden = !migrating;
   $("#auth-description").textContent = migrating ? "Add an email and password to encrypt and sync your existing ASCND data." : "";
   $("#auth-submit-label").textContent = migrating ? "Secure and continue" : "Log in";
-  $("#google-login").hidden = migrating;
+  $("#google-login").hidden = true;
   // Load the SDK before a click so the account chooser can open promptly.
   if (!migrating && navigator.onLine) cloudClient().catch(() => {});
   $("#auth-create-account").hidden = migrating;
