@@ -3,7 +3,7 @@
 function emailAction(url){
   const params=url.searchParams.has("mode") ? url.searchParams : new URLSearchParams(url.hash.slice(1));
   const code=params.get("oobCode"), mode=params.get("mode");
-  if(!mode && !code) return {preview:true};
+  if(!mode && !code) return url.searchParams.get("return")==="1" ? {returning:true} : {preview:true};
   if(!code || !/^[a-zA-Z0-9_-]{1,4096}$/.test(code)) return {};
   if(mode==="verifyEmail" || mode==="verifyAndChangeEmail") return {mode,code};
   if(!["resetPassword","recoverEmail","revertSecondFactorAddition","signIn"].includes(mode)) return {};
@@ -62,7 +62,11 @@ async function showVerification(action,loadClient){
         });
     }catch(error){failed(error);}
   }
-  if(action.preview){
+  if(action.returning){
+    // A continue URL alone is not proof of verification. Sign-up reloads
+    // the authenticated Firebase user before it can unlock the account.
+    show("Back to ASCND","Return to the app where you signed up and tap I’ve verified. If you closed it, sign in with your email and password.");
+  }else if(action.preview){
     show("Verify your email","Open the link in your ASCND email to confirm your address. If you need a new link, sign in and tap Resend email.");
   }else if(action.code || action.target){
     show("Checking your link…","This usually takes a moment.");

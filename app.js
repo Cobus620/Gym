@@ -955,8 +955,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=7", appScriptUrl).href
-  : new URL("./firebase-client.js?v=7", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=8", appScriptUrl).href
+  : new URL("./firebase-client.js?v=8", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -1454,12 +1454,15 @@ function persistAccounts() {
 // until verification succeeds, so an interrupted sign-up resumes via login.
 async function verifyRegistration(cloud,user,sendNow=false) {
   if (user.emailVerified) return;
+  // Enable only after deploying ascndVerifyEmail with a verified sending domain.
+  const brandedEmail=false;
   const dialog=$("#verify-registration"), status=$("#verification-status");
   const check=$("#verification-check"), resend=$("#verification-resend"), exit=$("#verification-exit");
   const retryKey="ascnd.verify."+user.uid;
   const change=$("#verification-change"), address=$("#verification-new"), sendNew=$("#verification-send-new");
   const help=$("#verification-help");
   help.open=false;
+  $("#verification-sender").textContent=brandedEmail ? "Verify your ASCND email address" : "noreply@rise-gym-tracker.firebaseapp.com";
   address.value="";
   let next=0, pendingEmail="";
   try { next=Number(sessionStorage.getItem(retryKey)) || 0; } catch {}
@@ -1489,8 +1492,24 @@ async function verifyRegistration(cloud,user,sendNow=false) {
           if(Date.now()<next) return;
           status.textContent="Sending verification link…";
           const target=candidate || pendingEmail;
-          if(target) await cloud.verifyBeforeUpdateEmail(user,target);
-          else await cloud.sendEmailVerification(user);
+          const settings={url:"https://cobus620.github.io/Gym/verify.html?return=1",handleCodeInApp:false};
+          async function standardEmail(){
+            const send=options=>target ? cloud.verifyBeforeUpdateEmail(user,target,options) : cloud.sendEmailVerification(user,options);
+            try { await send(settings); }
+            catch(error){
+              if(!["auth/unauthorized-continue-uri","auth/invalid-continue-uri"].includes(error?.code)) throw error;
+              await send();
+            }
+          }
+          if(target) await standardEmail();
+          else if(brandedEmail){
+            const response=await fetch("https://us-central1-rise-gym-tracker.cloudfunctions.net/ascndVerifyEmail",{
+              method:"POST",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",
+              signal:AbortSignal.timeout(15000),headers:{Authorization:"Bearer "+await user.getIdToken()}
+            });
+            if(response.status===429) throw {code:"auth/too-many-requests"};
+            if(!response.ok) throw Error("Verification unavailable");
+          } else await standardEmail();
           pendingEmail=target;
           if(target){
             $("#verification-address").textContent=target;
@@ -1502,7 +1521,8 @@ async function verifyRegistration(cloud,user,sendNow=false) {
           try { sessionStorage.setItem(retryKey,String(next)); } catch {}
           status.textContent=target
             ? "Check the new inbox. Open the link to change your login, then tap I’ve verified. If signed out, log in with the new address."
-            : "Firebase accepted the request. Look for a message from noreply@rise-gym-tracker.firebaseapp.com. Open the link, then tap I’ve verified.";
+            : brandedEmail ? "Tap Verify email in the ASCND message and confirm on the page. Then return here and tap I’ve verified."
+            : "Check for a message from noreply@rise-gym-tracker.firebaseapp.com. Follow the link, confirm your email, then return here and tap I’ve verified.";
         } else {
           await cloud.reload(user);
           if(!user.emailVerified){
@@ -5639,7 +5659,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   const nextProfile = {
     ...oldProfile,
     ...(creatingAccount ? {verifyEmail:true,policyAcceptance:{
-      termsVersion:"2026-12-28-test",risksAcknowledged:true,privacyVersion:"2026-12-28-recovery-test",acceptedAt:new Date().toISOString()
+      termsVersion:"2026-12-28-test",risksAcknowledged:true,privacyVersion:"2026-12-29-verification-test",acceptedAt:new Date().toISOString()
     }} : {}),
     age: Number(formData.get("age")),
     gender: formData.get("gender"),

@@ -33,3 +33,15 @@ exports.ascndResetMail=onDocumentCreated({...options,document:"ascndResetMail/{j
     console.error("ASCND reset mail delivery failed. Check mail configuration and service health.");
   }
 });
+
+const {sendVerification}=require("./verification");
+exports.ascndVerifyEmail=onRequest({...options,secrets:[apiKey],cors:["https://cobus620.github.io"]},async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  if(req.method!=="POST") return res.sendStatus(405);
+  const token=req.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  if(!token) return res.sendStatus(401);
+  try {
+    const status=await sendVerification({token,ip:req.ip || "unknown",auth:getAuth(),db:getFirestore(),from:sender.value(),key:apiKey.value()});
+    return res.sendStatus(status);
+  } catch { return res.sendStatus(503); }
+});

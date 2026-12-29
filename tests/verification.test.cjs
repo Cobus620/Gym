@@ -47,3 +47,36 @@ test("reset and recovery use only the original Firebase handler and configured k
     assert.equal(location.to,"https://rise-gym-tracker.firebaseapp.com/__/auth/action?mode="+mode+"&oobCode=test&apiKey=from-config");
   }
 });
+
+const {sendVerification,verificationEmail}=require("../functions/verification");
+test("branded template has a single button with the code in the URL fragment and a plain text fallback",()=>{
+  const mail=verificationEmail("https://example.invalid/?mode=verifyEmail&oobCode=Test123&continueUrl=untrusted");
+  assert.match(mail.html,/href="https:\/\/cobus620.github.io\/Gym\/verify.html#mode=verifyEmail&amp;oobCode=Test123"/);
+  assert.equal(mail.html.match(/href=/g).length,1);
+  assert.match(mail.html,/>Verify email<\/a>/);
+  assert.doesNotMatch(mail.html,/untrusted/);
+  assert.match(mail.text,/verify.html#mode=verifyEmail&oobCode=Test123/);
+  assert.throws(()=>verificationEmail("https://example.invalid/?mode=resetPassword&oobCode=Test123"));
+});
+test("only signed-in unverified recipients can request mail, with a cooldown",async()=>{
+  const dbRows=new Map(),sent=[];
+  const db={collection:()=>({doc:id=>id}),runTransaction:fn=>fn({get:async ref=>({data:()=>dbRows.get(ref)}),set:(ref,value)=>dbRows.set(ref,value)})};
+  const user={email:"owner@example.invalid",uid:"example",emailVerified:false};
+  const auth={verifyIdToken:async token=>{if(token!=="valid")throw Error();return user;},getUser:async()=>user,
+    generateEmailVerificationLink:async()=>"https://example.invalid/?mode=verifyEmail&oobCode=Test123"};
+  const options={db,auth,ip:"fixture",key:"sample",from:"app@example.invalid",send:async(url,opts)=>{sent.push(JSON.parse(opts.body));return {ok:true};}};
+  assert.equal(await sendVerification({...options,token:"invalid"}),401);
+  options.token="valid";
+  assert.equal(await sendVerification(options),202);
+  assert.equal(await sendVerification(options),429);
+  user.emailVerified=true;
+  assert.equal(await sendVerification(options),403);
+  assert.equal(sent.length,1);
+  assert.deepEqual(sent[0].to,["owner@example.invalid"]);
+});
+test("a return URL cannot serve as proof of verification",async()=>{
+  const {run,nodes}=fixture();
+  await run("?return=1");
+  assert.equal(nodes.heading.textContent,"Back to ASCND");
+  assert.equal(nodes.confirm.hidden,true);
+});
