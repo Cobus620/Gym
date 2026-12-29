@@ -21,7 +21,7 @@ test("Card prioritises loaded bests, distinguishes estimated records and skips z
 });
 
 test("Card uses a fixed public address and cached assets",()=>{
-  assert.equal(appURL,"https://cobus620.github.io/Gym/");
+  assert.equal(appURL,"https://ascndgym.web.app/");
   assert.equal(codes[appURL].length,29);
   for(const line of codes[appURL]) assert.match(line,/^[01]{29}$/);
   const shell=read("service-worker.js");

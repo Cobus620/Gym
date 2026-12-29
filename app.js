@@ -1492,7 +1492,7 @@ async function verifyRegistration(cloud,user,sendNow=false) {
           if(Date.now()<next) return;
           status.textContent="Sending verification link…";
           const target=candidate || pendingEmail;
-          const site = ["https://rise-gym-tracker.web.app", "https://rise-gym-tracker.firebaseapp.com"].includes(location.origin) ? location.origin + "/" : "https://cobus620.github.io/Gym/";
+          const site = ["https://ascndgym.web.app", "https://ascndgym.firebaseapp.com", "https://rise-gym-tracker.web.app", "https://rise-gym-tracker.firebaseapp.com"].includes(location.origin) ? location.origin + "/" : "https://cobus620.github.io/Gym/";
           const settings={url:site+"verify.html?return=1",handleCodeInApp:false};
           async function standardEmail(){
             const send=options=>target ? cloud.verifyBeforeUpdateEmail(user,target,options) : cloud.sendEmailVerification(user,options);
