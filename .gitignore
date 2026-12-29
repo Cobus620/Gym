@@ -1,0 +1,8 @@
+/dist/
+/.firebase/
+firebase-debug*.log
+node_modules/
+.env
+.env.*
+.secret.local
+*firebase-adminsdk*.json

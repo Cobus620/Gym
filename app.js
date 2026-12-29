@@ -1431,7 +1431,7 @@ function firebaseErrorMessage(error) {
     "auth/invalid-email": "Enter a valid email address.",
     "auth/network-request-failed": "Could not connect to Firebase. Check your internet connection and try again.",
     "auth/too-many-requests": "Too many attempts. Wait a little while, then try again.",
-    "auth/unauthorized-domain": "This website is not authorized in Firebase Authentication. Add cobus620.github.io to the authorized domains.",
+    "auth/unauthorized-domain": "This website is not authorized in Firebase Authentication. Add this site to the authorized domains.",
     "auth/weak-password": "Choose a stronger password with at least 8 characters.",
     "permission-denied": "Firebase denied access to the account data. Check the Firestore security rules and authorized domain.",
     "unavailable": "The cloud database is temporarily unavailable. Check your connection and try again."
@@ -1492,7 +1492,8 @@ async function verifyRegistration(cloud,user,sendNow=false) {
           if(Date.now()<next) return;
           status.textContent="Sending verification link…";
           const target=candidate || pendingEmail;
-          const settings={url:"https://cobus620.github.io/Gym/verify.html?return=1",handleCodeInApp:false};
+          const site = ["https://rise-gym-tracker.web.app", "https://rise-gym-tracker.firebaseapp.com"].includes(location.origin) ? location.origin + "/" : "https://cobus620.github.io/Gym/";
+          const settings={url:site+"verify.html?return=1",handleCodeInApp:false};
           async function standardEmail(){
             const send=options=>target ? cloud.verifyBeforeUpdateEmail(user,target,options) : cloud.sendEmailVerification(user,options);
             try { await send(settings); }
