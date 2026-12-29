@@ -4327,7 +4327,7 @@ const TOUR_STEPS = [
   ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
   ["progress", "#muscle-map .mm-map", "See what you’ve trained", "Select a muscle to see its level. Under Charts, tap a result or use the arrows to compare personal bests."],
   ["nutrition", "#n-wheel", "Track your meals", "Find foods under Recent or Favourites, scan a barcode or log a recipe. Select a ring to see its total."],
-  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. My profile also has the Help centre and tutorial replay."],
+  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. In My profile, choose Bugs & improvements to share feedback."],
   ["overview", "#log-selected-day", "Log a workout", "Choose an exercise, enter the set details and tap +. Edit individual sets or repeat the last one, then tap Log session."]
 ];
 
@@ -5173,24 +5173,74 @@ const helpCentre=$("#help-centre");
 $("#open-help").onclick=()=>{ helpCentre.showModal(); helpCentre.scrollTop=0; };
 $("#help-close").onclick=()=>helpCentre.close();
 helpCentre.addEventListener("close",()=>{
-  $("#bug-report").reset();
-  $("#bug-status").textContent="";
   helpCentre.querySelectorAll("details").forEach(section=>section.open=false);
 });
-$("#bug-report").onsubmit=event=>{
+
+// Public support address only. Until configured, the sender selects a recipient.
+const feedbackEmail = "";
+if (feedbackEmail) $("#feedback-route").textContent="Review the draft in your email app and send it to "+feedbackEmail+".";
+const feedbackDialog = $("#feedback-modal");
+const feedbackForm = $("#bug-report");
+const feedbackStatus = $("#bug-status");
+const feedbackMessage = $("#bug-description");
+function feedbackType(idea) {
+  $("#report-bug").setAttribute("aria-pressed",String(!idea));
+  $("#suggest-change").setAttribute("aria-pressed",String(idea));
+  $("#feedback-prompt").textContent=idea ? "What would you improve?" : "What went wrong?";
+  feedbackMessage.placeholder=idea ? "Describe your idea and how it would help you." : "What did you try? What happened instead?";
+  $("#diagnostic-choice").hidden=idea;
+  $("#bug-technical").checked=false;
+  feedbackStatus.textContent="";
+}
+$("#open-feedback").onclick=$("#help-feedback").onclick=()=>{
+  if (helpCentre.open) helpCentre.close();
+  feedbackDialog.showModal();
+  feedbackDialog.scrollTop=0;
+};
+$("#feedback-close").onclick=()=>feedbackDialog.close();
+feedbackDialog.addEventListener("close",()=>{
+  feedbackForm.reset();
+  feedbackType(false);
+});
+$("#report-bug").onclick=()=>feedbackType(false);
+$("#suggest-change").onclick=()=>feedbackType(true);
+feedbackForm.oninput=()=>feedbackStatus.textContent="";
+feedbackForm.onsubmit=async event=>{
   event.preventDefault();
-  const description=$("#bug-description").value.trim();
+  const description=feedbackMessage.value.trim();
   if (!description) {
-    $("#bug-status").textContent="Please describe the issue.";
-    $("#bug-description").focus();
+    feedbackStatus.textContent="Please describe the issue or idea.";
+    feedbackMessage.focus();
     return;
   }
-  const lines=["ASCND · Bug report",localDate(new Date()),$("#bug-area").value,"",description];
-  if ($("#bug-technical").checked) {
+  const idea=$("#suggest-change").getAttribute("aria-pressed")==="true";
+  const subject="ASCND · "+(idea ? "Improvement idea" : "Bug report")+" · "+$("#bug-area").value;
+  const lines=[subject,localDate(new Date()),"",description];
+  if (!idea && $("#bug-technical").checked) {
     lines.push("","Device diagnostics",JSON.stringify(globalThis.ascndDiagnostics?.report() || [],null,2));
   }
-  downloadFile("bug-report.txt",lines.join("\n"));
-  $("#bug-status").textContent="Report prepared. Review the downloaded file before sharing it privately.";
+  const body=lines.join("\n");
+  if (event.submitter?.id==="feedback-download") {
+    downloadFile(idea ? "improvement.txt" : "bug-report.txt",body);
+    feedbackStatus.textContent="File prepared. Review it before sharing. Nothing was sent.";
+    return;
+  }
+  if (event.submitter?.id==="feedback-copy") {
+    try {
+      await navigator.clipboard.writeText(body);
+      feedbackStatus.textContent="Copied. Paste into a private message or email to share it.";
+    } catch {
+      feedbackStatus.textContent="Copy unavailable. Download the text file instead.";
+    }
+    return;
+  }
+  const draft="mailto:"+feedbackEmail+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+  if (draft.length>1900) {
+    feedbackStatus.textContent="This report is too long for an email link. Copy it or attach the downloaded file to your email.";
+    return;
+  }
+  feedbackStatus.textContent="Review and send in your email app. If it didn’t open, copy or download the report.";
+  window.location.href=draft;
 };
 
 function showDiagnostics(){

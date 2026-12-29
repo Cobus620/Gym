@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="styles.css?v=45" />
-    <link rel="stylesheet" href="finish.css?v=6" />
+    <link rel="stylesheet" href="finish.css?v=7" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -610,7 +610,8 @@
               <button id="manage-recovery" class="button button-secondary full-button" type="button">Password &amp; recovery</button>
               <button type="button" id="data-settings" class="button button-secondary full-button">Data &amp; privacy</button>
               <h3 class="settings-label">Help &amp; support</h3>
-              <button id="open-help" type="button" class="button button-secondary full-button">Help centre &amp; report a bug</button>
+              <button id="open-help" type="button" class="button button-secondary full-button">Help centre</button>
+              <button id="open-feedback" type="button" class="button button-secondary full-button">Bugs &amp; improvements</button>
               <button id="replay-tour" class="button button-secondary full-button" type="button">Replay tutorial</button>
               <h3 class="settings-label">Device &amp; account</h3>
               <p id="offline-access" role="status"></p>
@@ -835,16 +836,42 @@
         <details class="fold"><summary>Can I use ASCND offline?</summary><p>On a private device, choose Keep me logged in when signing in online. Let the app finish installing. Reconnect to sync before switching devices. New accounts, email resets and online barcode lookups require internet access.</p></details>
         <details class="fold"><summary>How do I protect my history?</summary><p>Keep your recovery code private. An email reset alone might not unlock your history on a different device. Before clearing site data, check sync and download an encrypted backup in My profile → Data &amp; privacy.</p></details>
         <details class="fold"><summary>About ASCND</summary><p>ASCND brings workout logs, meals, personal bests and training history together. Open Progress to see how your rank is calculated.</p><p><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a></p></details>
-        <form id="bug-report">
-          <h3>Report a bug</h3>
-          <p>Download a report, review it and share it privately with the person who invited you. Nothing is sent automatically. Leave out passwords, recovery codes, personal and health details.</p>
-          <label class="field">Where did it happen?<select id="bug-area"><option>Overview</option><option>Workout log</option><option>Nutrition</option><option>Progress</option><option>Account</option><option>Other</option></select></label>
-          <label class="field">What did you do and what went wrong?<textarea id="bug-description" required maxlength="1500" rows="4" autocomplete="off"></textarea></label>
-          <label class="remember-device"><input type="checkbox" id="bug-technical"> Include device error diagnostics</label>
-          <button class="button button-primary full-button" type="submit">Download bug report</button>
-          <p role="status" id="bug-status"></p>
-        </form>
+        <button id="help-feedback" type="button" class="button button-secondary full-button">Bugs &amp; improvements</button>
       </div>
+    </dialog>
+
+    <dialog class="modal" id="feedback-modal" aria-labelledby="feedback-heading">
+      <form class="modal-form" id="bug-report">
+        <div class="modal-top">
+          <h2 id="feedback-heading">Feedback</h2>
+          <button type="button" class="icon-button" id="feedback-close" aria-label="Close feedback">×</button>
+        </div>
+        <div class="feedback-types" role="group" aria-label="Feedback type">
+          <button type="button" id="report-bug" aria-pressed="true">Report a bug</button>
+          <button type="button" id="suggest-change" aria-pressed="false">Suggest an improvement</button>
+        </div>
+        <label class="field">App section
+          <select id="bug-area">
+            <option>Overview</option><option>Workout log</option><option>Calendar</option>
+            <option>Nutrition</option><option>Barcode scanner</option><option>Progress</option>
+            <option>Level Up</option><option>Saved sessions</option><option>Goals</option>
+            <option>Shop</option><option>Timer</option><option>Friends</option>
+            <option>My profile</option><option>Account</option><option>Other</option>
+          </select>
+        </label>
+        <label class="field"><span id="feedback-prompt">What went wrong?</span>
+          <textarea id="bug-description" required maxlength="1500" rows="4" autocomplete="off" aria-describedby="feedback-note" placeholder="What did you try? What happened instead?"></textarea>
+        </label>
+        <label class="remember-device" id="diagnostic-choice"><input type="checkbox" id="bug-technical"> Include device error diagnostics</label>
+        <p id="feedback-note">Leave out passwords, recovery codes, personal details and health information.</p>
+        <p id="feedback-route">Choose the person who invited you as the recipient. ASCND has no support inbox yet. Nothing is sent automatically.</p>
+        <div id="feedback-actions">
+          <button type="submit" class="button button-primary full-button" id="feedback-email">Open email draft</button>
+          <button type="submit" class="button button-secondary full-button" id="feedback-copy">Copy feedback</button>
+          <button type="submit" class="text-button" id="feedback-download">Download text file</button>
+        </div>
+        <p role="status" id="bug-status"></p>
+      </form>
     </dialog>
 
     <dialog class="modal" id="privacy-modal" aria-labelledby="privacy-title">
@@ -1074,7 +1101,7 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=20"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=70"></script>
+    <script src="./app.js?v=71"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>
