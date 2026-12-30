@@ -13,9 +13,6 @@ def read(url, **params):
     response.raise_for_status()
     return response.json()
 if sys.argv[1] == 'check':
-    provider=read('https://identitytoolkit.googleapis.com/admin/v2/projects/'+project+'/defaultSupportedIdpConfigs/google.com',fields='enabled')
-    if not provider.get('enabled'):
-        sys.exit('Google sign-in must be enabled in Firebase Authentication')
     release = read(api+'/releases/cloud.firestore')
     code = read('https://firebaserules.googleapis.com/v1/'+release['rulesetName'])['source']['files']
     if len(code)!=1 or code[0]['content'].strip() != Path(sys.argv[2]).read_text().strip():

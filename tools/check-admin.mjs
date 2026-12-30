@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 if(!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Emulator required');
 const env=await initializeTestEnvironment({projectId:'demo-ascnd',firestore:{rules:readFileSync('firestore.rules','utf8')}});
 try {
-  const account=(id,provider='google.com',verified=true)=>env.authenticatedContext(id,{
+  const account=(id,provider='password',verified=true)=>env.authenticatedContext(id,{
     email:id+'@example.org',email_verified:verified,firebase:{sign_in_provider:provider}
   }).firestore();
   const owner=account('owner'), user=account('member','password'), other=account('other');
@@ -17,7 +17,7 @@ try {
   const entry={email:'member@example.org',verified:true,seen:serverTimestamp()};
   await assertFails(setDoc(ref(user,'directory'),{...entry,email:'other@example.org'}));
   await assertSucceeds(setDoc(ref(user,'directory'),entry));
-  for(const db of [user,other,account('owner','password'),account('owner','google.com',false),env.unauthenticatedContext().firestore()]){
+  for(const db of [user,other,account('owner','google.com'),account('owner','password',false),env.unauthenticatedContext().firestore()]){
     await assertFails(getDocs(collection(db,'directory')));
     await assertFails(setDoc(ref(db,'bans'),ban));
   }

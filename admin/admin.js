@@ -1,12 +1,12 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import {initializeAuth,browserPopupRedirectResolver} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {initializeAuth} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {getFirestore} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import {firebaseConfig,GoogleAuthProvider,inMemoryPersistence,signInWithPopup,signOut,
+import {firebaseConfig,inMemoryPersistence,signInWithEmailAndPassword,signOut,
   getDocsFromServer,collection,doc,runTransaction,serverTimestamp} from "../firebase-client.js?v=10";
 
 // Isolate administrator credentials from the remembered workout account.
 const app = initializeApp(firebaseConfig,"ascnd-admin");
-const auth = initializeAuth(app,{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver});
+const auth = initializeAuth(app,{persistence:inMemoryPersistence});
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const status = message => $("status").textContent = message;
@@ -111,22 +111,27 @@ async function refresh(note="") {
     status(note+(e.code==="permission-denied"?" Owner access required.":" Unable to refresh. Connect and sign in again."));
   } finally { $("refresh").disabled=false; }
 }
-$("login").onclick=async()=>{
+$("signin").onsubmit=async event=>{
+  event.preventDefault();
+  if($("login").disabled)return;
   $("login").disabled=true;
+  status("Signing in…");
   try {
-    const google=new GoogleAuthProvider();
-    google.setCustomParameters({prompt:"select_account"});
-    await signInWithPopup(auth,google);
+    const {user}=await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
+    if(!user.emailVerified){
+      await clear();
+      status("Verify your email in ASCND before signing in.");
+      return;
+    }
+    $("email").value="";
     await refresh();
   } catch(e) {
-    const errors={
-      "auth/operation-not-allowed":"Enable Google sign-in in Firebase Authentication.",
-      "auth/unauthorized-domain":"This domain is not authorized for Google sign-in.",
-      "auth/popup-closed-by-user":"Sign-in cancelled."
-    };
-    status(errors[e.code]||"Sign-in incomplete. Allow pop-ups and try again.");
+    status(e.code==="auth/too-many-requests"?"Too many attempts. Try again later.":
+      e.code==="auth/network-request-failed"?"Connection lost. Try again.":"Sign-in failed. Check your ASCND email and password.");
+  } finally {
+    $("password").value="";
+    $("login").disabled=false;
   }
-  finally {$("login").disabled=false;}
 };
 $("logout").onclick=async()=>{await clear();status("Signed out.")};
 $("refresh").onclick=()=>refresh();

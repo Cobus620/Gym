@@ -10,8 +10,12 @@
 <section id="gate">
 <svg width="62" height="68" viewBox="0 0 62 68" fill="none" stroke="#ff634f" stroke-width="3" aria-hidden="true"><path d="M31 3L58 13V30Q57 51 31 65Q5 51 4 30V13Z"/><path d="M17 42L31 19L45 42M25 42L31 32L37 42"/></svg>
 <h1>Admin sign-in</h1><p>Manage ASCND membership and account access.</p>
-<button class="primary" id="login" disabled>Continue with Google</button></section>
-<p id="status" role="status">Connecting to ASCND…</p>
+<form id="signin">
+<label>Email<input id="email" type="email" autocomplete="username" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" id="login" disabled>Sign in</button></form>
+<a href="../">Open ASCND to reset your password</a></section>
+<p id="status" role="status">Connecting to ASCND… If this takes a while, check your connection and reload.</p>
 <section id="panel" hidden>
 <div class="line"><h1>Members</h1><button id="refresh">Refresh</button></div>
 <div id="stats"></div>

@@ -27,3 +27,9 @@ dialog{width:min(460px,94%);padding:26px}dialog::backdrop{background:#000a}
 textarea{width:100%;resize:vertical;margin-top:10px}
 b,small,p{overflow-wrap:anywhere}h2{margin-top:0}
 @media(max-width:660px){#stats{grid-template-columns:1fr 1fr}article{padding:14px}.row{flex-wrap:wrap}.row div{flex-basis:100%}.tools{flex-wrap:wrap}input{flex-basis:100%}header{gap:7px}button{padding:10px}small{font-size:13px}}
+
+#gate{margin-top:6vh}
+#signin{text-align:left;display:grid;gap:12px;margin:24px auto 18px;max-width:360px}
+#signin input{display:block;width:100%;margin-top:6px}
+#signin button{margin-top:6px}
+a{color:#ffd1cb;font-size:14px}
