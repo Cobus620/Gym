@@ -66,6 +66,12 @@ const RiseBarcode = (() => {
       brand:String(p.brands || "").trim().slice(0,64),
       unit:["g","ml"].includes(unit) ? unit : "",
       serving:size && size<=10000 && ["g","ml"].includes(unit) ? size : 100,
+      // Open Food Facts normalises these nutrients to grams per 100 g/ml.
+      // Vitamin A may use a different equivalence basis, so leave RAE for label entry.
+      extra:["fiber","calcium","iron","magnesium","potassium",null,"vitamin-c","vitamin-d","vitamin-b12"].map((key,i)=>{
+        const v=key ? number(n[key+"_100g"]) : null;
+        return v===null ? null : Math.round(v*(i===0?1:i>=7?1e6:1e3)*1e5)/1e5;
+      }),
       base
     };
   }

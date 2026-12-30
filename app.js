@@ -3753,7 +3753,7 @@ function renderProfile(rank = getProgress()) {
   $("#member-since").textContent = formatDate(profile.createdAt || localDate(new Date()), { month: "short", year: "numeric" });
   $("#profile-height").textContent = String(profile.height);
   $("#profile-nutrition").textContent = profile.age ? [profile.gender, profile.age + " years",
-    NutritionModel.activities[profile.activity]?.[0],profile.age >= 18 ? "Nutrition goal · " + (profile.goal || "maintain") : ""].filter(Boolean).join(" · ")
+    NutritionModel.routine(profile) ? "Weekly routine · "+NutritionModel.sports[profile.routine.sport][0] : NutritionModel.activities[profile.activity]?.[0],profile.age >= 18 ? "Nutrition goal · " + (profile.goal || "maintain") : ""].filter(Boolean).join(" · ")
     : "Edit profile to complete your nutrition details.";
   $("#profile-start-weight").textContent = Number(profile.weight).toFixed(Number(profile.weight) % 1 ? 1 : 0);
   $("#profile-rank").textContent = rank.current.name;
@@ -4343,7 +4343,7 @@ const TOUR_STEPS = [
   ["overview", "#home-calendar", "Pick a training day", "Select a date to see its workouts and meals. Choose tomorrow to plan a workout or a rest day."],
   ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
   ["progress", "#muscle-map .mm-map", "See what you’ve trained", "Select a muscle to see its level. Under Charts, tap a result or use the arrows to compare personal bests."],
-  ["nutrition", "#n-wheel", "Track your meals", "Find foods under Recent or Favourites, scan a barcode or log a recipe. Select a ring to see its total."],
+  ["nutrition", "#n-wheel", "Track your meals", "Log a food or scan a label. Below the wheel, set your weekly routine and check the separate nutrient bars. Partial totals have missing food data."],
   ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. In My profile, choose Bugs & improvements to share feedback."],
   ["overview", "#log-selected-day", "Log a workout", "Choose an exercise, enter the set details and tap +. Edit individual sets or repeat the last one, then tap Log session."]
 ];

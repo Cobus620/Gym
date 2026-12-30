@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="styles.css?v=45" />
-    <link rel="stylesheet" href="finish.css?v=7" />
+    <link rel="stylesheet" href="finish.css?v=8" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -337,7 +337,7 @@
             </div>
           </div>
           <details class="section-menu"><summary>Nutrition shortcuts</summary><nav class="phone-jumps" aria-label="Nutrition sections">
-            <button data-jump="#n-picker">Log food</button><button data-jump="#n-recipes">Recipes</button>
+            <button data-jump="#n-picker">Log food</button><button data-jump="#n-micros">Nutrient bars</button><button data-jump="#n-recipes">Recipes</button>
             <button data-jump="#n-meals-title">Meals</button><button data-jump="#nutrition-view .calendar-panel">Calendar</button>
           </nav></details>
           <div class="n-stack">
@@ -350,6 +350,22 @@
                 <div><div id="n-summary"></div><div id="n-detail" aria-live="polite"></div></div>
               </div>
               <div id="n-note"></div>
+              <details id="n-routine" class="n-extra">
+                <summary>Training &amp; daily activity</summary>
+                <form id="n-routine-form">
+                  <p id="n-range"></p>
+                  <label class="remember-device"><input id="n-use-routine" type="checkbox">Use my weekly routine instead of my profile activity level</label>
+                  <div id="n-routine-fields" class="n-grid" hidden>
+                    <label class="field">Outside workouts<select id="n-daily"><option value="0">Mostly sitting</option><option value="1">Some walking or standing</option><option value="2">On my feet most of the day</option><option value="3">Heavy physical work</option></select></label>
+                    <label class="field">Main training<select id="n-sport"></select></label>
+                    <label class="field">Training days per week<input id="n-training-days" type="number" min="0" max="7" step="1" required></label>
+                    <label class="field">Minutes per training day<input id="n-duration" type="number" min="1" max="300" step="1" required></label>
+                    <label class="field">Average effort, including rests<select id="n-effort"><option value="0">Light · easy conversation</option><option value="1">Moderate · talking takes effort</option><option value="2">Hard · a few words at a time</option></select></label>
+                  </div>
+                  <p id="n-routine-preview" role="status"></p>
+                  <button class="button button-secondary" id="n-save-routine">Save routine</button>
+                </form>
+              </details>
               <details id="n-plan">
                 <summary>Adjust daily targets</summary>
                 <form id="n-target-form">
@@ -368,6 +384,16 @@
                   <p id="n-preview" role="status"></p>
                   <div class="n-line"><button class="button button-primary" id="n-apply">Apply from today</button><button type="button" class="n-link" data-n="auto">Use estimates</button></div>
                 </form>
+              </details>
+            </section>
+            <section class="panel" id="n-micros">
+              <div class="n-head"><h2>Fibre, vitamins &amp; minerals</h2></div>
+              <p id="n-coverage" aria-live="polite"></p>
+              <div id="n-bars"></div>
+              <details class="n-extra"><summary>How to read these bars</summary>
+                <p>Bars compare logged amounts with daily reference values for your current age and gender. Look at your usual pattern over time. Individual needs vary, especially during pregnancy or breastfeeding.</p>
+                <p>Partial totals include only foods with known values. A dash means no data. Brand labels, cooking and portion sizes can vary. Add missing values from a label when saving a food.</p>
+                <p>Sources include <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> (SR Legacy) and <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables.html" target="_blank" rel="noopener">Health Canada dietary reference tables</a>. These bars do not affect the calendar or XP.</p>
               </details>
             </section>
             <section class="panel" id="n-recipes" style="overflow-wrap:anywhere">
@@ -430,7 +456,7 @@
                     <label class="field">Fat · g<input id="n-f" type="number" min="0" max="100" step="any" required></label>
                     <label class="field">Serving weight or volume · g / ml<input id="n-serving" type="number" step="any" min="0.01" max="10000" required value="100"></label>
                   </div>
-                  <button class="button button-secondary">Save &amp; select food</button>
+                  <details class="n-extra" id="n-custom-extras"></details><button class="button button-secondary">Save &amp; select food</button>
                 </form>
               </details>
             </section>
@@ -1026,7 +1052,7 @@
           <label class="field">Carbs (g)<input id="n-scan-carbs" required type="number" min="0" max="100" step="any"></label>
           <label class="field">Fat (g)<input id="n-scan-fat" required type="number" min="0" max="100" step="any"></label>
         </div>
-        <button class="button button-primary" id="n-use-product">Save &amp; select</button>
+        <details class="n-extra" id="n-scan-extras"></details><button class="button button-primary" id="n-use-product">Save &amp; select</button>
       </form>
     </dialog>
     <dialog class="modal" id="day-editor" aria-labelledby="day-caption">
@@ -1116,14 +1142,14 @@
       </div>
     </dialog>
 
-    <script src="./foods.js?v=4"></script>
-    <script src="./nutrition-model.js?v=3"></script>
-    <script src="./barcode.js?v=9"></script>
-    <script src="./nutrition.js?v=23"></script>
+    <script src="./foods.js?v=5"></script>
+    <script src="./nutrition-model.js?v=4"></script>
+    <script src="./barcode.js?v=10"></script>
+    <script src="./nutrition.js?v=24"></script>
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=20"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=74"></script>
+    <script src="./app.js?v=75"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>

@@ -561,3 +561,26 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
 #bug-report textarea { letter-spacing:normal; text-transform:none; }
 #bug-report #bug-status { color:var(--text); }
 @media(max-width:375px) { .feedback-types { grid-template-columns:1fr; } }
+
+/* Nutrition details stay separate from the four-ring energy display. */
+#n-micros { min-width:0; }
+#n-bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:12px; }
+.n-bar { min-width:0; padding:15px; border-radius:14px; background:#101117; border:1px solid var(--line); --bar:var(--lime); }
+.n-bar:nth-child(n+2) { --bar:#6dd9c8; }
+.n-bar:nth-child(n+6) { --bar:#bba2ff; }
+.n-bar > div:first-child { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:5px; }
+.n-bar strong { color:#fff; font-size:1rem; }
+.n-bar span { font-size:.9rem; font-variant-numeric:tabular-nums; color:#ebeaf1; }
+.n-track { background:#30323d; height:8px; margin:12px 0 7px; border-radius:8px; overflow:hidden; }
+.n-track i { display:block; height:100%; background:var(--bar); border-radius:8px; }
+.n-bar.partial i { background:repeating-linear-gradient(120deg,#0003 0 4px,transparent 4px 8px),var(--bar); }
+.n-bar small,#n-coverage,.n-extra p,#n-range { color:var(--muted-copy,#cecbd5); line-height:1.5; font-size:.9rem; }
+.n-bar.partial small { color:#f7cc91; }
+.n-extra { margin:12px 0; }
+.n-extra summary { cursor:pointer; padding:12px 0; font-weight:650; color:var(--text); }
+.n-extra a { color:inherit; text-decoration:underline; }
+#n-routine-form .remember-device { display:flex; align-items:center; gap:12px; line-height:1.5; margin-block:12px; }
+#n-routine-form input[type=checkbox] { flex:none; width:19px; height:19px; accent-color:var(--lime); }
+#n-routine-fields select { max-width:100%; min-width:0; }
+#n-routine-fields[hidden],#n-routine[hidden] {display:none!important}
+#n-scan-extras .n-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px; }

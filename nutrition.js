@@ -22,8 +22,91 @@ const Nutrition = (() => {
   const uid = () => crypto.randomUUID();
   let selected = 0, food, editing, pending = false, lastAdd = "", lastTime = 0;
 
+  const catalogue = new Map(RiseFoods.map(f=>[f.id,f]));
+  function drawBars(day) {
+    const refs=M.references(state.profile);
+    const stats=M.extras(day,catalogue);
+    const count=stats[0].count;
+    const missing=stats.some(s=>s.known<count);
+    el("coverage").textContent=!count ? "Log a food to see its contribution to each daily reference." :
+      missing ? "Some foods lack label values. Counts show how many entries contribute to each total." :
+      "All logged foods have values for these nutrients.";
+    el("bars").innerHTML=stats.map(({sum,known,count},i)=>{
+      const [name,unit]=M.nutrients[i], ref=refs[i];
+      const partial=known<count;
+      const amount=known ? (sum>0 && sum<.01 ? "&lt;0.01" : format(sum)) : "—";
+      const fraction=ref&&known ? Math.min(100,100*sum/ref) : 0;
+      const status=!count ? "No entries" : !known ? "No data" : partial ? "Partial · "+known+" of "+count+" entries" : "All entries";
+      return '<div class="n-bar'+(partial?' partial':'')+'"><div><strong>'+name+'</strong><span>'+amount+
+        (ref?' / '+format(ref):'')+' '+unit+'</span></div><div class="n-track" aria-hidden="true"><i style="width:'+fraction+'%"></i></div>'+
+        '<small>'+status+(ref&&known?' · '+Math.round(sum*100/ref)+'% of reference':'')+'</small></div>';
+    }).join("");
+  }
+  function extraFields(prefix) {
+    el(prefix+"-extras").innerHTML='<summary>Fibre, vitamins &amp; minerals (optional)</summary><p>Use the same 100 g or 100 ml basis. Leave unknown values blank.</p><div class="n-grid">'+
+      M.nutrients.map(([name,unit],i)=>'<label class="field">'+name+' · '+unit+'<input id="n-'+prefix+'-extra-'+i+'" type="number" min="0" max="'+(i===0?100:1000000)+'" step="any" placeholder="Unknown"></label>').join("")+'</div>';
+  }
+  const readExtras=prefix=>M.nutrients.map((_,i)=>{
+    const value=el(prefix+"-extra-"+i).value;
+    return value==="" ? null : Number(value);
+  });
+  function routineDraft() {
+    const routine=el("use-routine").checked ? {
+      sport:el("sport").value,daily:+el("daily").value,days:+el("training-days").value,
+      minutes:+el("training-days").value===0 ? 1 : +el("duration").value,intensity:+el("effort").value
+    } : null;
+    return {...state.profile,routine};
+  }
+  function previewRoutine() {
+    const p=routineDraft(), r=M.routine(p);
+    el("routine-fields").hidden=!p.routine;
+    for (const input of el("routine-fields").querySelectorAll("input,select"))
+      input.disabled=!p.routine || (p.routine.days===0 && ["n-effort","n-duration"].includes(input.id));
+    const ok=(!p.routine || r) && M.snapshot(p);
+    el("save-routine").disabled=!ok;
+    const range=ok && M.range(p);
+    const tipsBySport={
+      strength:"Include rests between sets in your effort rating.",
+      endurance:"Long sessions can vary a lot. A weekly average can miss the needs of a long training day.",
+      mixed:"Average your different sessions across a normal week.",
+      general:"Count your workouts separately from walking and everyday tasks."
+    };
+    el("routine-preview").textContent=!ok ? "Check the training days, minutes, profile and any custom targets." :
+      (r ? (r.days ? r.days*r.minutes+" min/week · "+M.sports[r.sport][0] : "No weekly workouts") : "Using profile activity")+
+      (p.age<18 ? ". Training volume helps select a broad activity band for growth. The rings show examples." :
+        ". Daily movement and average workout effort inform maintenance. Custom targets take precedence.")+
+      (r?.days ? " "+tipsBySport[r.sport] : "")+" Changes apply from today.";
+    el("range").textContent=range ? (p.age<18?"Daily energy":"Maintenance energy")+" across nearby activity levels · "+
+      (range[0]===range[1]?format(range[0]):range.map(format).join("–"))+" kcal/day. This comparison is a guide, not a limit." : "";
+  }
+  function resetRoutine() {
+    const p=state.profile,r=M.routine(p);
+    el("routine").hidden=!p || p.age<6;
+    el("use-routine").checked=!!r;
+    el("daily").value=r?.daily??0;
+    el("sport").value=r?.sport??"general";
+    el("training-days").value=r?.days??3;
+    el("duration").value=r?.minutes??45;
+    el("effort").value=r?.intensity??1;
+    if (p) previewRoutine();
+  }
+  function initDetails() {
+    for (const prefix of ["custom","scan"]) extraFields(prefix);
+    el("sport").innerHTML=Object.entries(M.sports).map(([key,[name]])=>option(key,name)).join("");
+    el("routine-form").addEventListener("input",previewRoutine);
+    el("routine-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      const p=routineDraft(), plan=M.snapshot(p);
+      if (!plan || (p.routine && !M.routine(p))) return;
+      commit(()=>{
+        state.profile=p;
+        data().history[today()]=plan;
+      },()=>{ el("routine").open=false; renderProfile();go(today()); });
+    });
+  }
   function wheel() {
     const day = entries(selectedDate);
+    drawBars(day);
     const {total,goals,ratios,plan:target,energy} = M.wheelProgress(state,selectedDate,day);
     const percent = r => format(r < 1 ? Math.min(99.99,r*100) : r*100)+"%";
     const previous = el("wheel").querySelectorAll(".n-arc");
@@ -66,10 +149,16 @@ const Nutrition = (() => {
         (complete ? (target ? "  ✓ Goals met" : "  ✓ Estimate reached") : "")
       : "";
     el("note").textContent = target
-      ? "Your targets are estimates based on your profile and any changes you make."
-      : energy ? "Each ring shows your daily total. The estimates are guides, not limits. Tap a ring to see each meal."
+      ? "These are estimates. Compare activity levels in Training & daily activity."
+      : energy ? "Macro rings illustrate one possible split during growth. Tap a ring for meal totals. Needs vary from day to day."
       : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. Select a nutrient for amounts by meal."
       : "Complete your height, starting weight, age, gender and activity in Edit profile for a daily estimate.";
+    if (selectedDate===today() && energy) {
+      const range=M.range(state.profile);
+      if (range && range[0]!==range[1]) {
+        el("note").textContent+=" "+(target?"Maintenance":"Energy")+" across nearby activity levels · "+range.map(format).join("–")+" kcal/day.";
+      }
+    }
     el("legend").textContent = target
       ? "The ring fills when you reach your protein goal and get close to your calorie, carb and fat targets."
       : energy ? "The ring stays full once you reach your daily energy estimate."
@@ -90,7 +179,7 @@ const Nutrition = (() => {
     const e = M.estimate(p);
     if (!e) return;
     const energy = p.customKcal || e.suggested;
-    const protein = p.customProtein || Math.round(p.weight*1.8);
+    const protein = p.customProtein || M.proteinFor(p);
     const fat = p.customFat || Math.round(energy*.28/9);
     if (changed === "carbs" && el("carbs").value) {
       el("protein").value = protein;
@@ -101,7 +190,7 @@ const Nutrition = (() => {
     el("estimate").textContent = "Estimated daily target for your goal · "+format(e.suggested)+" kcal";
     const plan = M.targets(p);
     el("kcal").placeholder = e.suggested;
-    el("protein").placeholder = Math.round(p.weight*1.8);
+    el("protein").placeholder = M.proteinFor(p);
     el("fat").placeholder = Math.round(energy*.28/9);
     el("carbs").placeholder = plan ? plan[2] : "";
     el("preview").textContent = plan ? line(plan) :
@@ -241,7 +330,7 @@ const Nutrition = (() => {
     for(const button of el("item").querySelectorAll('[data-n="quantity"]')) button.setAttribute("aria-pressed",String(+button.dataset.id===qty));
     el("submit").disabled = !valid;
     el("calc").textContent = valid ? format(amount*qty)+" "+food.unit+"  ·  "+line(M.values(food.base,amount,qty)) : "Check the portion and quantity.";
-    if (valid) return {type:"food",food:food.id,base:food.base,portion:portion?.[0]||"Custom",amount,qty,meal:el("meal").value,date:selectedDate};
+    if (valid) return {type:"food",food:food.id,extra:food.extra??null,base:food.base,portion:portion?.[0]||"Custom",amount,qty,meal:el("meal").value,date:selectedDate};
   }
   function label(item) {
     const f = all().find(f => f.id===item.food);
@@ -301,7 +390,7 @@ const Nutrition = (() => {
       const f = all().find(f=>f.id===row.querySelector("select").value);
       const amount = row.querySelector("input").valueAsNumber;
       if (f && amount>=0.01 && amount<=10000) {
-        items.push({type:"food",food:f.id,amount,qty:1,base:f.base,portion:"Custom",meal:el("recipe-meal").value});
+        items.push({type:"food",food:f.id,amount,qty:1,extra:f.extra??null,base:f.base,portion:"Custom",meal:el("recipe-meal").value});
       }
       row.querySelector("button").disabled = el("ingredients").childElementCount<=2;
     }
@@ -380,8 +469,9 @@ const Nutrition = (() => {
   function render() {
     resetPicker();
     resetPlan();
+    resetRoutine();
     el("copy").hidden = true;
-    el("plan").open = el("custom").open = false;
+    el("plan").open = el("custom").open = el("routine").open = false;
     draw();
   }
   function clear() {
@@ -394,8 +484,8 @@ const Nutrition = (() => {
     selected = 0;
     lastAdd = "";
     food = editing = null;
-    for (const id of ["log","target-form","custom-form","copy"]) el(id).reset();
-    for (const id of ["wheel","summary","energy-guide","detail","library","results","source","food","calc","estimate","preview","copy-list","days","note","portion"]) el(id).replaceChildren();
+    for (const id of ["log","routine-form","target-form","custom-form","copy"]) el(id).reset();
+    for (const id of ["bars","coverage","range","routine-preview","wheel","summary","energy-guide","detail","library","results","source","food","calc","estimate","preview","copy-list","days","note","portion"]) el(id).replaceChildren();
     for (const id of ["kcal","protein","carbs","fat"]) el(id).placeholder="";
     $("#nutrition-list").replaceChildren();
     $("#nutrition-date").value = "";
@@ -774,6 +864,8 @@ const Nutrition = (() => {
     el("basis").value=info?.unit || "";
     el("basis").disabled=!!saved;
     nutrients.forEach((id,i)=>el(id).value=info?.base[i] ?? "");
+    M.nutrients.forEach((_,i)=>el("scan-extra-"+i).value=info?.extra?.[i] ?? "");
+    el("scan-extras").open=!!info?.extra?.some(Number.isFinite);
     el("use-product").textContent=recipeMode ? "Save & add to recipe" : "Save & select food";
     el("review").hidden=false;
     status.scrollIntoView({block:"nearest"});
@@ -785,7 +877,7 @@ const Nutrition = (() => {
     const product=el("product").value.trim(), brand=el("brand").value.trim();
     if(!product) return el("product").focus();
     const name=brand && !product.toLowerCase().includes(brand.toLowerCase()) ? brand+" · "+product : product;
-    const f={id:saved?.id || uid(),name,product,brand,barcode:saved?.barcode || code,source,group:"Custom",
+    const f={extra:readExtras("scan"),id:saved?.id || uid(),name,product,brand,barcode:saved?.barcode || code,source,group:"Custom",
       unit:el("basis").value,portions:[["1 serving",+el("size").value]],base:nutrients.map(id=>+el(id).value)};
     const dialog=el("scan");
     dialog.inert=true;
@@ -884,6 +976,7 @@ const Nutrition = (() => {
     } });
   }
   function init() {
+    initDetails();
     initScanner();
     el("recipe-search").addEventListener("input",recipeList);
     el("type-code").onclick=()=>{
@@ -935,7 +1028,7 @@ const Nutrition = (() => {
       e.preventDefault();
       const name = el("name").value.trim();
       if (!name || all().some(f=>f.name.toLowerCase()===name.toLowerCase())) return alert("Enter a unique food name.");
-      const f = {name,id:uid(),unit:el("unit").value,base:["energy","p","c","f"].map(k=>+el(k).value),
+      const f = {name,id:uid(),extra:readExtras("custom"),unit:el("unit").value,base:["energy","p","c","f"].map(k=>+el(k).value),
         group:"Custom",source:"Your label",portions:[["1 serving",+el("serving").value]]};
       commit(()=>data().foods.push(f),()=>{
         el("custom-form").reset();
