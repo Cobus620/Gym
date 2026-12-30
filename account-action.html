@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account access · ASCND</title>
+<style>body{background:#101016;color:white;font:1rem/1.6 system-ui;text-align:center;margin:25vh auto;padding:16px}a{color:#ff98a8}</style>
+</head>
+<body>
+<p>Opening ASCND…</p>
+<a href="./">Back to ASCND</a>
+<script>
+  // Firebase uses one handler for every template. Only intercept password resets.
+  const params=new URLSearchParams(location.search);
+  history.replaceState(null,"",location.pathname);
+  if (params.get("mode")==="resetPassword") {
+    const page=new URL("./reset.html",location.href);
+    page.hash=new URLSearchParams({mode:"resetPassword",oobCode:params.get("oobCode")||""}).toString();
+    location.replace(page.href);
+  } else if (params.has("mode") && params.has("oobCode")) {
+    const fallback=new URL("https://rise-gym-tracker.firebaseapp.com/__/auth/action");
+    fallback.search=params.toString();
+    location.replace(fallback.href);
+  } else document.querySelector("p").textContent="Open the latest email link to continue.";
+</script>
+<noscript>Enable JavaScript and reopen the link from your email.</noscript>
+</body>
+</html>

@@ -1427,8 +1427,8 @@ function firebaseErrorMessage(error) {
     "auth/operation-not-allowed": "This sign-in option is unavailable. Try email and password.",
     "auth/account-exists-with-different-credential": "This email already uses another sign-in method. Log in with your original method.",
     "auth/email-already-in-use": "That email already has an ASCND account. Log in instead.",
-    "auth/invalid-action-code": "This reset code is invalid or already used. Request a new email.",
-    "auth/expired-action-code": "This reset code has expired. Request a new email.",
+    "auth/invalid-action-code": "This link is invalid or already used. Request a new email.",
+    "auth/expired-action-code": "This link has expired. Request a new email.",
     "auth/wrong-password": "The email or password is incorrect.",
     "auth/user-not-found": "The email or password is incorrect.",
     "auth/invalid-credential": "The email or password is incorrect.",
@@ -5347,16 +5347,18 @@ const SIX_DIGIT_RESET = false;
 let useResetPin=SIX_DIGIT_RESET;
 function configureReset(pin){
   useResetPin=pin && SIX_DIGIT_RESET;
-  $("#reset-instructions").textContent = useResetPin ? "Enter your account email to receive a six-digit code." : "Enter your account email. We’ll send a reset link. Keep this screen open to paste it here.";
+  $("#reset-instructions").textContent = useResetPin ? "Enter your account email to receive a six-digit code." : "Enter your account email. Open the link in your email on a device where you used ASCND. Choose a new password there to sign in.";
   $("#reset-send").textContent=useResetPin ? "Send six-digit code" : "Send reset email";
   $("#reset-alternative").hidden=!SIX_DIGIT_RESET;
   $("#reset-alternative").textContent=useResetPin ? "Use an email link instead" : "Use a six-digit code instead";
-  $("#have-reset-code").textContent=useResetPin ? "I already have a six-digit code" : "I already have a link or code";
+  $("#have-reset-code").textContent=useResetPin ? "I already have a six-digit code" : "Use a link on this device";
   $("#reset-hint").textContent=useResetPin
     ? "Enter the latest six-digit code from your email. It expires in 10 minutes. Never share it."
-    : "Copy the reset link from your email and paste it here. You can also enter just the code from the link.";
-  $("#reset-label").textContent=useResetPin ? "Six-digit code" : "Reset link or code";
+    : "Open the link in the latest ASCND email. Set a new password there and ASCND will sign you in. No email code is needed.";
+  $("#reset-label").textContent=useResetPin ? "Six-digit code" : "Reset link";
   const field=$("#reset-code");
+  $("#reset-manual").open=useResetPin;
+  $("#reset-verify").textContent=useResetPin ? "Verify code" : "Open reset link";
   field.value="";
   field.inputMode=useResetPin ? "numeric" : "text";
   field.maxLength=useResetPin ? 6 : 4096;
@@ -5417,8 +5419,9 @@ function resetActionCode(value) {
   if (/^[A-Za-z0-9_-]+$/.test(text)) return text;
   let url;
   try { url = new URL(text); } catch { return ""; }
-  const code = url.searchParams.get("oobCode");
-  return url.protocol === "https:" && url.searchParams.get("mode") === "resetPassword" &&
+  const params=url.searchParams.has("mode")?url.searchParams:new URLSearchParams(url.hash.slice(1));
+  const code = params.get("oobCode");
+  return url.protocol === "https:" && params.get("mode") === "resetPassword" &&
     code && /^[A-Za-z0-9_-]+$/.test(code) ? code : "";
 }
 
@@ -5434,7 +5437,7 @@ function resetStage(stage) {
   }
   $("#recovery-title").textContent = {email:"Reset password",code:"Check your email",password:"Set a new password"}[stage];
   $("#backup-form").hidden = !isAuthenticated || stage !== "email";
-  $("#finish-reset").hidden = stage === "password";
+  $("#finish-reset").hidden = stage !== "code" || isAuthenticated;
   recoveryStatus.textContent = "";
 }
 
@@ -5445,6 +5448,7 @@ $("#resend-reset").addEventListener("click", () => {
 $("#have-reset-code").addEventListener("click", () => {
   if (!$("#reset-email").reportValidity()) return;
   resetStage("code");
+  $("#reset-manual").open=true;
   $("#reset-code").focus();
 });
 
@@ -5462,13 +5466,14 @@ $("#reset-email-form").addEventListener("submit",async event => {
       catch (error) { if (error.code !== "auth/user-not-found") throw error; }
     }
     resetStage("code");
+    $("#reset-manual").open=useResetPin;
     recoveryStatus.textContent = useResetPin
       ? "If registered, check your inbox and spam. Wait a minute before requesting another code."
       : "If this email has an account, check your inbox and spam folder.";
   } catch (error) {
     recoveryStatus.textContent = firebaseErrorMessage(error);
   } finally { recoveryBusy(false); }
-  if (!$("#reset-code-form").hidden) $("#reset-code").focus();
+  if (useResetPin && !$("#reset-code-form").hidden) $("#reset-code").focus();
 });
 
 $("#reset-code-form").addEventListener("submit",async event => {
@@ -5477,11 +5482,15 @@ $("#reset-code-form").addEventListener("submit",async event => {
   const input=$("#reset-code").value.trim();
   let code = useResetPin ? (/^[0-9]{6}$/.test(input) ? input : "") : resetActionCode(input);
   if (!code) {
-    recoveryStatus.textContent = useResetPin ? "Enter all six digits." : "Paste the complete password reset link or its one-time code.";
+    recoveryStatus.textContent = useResetPin ? "Enter all six digits." : "Copy the full link from the latest password reset email.";
     return;
   }
+  await checkResetLink(code,false);
+});
+
+async function checkResetLink(code,fromEmail) {
   recoveryBusy(true);
-  recoveryStatus.textContent = "Checking code…";
+  recoveryStatus.textContent = "Checking your reset link…";
   try {
     const cloud = await cloudClient();
     if(useResetPin){
@@ -5492,7 +5501,14 @@ $("#reset-code-form").addEventListener("submit",async event => {
       $("#reset-code").value="";
       if(!code) throw Error("Invalid or expired code. Use the latest email or request a new code after a minute.");
     }
+    if (!/^[A-Za-z0-9_-]{1,4096}$/.test(code)) throw {code:"auth/invalid-action-code"};
     const email = await cloud.verifyPasswordResetCode(cloud.auth,code);
+    if (fromEmail) {
+      $("#reset-email").value=email;
+      const current=cloud.auth.currentUser;
+      $("#remember-login").checked=!!current && current.email?.toLowerCase()===email.toLowerCase() &&
+        localStorage.getItem(REMEMBERED_ACCOUNT_KEY)===current.uid;
+    }
     if (email.toLowerCase() !== $("#reset-email").value.trim().toLowerCase()) {
       throw new Error("This link belongs to a different email. Check the address and try again.");
     }
@@ -5502,15 +5518,18 @@ $("#reset-code-form").addEventListener("submit",async event => {
     }
     verifiedReset = {code,email,expires:useResetPin ? Date.now()+10*60*1000 : null};
     resetStage("password");
-    $("#reset-proof-field").hidden=isAuthenticated;
+    $("#reset-proof-field").hidden=isAuthenticated || fromEmail;
+    $("#reset-proof").value="";
     $("#reset-history-note").textContent = isAuthenticated
       ? "ASCND will reconnect your history on this device. Save a fresh backup code after the reset."
-      : "Email resets sign-in only. To open history, use a remembered device or enter your saved ASCND code or old password above. Without one of these, your history may stay locked.";
+      : fromEmail ? "Resetting "+email+". ASCND will unlock your history if this browser has your saved key. Otherwise you may need your old password or saved recovery code."
+      : "If this device has no saved key, enter your old password or ASCND recovery code to unlock your history.";
   } catch (error) {
+    if (fromEmail) resetStage("email");
     recoveryStatus.textContent = firebaseErrorMessage(error);
   } finally { recoveryBusy(false); }
   if (verifiedReset) $("#reset-new").focus();
-});
+}
 
 $("#reset-password-form").addEventListener("submit",async event => {
   event.preventDefault();
@@ -6390,9 +6409,15 @@ $("#today-label").textContent = new Date().toLocaleDateString(undefined, { weekd
 configureInstallButton();
 registerServiceWorker();
 const firstVisit = !accounts.length && !migrationData && !localStorage.getItem(REMEMBERED_ACCOUNT_KEY) && navigator.onLine !== false;
-if (firstVisit) welcomeScreen.showModal();
+const openingReset=typeof ascndResetLink==="string";
+if (openingReset) {
+  showAuthModal("login");
+  openRecovery();
+  checkResetLink(ascndResetLink,true);
+  ascndResetLink=null;
+} else if (firstVisit) welcomeScreen.showModal();
 else showAuthModal("login");
-if (!firstVisit) restoreRememberedLogin().catch((error) => {
+if (!openingReset && !firstVisit) restoreRememberedLogin().catch((error) => {
   console.error("Could not initialize the ASCND cloud account.", error);
   if (!isAuthenticated && !$("#profile-modal").open && !$("#auth-submit").disabled) {
     render();

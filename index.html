@@ -8,6 +8,15 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ASCND" />
     <meta name="application-name" content="ASCND" />
+    <script>
+      // Clear the one-time link before loading the rest of ASCND.
+      let ascndResetLink = null;
+      if (location.pathname.endsWith("/reset.html")) {
+        const params = new URLSearchParams(location.hash.slice(1));
+        ascndResetLink = params.get("mode")==="resetPassword" ? params.get("oobCode") || "" : "";
+        history.replaceState(null, "", "./");
+      }
+    </script>
     <script src="./diagnostics.js?v=2"></script>
     <title>ASCND — Train beyond limits</title>
     <link rel="manifest" href="manifest.webmanifest?v=13" />
@@ -944,12 +953,14 @@
           <label class="field">Email address<input type="email" autocomplete="email" id="reset-email" required maxlength="254"></label>
           <button class="button button-primary modal-submit" type="submit" id="reset-send">Send reset email</button>
           <button class="text-button" type="button" id="reset-alternative" hidden>Use an email link instead</button>
-          <button class="text-button" type="button" id="have-reset-code">I already have a link or code</button>
+          <button class="text-button" type="button" id="have-reset-code">Use a link on this device</button>
         </form>
         <form id="reset-code-form" hidden>
-          <p class="modal-intro" id="reset-hint">Copy the reset link from your email and paste it here. You can also enter just the code from the link.</p>
-          <label class="field"><span id="reset-label">Reset link or code</span><input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
-          <button class="button button-primary modal-submit" type="submit">Verify code</button>
+          <p class="modal-intro" id="reset-hint">Open the latest link in your email to choose a new password.</p>
+          <details id="reset-manual" class="fold"><summary>Having trouble opening the link?</summary>
+          <p>Copy the original link from the email before using it. Paste it below to reset here.</p>
+          <label class="field"><span id="reset-label">Reset link</span><input type="text" id="reset-code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="4096" required></label>
+          <button class="button button-primary modal-submit" type="submit" id="reset-verify">Open reset link</button></details>
           <button class="text-button" type="button" id="resend-reset">Request a new email</button>
         </form>
         <form id="reset-password-form" hidden>
@@ -957,10 +968,10 @@
           <label class="field">Confirm password<input type="password" id="reset-confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
           <label class="field" id="reset-proof-field">SAVED ASCND CODE OR OLD PASSWORD (OPTIONAL)<input id="reset-proof" type="password" autocomplete="off" maxlength="128"></label>
           <p class="privacy-note" id="reset-history-note">Use a device where you stayed signed in. Otherwise, unlocking your encrypted history requires your previous password or saved ASCND recovery code.</p>
-          <button class="button button-primary modal-submit" type="submit">Save new password</button>
+          <button class="button button-primary modal-submit" type="submit">Save password &amp; sign in</button>
         </form>
         <p id="recovery-status" role="status"></p>
-        <button type="button" id="finish-reset" class="text-button">Already reset in your browser? Log in</button>
+        <button type="button" id="finish-reset" class="text-button">Back to login</button>
         <form id="backup-form" hidden>
           <h3>Protect your history</h3>
           <p class="privacy-note">Before you forget your password, save a recovery code somewhere private. A new code replaces your previous one after syncing.</p>
@@ -1149,7 +1160,7 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=20"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=75"></script>
+    <script src="./app.js?v=76"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>
