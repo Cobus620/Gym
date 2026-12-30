@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 process.chdir(__dirname);
 const worker = fs.readFileSync('service-worker.js', 'utf8');
-const files = new Set(['service-worker.js', 'verify.html', 'verify.js', 'account-action.html', 'Inter-LICENSE.txt']);
+const files = new Set(['admin/index.html','admin/admin.js','admin/admin.css','admin/manifest.webmanifest','service-worker.js', 'verify.html', 'verify.js', 'account-action.html', 'Inter-LICENSE.txt']);
 // Reuse the offline asset lists without executing the service worker.
 for (const prefix of ['const APP_SHELL = [', 'const wallpaperUrls = new Set([']) {
   const list = worker.split(prefix)[1]?.split(']')[0];

@@ -1,0 +1,29 @@
+@font-face{font-family:Inter;src:url(../Inter.woff2)}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#101114;color:#faf8f5;font:15px/1.5 Inter,system-ui,sans-serif;color-scheme:dark}
+main,header{width:min(1060px,92%);margin:auto}
+header,.line,.row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+header{padding:22px 0;border-bottom:1px solid #303135}
+strong{font-size:22px;font-weight:900;letter-spacing:-1px;font-style:italic}
+header span{margin-right:auto;color:#ff7968;letter-spacing:2px;font-size:11px;font-weight:800}
+main{padding:24px 0 70px}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.05em;margin:12px 0}
+p,small{color:#acafb8;font-size:14px}
+button,input,textarea,select{font:inherit;color:inherit;padding:11px 15px;background:#202126;border:1px solid #383940;border-radius:10px;max-width:100%}
+button{font-weight:650;cursor:pointer;font-size:14px}button:hover{border-color:#ff7968}button:disabled{opacity:.6;cursor:wait}
+.primary{background:#ff6754;border-color:transparent;color:#1d0806}
+#gate{text-align:center;margin:12vh auto 0;max-width:430px}
+#gate button{margin-top:16px;padding:15px 32px}
+#status{text-align:center}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+article,dialog{border:1px solid #313238;border-radius:16px;background:#191a1f;padding:22px}
+article b{display:block;font-size:34px;letter-spacing:-1px;margin-top:8px}
+article:last-child b,#error,.blocked{color:#ff897c}
+.tools{margin:32px 0 12px}input{flex:1;min-width:0}
+.row{border-top:1px solid #303135;padding:18px 0}
+.row div{flex:1;min-width:0}.row small{display:block;font-size:12px;margin-top:4px}
+.row span{color:#70d7b0;font-size:13px}.row .blocked{color:#ff897c}
+dialog{width:min(460px,94%);padding:26px}dialog::backdrop{background:#000a}
+textarea{width:100%;resize:vertical;margin-top:10px}
+b,small,p{overflow-wrap:anywhere}h2{margin-top:0}
+@media(max-width:660px){#stats{grid-template-columns:1fr 1fr}article{padding:14px}.row{flex-wrap:wrap}.row div{flex-basis:100%}.tools{flex-wrap:wrap}input{flex-basis:100%}header{gap:7px}button{padding:10px}small{font-size:13px}}

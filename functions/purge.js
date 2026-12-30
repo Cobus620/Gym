@@ -12,6 +12,6 @@ async function cleanupDeletedUser(auth,db,uid) {
     const pair=ref.id.split(".");
     if (pair.length===2 && pair.includes(uid)) await db.recursiveDelete(ref);
   }
-  for (const name of ["cards","users"]) await db.recursiveDelete(db.collection(name).doc(uid));
+  for (const name of ["cards","users","directory","bans"]) await db.recursiveDelete(db.collection(name).doc(uid));
 }
 module.exports={cleanupDeletedUser};

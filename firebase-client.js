@@ -23,7 +23,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyDL5PVesAdpDJ0ZHGbEcaEzZwWOOvXHE8s",
   authDomain: "rise-gym-tracker.firebaseapp.com",
   projectId: "rise-gym-tracker",

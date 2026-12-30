@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASCND Admin</title><meta name="theme-color" content="#101114">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="stylesheet" href="./admin.css"></head>
+<body>
+<header><strong>ASCND</strong><span>ADMIN</span><button id="install" hidden>Install</button><button id="logout" hidden>Sign out</button></header>
+<main>
+<section id="gate">
+<svg width="62" height="68" viewBox="0 0 62 68" fill="none" stroke="#ff634f" stroke-width="3" aria-hidden="true"><path d="M31 3L58 13V30Q57 51 31 65Q5 51 4 30V13Z"/><path d="M17 42L31 19L45 42M25 42L31 32L37 42"/></svg>
+<h1>Admin sign-in</h1><p>Manage ASCND membership and account access.</p>
+<button class="primary" id="login" disabled>Continue with Google</button></section>
+<p id="status" role="status">Connecting to ASCND…</p>
+<section id="panel" hidden>
+<div class="line"><h1>Members</h1><button id="refresh">Refresh</button></div>
+<div id="stats"></div>
+<p>Activity reflects the last online check-in, updated about every 30 minutes while ASCND is open. Counts include accounts in the directory.</p>
+<div class="line tools"><input type="search" id="search" aria-label="Search by email or account ID" placeholder="Search email or account ID">
+<select id="filter" aria-label="Filter members"><option value="all">All accounts</option><option value="open">Allowed</option><option value="blocked">Banned</option></select></div>
+<div id="rows"></div><button id="more" hidden>Show more</button>
+</section>
+</main>
+<dialog id="editor" aria-labelledby="heading"><form id="form">
+<h2 id="heading"></h2><b id="who"></b><p id="uid"></p>
+<label for="reason">Message shown in ASCND</label>
+<textarea id="reason" rows="5" required maxlength="500" placeholder="Explain why access is suspended and how to appeal."></textarea>
+<p id="warning"></p><p role="alert" id="error"></p>
+<div class="line"><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Confirm ban</button></div>
+</form></dialog>
+<script type="module" src="./admin.js"></script></body></html>

@@ -955,8 +955,8 @@ let authMode = "";
 let cloudRevision = 0;
 const appScriptUrl = document.currentScript?.src;
 const firebaseClientUrl = appScriptUrl
-  ? new URL("./firebase-client.js?v=9", appScriptUrl).href
-  : new URL("./firebase-client.js?v=9", document.baseURI).href;
+  ? new URL("./firebase-client.js?v=10", appScriptUrl).href
+  : new URL("./firebase-client.js?v=10", document.baseURI).href;
 // Loading the app and opening a remembered vault must not require the Firebase CDN.
 let clientPromise;
 function cloudClient() {
@@ -1394,10 +1394,58 @@ async function saveCloudVault(userId, vault, expectedRevision, attempts = [], ca
   return nextRevision;
 }
 
+// Keep bans separate from encrypted vaults. Only a server response can clear a ban.
+let stopAccessWatch, watchingId, lastPulse = 0;
+function stopAccess() {
+  stopAccessWatch?.();
+  stopAccessWatch = watchingId = null;
+  lastPulse = 0;
+}
+function denyAccess(id, reason) {
+  localStorage.setItem("ascnd-denied:"+id,"1");
+  const message = "Access suspended. " + reason + "  •  Appeal at gymwebsite620@gmail.com";
+  if (isAuthenticated && activeAccountId === id) {
+    stopAccess();
+    sessionStorage.setItem("ascnd-access-notice",message);
+    // Drop the unlocked session, retaining encrypted pending edits for reinstatement.
+    location.reload();
+  }
+  return Object.assign(Error(message),{code:"permission-denied",accessNotice:true});
+}
+async function watchAccess() {
+  const id = activeAccountId;
+  if (!id || !isAuthenticated || !navigator.onLine || document.hidden) return;
+  try {
+    const c = await cloudClient();
+    const u = await getCurrentFirebaseUser(c);
+    if (id !== activeAccountId || u?.uid !== id || !isAuthenticated) return;
+    if (watchingId !== id) {
+      stopAccess();
+      watchingId = id;
+      stopAccessWatch = c.onSnapshot(c.doc(c.db,"bans",id), {includeMetadataChanges:true}, snap => {
+        if (watchingId !== id || activeAccountId !== id || snap.metadata.fromCache) return;
+        if (snap.exists()) denyAccess(id,snap.data().reason);
+      }, () => { if (watchingId === id) stopAccess(); });
+    }
+    if (Date.now()-lastPulse >= 30*60000) {
+      lastPulse = Date.now();
+      await c.setDoc(c.doc(c.db,"directory",id),{
+        email:u.email, verified:u.emailVerified, seen:c.serverTimestamp()
+      });
+    }
+  } catch { if (activeAccountId === id) lastPulse = 0; }
+}
+setInterval(watchAccess, 60000);
+window.addEventListener("online",watchAccess);
+document.addEventListener("visibilitychange",watchAccess);
+
 async function loadCloudVault(userId) {
   const cloud = await cloudClient();
   // Never diagnose a password mismatch from a stale Firestore cache.
   // Remembered offline sessions use their own encrypted local copy.
+  const ban = await cloud.getDocFromServer(cloud.doc(cloud.db,"bans",userId));
+  if (ban.exists()) throw denyAccess(userId,ban.data().reason);
+  localStorage.removeItem("ascnd-denied:"+userId);
   const snapshot = await cloud.getDocFromServer(cloud.doc(cloud.db, "users", userId));
   if (!snapshot.exists()) throw Object.assign(Error("No ASCND data was found for this account."),{code:"missing-account"});
   const data = snapshot.data();
@@ -1421,6 +1469,7 @@ async function getCurrentFirebaseUser(cloud) {
 }
 
 function firebaseErrorMessage(error) {
+  if (error.accessNotice) return error.message;
   const messages = {
     "auth/popup-blocked": "Allow pop-ups for ASCND and try Google again.",
     "auth/popup-closed-by-user": "Google sign-in cancelled.",
@@ -1614,6 +1663,7 @@ async function createVault(password, userId, protect=false) {
     return code;
   } catch (error) {
     accounts = accounts.filter((account) => account.id !== userId);
+    stopAccess();
     activeAccountId = null;
     vaultRecord = null;
     sessionKey = null;
@@ -1847,6 +1897,7 @@ async function restoreRememberedLogin() {
       if (["missing-account","signed-out","permission-denied","unauthenticated"].includes(error.code) || !local?.vault) throw error;
     } finally { clearTimeout(timer); }
   }
+  if (localStorage.getItem("ascnd-denied:"+id)) throw Error("Connect to check your suspended account.");
   saved ||= local;
   if (!saved?.vault) throw new Error("Connect once to download your encrypted ASCND account.");
   let decrypted;
@@ -1861,6 +1912,7 @@ async function restoreRememberedLogin() {
   if (!pendingFor(id)) cacheSyncedAccount(cached || accounts.at(-1),saved.vault,cloudRevision);
   hydrateState(decrypted);
   isAuthenticated = true;
+  watchAccess();
   render();
   scheduleSync();
 }
@@ -4868,6 +4920,7 @@ $("#lock-account").addEventListener("click", async () => {
   syncProblem = "";
   lastSynced = 0;
   isAuthenticated = false;
+  stopAccess();
   activeAccountId = null;
   vaultRecord = null;
   sessionKey = null;
@@ -5073,6 +5126,7 @@ async function eraseRemote(c,user,id,password,revision) {
     if (!live.exists() || live.data().revision!==revision || id!==activeAccountId || pendingFor(id)) {
       throw Error("Another device changed this account. Sign in again to review.");
     }
+    tx.delete(c.doc(c.db,"directory",id));
     tx.delete(ref);
   });
   try { await c.deleteUser(user); }
@@ -5639,6 +5693,7 @@ function resumeLogin(email, password = "", proof = "") {
     setTimeout(() => { if (recoverySession === attempt) recoverySession = null; }, 5*60*1000);
     clearTimeout(syncTimer);
     isAuthenticated = false;
+    stopAccess();
     activeAccountId = null;
     sessionKey = null;
     vaultRecord = null;
@@ -5803,6 +5858,7 @@ async function submitLogin(google) {
       console.error("Could not save the remembered ASCND login preference.", error);
     }
     isAuthenticated = true;
+    watchAccess();
     $("#auth-modal").close();
     $("#auth-form").reset();
     render();
@@ -5988,6 +6044,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
       }
     } else await saveState();
     isAuthenticated = true;
+    watchAccess();
     if (creatingAccount) { clearGoogleSignup(); endSetup(); profileForm.reset(); }
     $("#profile-modal .close-modal").hidden = false;
     $("#profile-modal").close();
@@ -6466,7 +6523,10 @@ if (returningFromReset) {
   ascndResetLink=null;
 } else if (firstVisit) welcomeScreen.showModal();
 else showAuthModal("login");
-if (!returningFromReset && !openingReset && !firstVisit) restoreRememberedLogin().catch((error) => {
+const accessNotice = sessionStorage.getItem("ascnd-access-notice");
+sessionStorage.removeItem("ascnd-access-notice");
+if (accessNotice) $("#auth-error").textContent = accessNotice;
+else if (!returningFromReset && !openingReset && !firstVisit) restoreRememberedLogin().catch((error) => {
   console.error("Could not initialize the ASCND cloud account.", error);
   if (!isAuthenticated && !$("#profile-modal").open && !$("#auth-submit").disabled) {
     render();

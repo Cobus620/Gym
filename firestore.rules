@@ -2,10 +2,42 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if signed() && request.auth.uid == userId;
     }
 
-    function signed() { return request.auth != null; }
+    // Only project operators can provision config/admin through the Firebase console.
+    function owner() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email == get(/databases/$(database)/documents/config/admin).data.email;
+    }
+    function signed() {
+      return request.auth != null && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+    }
+    match /directory/{id} {
+      allow read: if owner();
+      allow create, update: if signed() && id == me()
+        && exists(/databases/$(database)/documents/users/$(id))
+        && request.resource.data.keys().hasOnly(['email','verified','seen'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.verified == request.auth.token.email_verified
+        && request.resource.data.seen == request.time;
+      allow delete: if signed() && id == me()
+        && !existsAfter(/databases/$(database)/documents/users/$(id));
+    }
+    match /bans/{id} {
+      allow get: if request.auth != null && (id == me() || owner());
+      allow list: if owner();
+      allow create, update: if owner() && id != me()
+        && exists(/databases/$(database)/documents/directory/$(id))
+        && request.resource.data.keys().hasOnly(['reason','at','by'])
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.reason.matches('(?s).*[^\\s].*')
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow delete: if owner();
+    }
+
     function me() { return request.auth.uid; }
     function member(d) { return signed() && (d.a == me() || d.b == me()); }
     function listed(id) {
