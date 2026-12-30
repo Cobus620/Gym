@@ -11,9 +11,11 @@
     <script>
       // Clear the one-time link before loading the rest of ASCND.
       let ascndResetLink = null;
+      const ascndResetReturn = location.pathname.endsWith("/reset.html") &&
+        new URLSearchParams(location.search).get("return")==="1";
       if (location.pathname.endsWith("/reset.html")) {
         const params = new URLSearchParams(location.hash.slice(1));
-        ascndResetLink = params.get("mode")==="resetPassword" ? params.get("oobCode") || "" : "";
+        if (!ascndResetReturn) ascndResetLink = params.get("mode")==="resetPassword" ? params.get("oobCode") || "" : "";
         history.replaceState(null, "", "./");
       }
     </script>
@@ -1160,7 +1162,7 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=20"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=76"></script>
+    <script src="./app.js?v=77"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>

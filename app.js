@@ -5347,14 +5347,14 @@ const SIX_DIGIT_RESET = false;
 let useResetPin=SIX_DIGIT_RESET;
 function configureReset(pin){
   useResetPin=pin && SIX_DIGIT_RESET;
-  $("#reset-instructions").textContent = useResetPin ? "Enter your account email to receive a six-digit code." : "Enter your account email. Open the link in your email on a device where you used ASCND. Choose a new password there to sign in.";
+  $("#reset-instructions").textContent = useResetPin ? "Enter your account email to receive a six-digit code." : "Enter your account email. Open the link in your email on a device where you used ASCND. Choose a new password, then return to ASCND to log in.";
   $("#reset-send").textContent=useResetPin ? "Send six-digit code" : "Send reset email";
   $("#reset-alternative").hidden=!SIX_DIGIT_RESET;
   $("#reset-alternative").textContent=useResetPin ? "Use an email link instead" : "Use a six-digit code instead";
   $("#have-reset-code").textContent=useResetPin ? "I already have a six-digit code" : "Use a link on this device";
   $("#reset-hint").textContent=useResetPin
     ? "Enter the latest six-digit code from your email. It expires in 10 minutes. Never share it."
-    : "Open the link in the latest ASCND email. Set a new password there and ASCND will sign you in. No email code is needed.";
+    : "Open the latest email link and save your new password. Tap Continue or return here to log in. No email code is needed.";
   $("#reset-label").textContent=useResetPin ? "Six-digit code" : "Reset link";
   const field=$("#reset-code");
   $("#reset-manual").open=useResetPin;
@@ -5462,7 +5462,12 @@ $("#reset-email-form").addEventListener("submit",async event => {
     if(useResetPin) await resetPinRequest("request",email);
     else {
       const cloud = await cloudClient();
-      try { await cloud.sendPasswordResetEmail(cloud.auth,email); }
+      try {
+        // Firebase hosts the password form. Return with no email, password or token in the URL.
+        await cloud.sendPasswordResetEmail(cloud.auth,email,{
+          url:"https://ascndgym.web.app/reset.html?return=1",handleCodeInApp:false
+        });
+      }
       catch (error) { if (error.code !== "auth/user-not-found") throw error; }
     }
     resetStage("code");
@@ -6410,14 +6415,21 @@ configureInstallButton();
 registerServiceWorker();
 const firstVisit = !accounts.length && !migrationData && !localStorage.getItem(REMEMBERED_ACCOUNT_KEY) && navigator.onLine !== false;
 const openingReset=typeof ascndResetLink==="string";
-if (openingReset) {
+const returningFromReset=typeof ascndResetReturn!=="undefined" && ascndResetReturn;
+if (returningFromReset) {
+  // A return URL is navigation only. Firebase must still authenticate the user.
+  showAuthModal("login");
+  $("#auth-description").hidden=false;
+  $("#auth-description").textContent="Log in with your email and new password. If your history is locked, use a device where you stayed signed in.";
+  $("#auth-email").focus();
+} else if (openingReset) {
   showAuthModal("login");
   openRecovery();
   checkResetLink(ascndResetLink,true);
   ascndResetLink=null;
 } else if (firstVisit) welcomeScreen.showModal();
 else showAuthModal("login");
-if (!openingReset && !firstVisit) restoreRememberedLogin().catch((error) => {
+if (!returningFromReset && !openingReset && !firstVisit) restoreRememberedLogin().catch((error) => {
   console.error("Could not initialize the ASCND cloud account.", error);
   if (!isAuthenticated && !$("#profile-modal").open && !$("#auth-submit").disabled) {
     render();
