@@ -4344,7 +4344,7 @@ const TOUR_STEPS = [
   ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
   ["progress", "#muscle-map .mm-map", "See what you’ve trained", "Select a muscle to see its level. Under Charts, tap a result or use the arrows to compare personal bests."],
   ["nutrition", "#n-wheel", "Track your meals", "Log a food or scan a label. Below the wheel, set your weekly routine and check the separate nutrient bars. Partial totals have missing food data."],
-  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. In My profile, choose Bugs & improvements to share feedback."],
+  ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. In My profile, open Bugs & improvements and tap Send to share feedback."],
   ["overview", "#log-selected-day", "Log a workout", "Choose an exercise, enter the set details and tap +. Edit individual sets or repeat the last one, then tap Log session."]
 ];
 
@@ -5215,12 +5215,15 @@ helpCentre.addEventListener("close",()=>{
   helpCentre.querySelectorAll("details").forEach(section=>section.open=false);
 });
 
-const feedbackEmail = "gymwebsite620@gmail.com";
-$("#feedback-route").textContent="Review the draft in your email app and send it to "+feedbackEmail+".";
+// The receiving address lives only in the private delivery service.
+const feedbackEndpoint = "https://script.google.com/macros/s/AKfycbycb04Aw04GogGlc_IHVraEsPwT_l-JkBBQUM6oZlfGn-x2yZI9IHfN_CVKyEsiRxBH/exec";
 const feedbackDialog = $("#feedback-modal");
 const feedbackForm = $("#bug-report");
 const feedbackStatus = $("#bug-status");
 const feedbackMessage = $("#bug-description");
+const feedbackSend = $("#feedback-send");
+let feedbackBusy = false;
+let feedbackAttempt = null;
 function feedbackType(idea) {
   $("#report-bug").setAttribute("aria-pressed",String(!idea));
   $("#suggest-change").setAttribute("aria-pressed",String(idea));
@@ -5236,7 +5239,9 @@ $("#open-feedback").onclick=$("#help-feedback").onclick=()=>{
   feedbackDialog.scrollTop=0;
 };
 $("#feedback-close").onclick=()=>feedbackDialog.close();
+feedbackDialog.addEventListener("cancel",e=>{if(feedbackBusy)e.preventDefault();});
 feedbackDialog.addEventListener("close",()=>{
+  feedbackAttempt=null;
   feedbackForm.reset();
   feedbackType(false);
 });
@@ -5245,40 +5250,72 @@ $("#suggest-change").onclick=()=>feedbackType(true);
 feedbackForm.oninput=()=>feedbackStatus.textContent="";
 feedbackForm.onsubmit=async event=>{
   event.preventDefault();
-  const description=feedbackMessage.value.trim();
-  if (!description) {
-    feedbackStatus.textContent="Please describe the issue or idea.";
+  if (feedbackBusy) return;
+  const message=feedbackMessage.value.trim();
+  if (!message || message.length>1500) {
+    feedbackStatus.textContent="Please describe the issue or idea in up to 1,500 characters.";
     feedbackMessage.focus();
     return;
   }
   const idea=$("#suggest-change").getAttribute("aria-pressed")==="true";
-  const subject="ASCND · "+(idea ? "Improvement idea" : "Bug report")+" · "+$("#bug-area").value;
-  const lines=[subject,localDate(new Date()),"",description];
-  if (!idea && $("#bug-technical").checked) {
-    lines.push("","Device diagnostics",JSON.stringify(globalThis.ascndDiagnostics?.report() || [],null,2));
+  const area=$("#bug-area").value;
+  const include=!idea && $("#bug-technical").checked;
+  const key=JSON.stringify([idea,area,message,include]);
+  if (feedbackAttempt?.key!==key) {
+    const report={id:crypto.randomUUID(),type:idea?"idea":"bug",area,message};
+    if (include) report.diagnostics=globalThis.ascndDiagnostics?.report()||[];
+    feedbackAttempt={key,report};
   }
-  const body=lines.join("\n");
-  if (event.submitter?.id==="feedback-download") {
-    downloadFile(idea ? "improvement.txt" : "bug-report.txt",body);
-    feedbackStatus.textContent="File prepared. Review it before sharing. Nothing was sent.";
-    return;
-  }
-  if (event.submitter?.id==="feedback-copy") {
-    try {
-      await navigator.clipboard.writeText(body);
-      feedbackStatus.textContent="Copied. Paste into a private message or email to share it.";
-    } catch {
-      feedbackStatus.textContent="Copy unavailable. Download the text file instead.";
+  const {report}=feedbackAttempt;
+  if (event.submitter?.id==="feedback-copy" || event.submitter?.id==="feedback-download") {
+    const body=["ASCND · "+(idea?"Improvement idea":"Bug report")+" · "+area,message,
+      include ? JSON.stringify(report.diagnostics,null,2) : ""].join("\n\n").trim();
+    if (event.submitter.id==="feedback-download") {
+      downloadFile(idea?"improvement.txt":"bug-report.txt",body);
+      feedbackStatus.textContent="Saved a copy. Nothing was sent.";
+    } else {
+      try {
+        await navigator.clipboard.writeText(body);
+        feedbackStatus.textContent="Copied. Nothing was sent.";
+      } catch { feedbackStatus.textContent="Copy unavailable. Try saving a text file."; }
     }
     return;
   }
-  const draft="mailto:"+feedbackEmail+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
-  if (draft.length>1900) {
-    feedbackStatus.textContent="This report is too long for an email link. Copy it or attach the downloaded file to your email.";
+  if (!feedbackEndpoint || !navigator.onLine) {
+    feedbackStatus.textContent=feedbackEndpoint ? "You're offline. Reconnect and tap Send." : "Delivery isn’t connected yet. Save a copy for later.";
     return;
   }
-  feedbackStatus.textContent="Review and send in your email app. If it didn’t open, copy or download the report.";
-  window.location.href=draft;
+  feedbackBusy=true;
+  const controls=Array.from(feedbackForm.elements).filter(control=>!control.disabled);
+  controls.forEach(control=>control.disabled=true);
+  feedbackSend.textContent="Sending…";
+  feedbackStatus.textContent="Sending your feedback…";
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),25000);
+  try {
+    const response=await fetch(feedbackEndpoint,{
+      method:"POST",credentials:"omit",referrerPolicy:"no-referrer",signal:controller.signal,
+      headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(report)
+    });
+    if (!response.ok) throw new Error();
+    const receipt=await response.json();
+    if (receipt.ok!==true || receipt.id!==report.id) throw new Error();
+    if (feedbackAttempt?.report===report) {
+      feedbackAttempt=null;
+      feedbackForm.reset();
+      feedbackType(false);
+      feedbackStatus.textContent=idea ? "Idea sent. Thank you!" : "Bug report sent. Thank you!";
+    }
+  } catch {
+    if (feedbackAttempt?.report===report)
+      feedbackStatus.textContent="Couldn’t confirm delivery. Your message is still here. Try again or save a copy.";
+  } finally {
+    clearTimeout(timeout);
+    feedbackBusy=false;
+    controls.forEach(control=>control.disabled=false);
+    feedbackSend.textContent="Send";
+    if (feedbackDialog.open) feedbackStatus.scrollIntoView({block:"nearest"});
+  }
 };
 
 function showDiagnostics(){

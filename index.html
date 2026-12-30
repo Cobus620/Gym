@@ -903,11 +903,12 @@
         </label>
         <label class="remember-device" id="diagnostic-choice"><input type="checkbox" id="bug-technical"> Include device error diagnostics</label>
         <p id="feedback-note">Leave out passwords, recovery codes, personal details and health information.</p>
-        <p id="feedback-route">Review and send the draft in your email app. Nothing is sent automatically.</p>
+        <p id="feedback-route">Send directly to ASCND. Your account details are not included.</p>
         <div id="feedback-actions">
-          <button type="submit" class="button button-primary full-button" id="feedback-email">Open email draft</button>
+          <button type="submit" class="button button-primary full-button" id="feedback-send">Send</button>
+          <details class="fold"><summary>Save a copy</summary>
           <button type="submit" class="button button-secondary full-button" id="feedback-copy">Copy feedback</button>
-          <button type="submit" class="text-button" id="feedback-download">Download text file</button>
+          <button type="submit" class="text-button" id="feedback-download">Download text file</button></details>
         </div>
         <p role="status" id="bug-status"></p>
       </form>
@@ -1162,7 +1163,7 @@
     <script src="./friends.js?v=4"></script>
     <script src="./muscles.js?v=20"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=77"></script>
+    <script src="./app.js?v=78"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>
