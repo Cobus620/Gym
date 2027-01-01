@@ -1934,14 +1934,16 @@ function showInstallInstructions() {
   if (!$("#install-modal").open) $("#install-modal").showModal();
 }
 
+const appDisplay = window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)");
+const inInstalledApp = () => appDisplay.matches || navigator.standalone === true;
+
 function configureInstallButton() {
   const buttons = $$("#install-app, [data-install-app]");
-  const standalone = window.matchMedia?.("(display-mode: standalone)");
   let installPrompt = null;
   let installed = false;
   function refresh() {
-    const hidden = standalone?.matches || navigator.standalone === true || installed;
-    buttons.forEach(button => { button.hidden = hidden; });
+    const hidden = inInstalledApp();
+    buttons.forEach(button => { button.hidden = hidden || (installed && button.id !== "install-app"); });
   }
   function remember(value) {
     installed = value;
@@ -1955,7 +1957,7 @@ function configureInstallButton() {
     installed = localStorage.getItem(INSTALLED_APP_KEY) === "true";
   } catch { /* Use display mode alone. */ }
   refresh();
-  standalone?.addEventListener?.("change", refresh);
+  appDisplay.addEventListener?.("change", refresh);
   window.addEventListener("storage", event => {
     if (event.key !== INSTALLED_APP_KEY) return;
     installed = event.newValue === "true";
@@ -2018,25 +2020,24 @@ function watchUpdates(registration, workers) {
   let applying = false;
   let changed = false;
   let timer;
-  const display=window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)");
-  const installed=()=>display.matches || navigator.standalone===true;
+
   function paint() {
     const available=!!waiting || changed;
     for (const button of buttons) {
-      button.hidden=!installed();
+      button.hidden=!inInstalledApp();
       button.disabled=!available || applying;
-      button.textContent=!available ? "" : applying ? "Updating…" : "Update app";
-      button.setAttribute("aria-label",button.textContent || "App up to date");
+      button.textContent=applying ? "Updating…" : "Update";
+      button.setAttribute("aria-label",available ? button.textContent : "Update (app up to date)");
       button.title=button.getAttribute("aria-label");
     }
   }
-  display.addEventListener?.("change",paint);
+  appDisplay.addEventListener?.("change",paint);
   paint();
   const offer = worker => {
     waiting=worker;
     paint();
     // Browser tabs adopt a cached release at startup, never interrupt a live workout.
-    if(!installed() && worker && !applying && canRefreshWebsite()) {
+    if(!inInstalledApp() && worker && !applying && canRefreshWebsite()) {
       applying=true;
       worker.postMessage({type:"APPLY_UPDATE"});
     }
@@ -2051,7 +2052,7 @@ function watchUpdates(registration, workers) {
   };
   const initial = workers.controller;
   workers.addEventListener("controllerchange", () => {
-    if (applying && (installed() || canRefreshWebsite())) return location.reload();
+    if (applying && (inInstalledApp() || canRefreshWebsite())) return location.reload();
     applying=false;
     if (initial || waiting) {
       changed = true;
@@ -2086,7 +2087,7 @@ function watchUpdates(registration, workers) {
     lastCheck = Date.now();
     registration.update().catch(() => { lastCheck = 0; });
   }
-  if(!installed()) checkForUpdate();
+  if(!inInstalledApp()) checkForUpdate();
   window.addEventListener("online",checkForUpdate);
   document.addEventListener("visibilitychange",checkForUpdate);
   setInterval(checkForUpdate, 30*60*1000);
@@ -4609,23 +4610,19 @@ moreMenu.addEventListener("click", event => {
 // Move the real log control so keyboard access and tour targets follow the layout.
 function placePhoneActions() {
   if (moreMenu.open) moreMenu.close();
-  const install = $("#install-app");
   const log = $("#open-session");
   if (phoneScreen?.matches) {
-    moreMenu.append(install);
     $('.nav-link[data-view="nutrition"]').before(log);
     if (isAuthenticated && state.profile && $("#home-calendar").dataset.range === "week") {
       selectTrainingDate(selectedDate);
     }
   } else {
     $(".topbar-right").append(log);
-    log.before(install);
   }
 }
 if (phoneScreen?.matches) placePhoneActions();
 phoneScreen?.addEventListener?.("change", placePhoneActions);
 $("#phone-shop").addEventListener("click", () => navigateTo("gems"));
-$("#install-app").addEventListener("click", () => { if (moreMenu.open) moreMenu.close(); });
 for (const button of $$("[data-jump]")) {
   const menu=button.closest(".section-menu");
   const section=$(button.dataset.jump);
