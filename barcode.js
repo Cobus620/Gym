@@ -445,16 +445,17 @@ const RiseBarcode = (() => {
     await scan();
   }
   async function search(query,signal) {
-    const params=new URLSearchParams({search_terms:query,search_simple:"1",action:"process",
-      fields:"code,product_name,product_name_en,product_name_af,brands",json:"1",page_size:"24",app_name:"ASCND"});
-    const response=await fetch("https://world.openfoodfacts.org/cgi/search.pl?"+params,{
+    const params=new URLSearchParams({q:query,langs:"en",
+      fields:"code,product_name,brands",page_size:"24"});
+    const response=await fetch("https://search.openfoodfacts.org/search?"+params,{
       signal,credentials:"omit",referrerPolicy:"no-referrer"
     });
     if(!response.ok) throw Error("Search unavailable");
-    const {products}=await response.json();
+    const {hits:products}=await response.json();
     if(!Array.isArray(products)) throw Error("Unexpected product list");
     const seen=new Set();
-    return products.map(p=>({code:normalize(p.code),...product(p)})).filter(item=>{
+    return products.map(p=>({code:normalize(p.code),name:String(p.product_name || "").slice(0,96),
+      brand:(Array.isArray(p.brands) ? p.brands.join(", ").replace(/\b[a-z]{2}:/g,"").replaceAll("-"," ") : String(p.brands || "")).slice(0,64)})).filter(item=>{
       if(!item.code || !item.name || seen.has(key(item.code))) return false;
       seen.add(key(item.code));
       return true;
