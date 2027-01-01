@@ -3,9 +3,9 @@ const NutritionModel = (() => {
   const activities = [
     ["Sedentary", "Exercise less than once a week", 1.2],
     ["Lightly active", "Exercise 1–2 days per week", 1.375],
-    ["Moderately active", "Exercise 3–5 days per week", 1.55],
-    ["Very active", "Exercise 6–7 days per week", 1.725],
-    ["Extremely active", "Exercise more than once a day on most days, or exercise alongside a physical job", 1.9]
+    ["Moderately active", "Exercise 3–4 days per week", 1.55],
+    ["Very active", "Exercise 5–7 days per week", 1.725],
+    ["Extremely active", "Your job involves strenuous physical work all day, every workday", 1.9]
   ];
   const meals = ["Breakfast", "Lunch", "Dinner", "Snacks"];
   const settings = (data = {}) => ({
