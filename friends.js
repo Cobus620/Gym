@@ -192,7 +192,8 @@ const Friends = (() => {
         const found=await c.getDocs(c.query(directory,c.where("key",">=",key),c.where("key","<",key+"\uf8ff"),c.orderBy("key"),c.limit(20)));
         if (!valid()) return;
         results.replaceChildren();
-        for(const item of found.docs) {
+        const score=rankSearch(key);
+        for(const item of [...found.docs].sort((a,b)=>score(a.data().name)-score(b.data().name) || a.data().name.length-b.data().name.length)) {
           if(item.id===uid) continue;
           const [a,b]=[uid,item.id].sort(), pair=a+"."+b;
           const link=byId.get(pair)?.data();

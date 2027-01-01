@@ -29,7 +29,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="styles.css?v=45" />
-    <link rel="stylesheet" href="finish.css?v=8" />
+    <link rel="stylesheet" href="finish.css?v=9" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -316,7 +316,7 @@
               <label class="field">Exercise
                 <select id="max-exercise" name="exercise" required></select>
               </label>
-              <label class="field"><span id="max-value-label">NEW ONE-REP MAX</span> <span class="unit" id="max-unit">KG</span><input id="max-value" name="value" type="number" min="1" max="1000" step="0.1" placeholder="e.g. 80" required /></label>
+              <label class="field"><span id="max-value-label">NEW ONE-REP MAX</span> <span class="unit" id="max-unit">KG</span><input id="max-value" name="value" type="number" min="1" max="1000" step="any" placeholder="80.0" required /></label>
               <button class="button button-primary" type="submit">Save new max</button>
             </form>
             <p class="checkin-copy" id="max-hint" aria-live="polite"></p>
@@ -411,7 +411,7 @@
               <div class="n-head"><h2>My recipes</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-recipe"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan ingredient</button><button type="button" class="n-link" data-n="new-recipe">＋ New recipe</button></div>
               <form id="n-recipe" hidden>
                 <div class="n-grid">
-                  <label class="field">Recipe name<input required maxlength="64" id="n-recipe-name" placeholder="e.g. Morning smoothie"></label>
+                  <label class="field">Recipe name<input required maxlength="64" id="n-recipe-name" placeholder="Morning smoothie"></label>
                   <label class="field">Default meal<select id="n-recipe-meal"></select></label>
                 </div>
                 <div id="n-ingredients"></div>
@@ -427,7 +427,7 @@
               <div class="n-head"><h2 id="n-picker-title">Log food</h2><button type="button" class="button button-secondary scan-trigger" data-n="scan-food"><svg aria-hidden="true" width="22" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2H1v4m16-4h4v4M1 14v4h4m16-4v4h-4M5 5v10M8 5v10m3-10v10m2-10v10m4-10v10"/></svg>Scan barcode</button><button class="n-link" data-n="custom">＋ Custom food</button></div>
               <form id="n-log">
                 <div class="n-grid">
-                  <label class="field">Search foods<input id="n-search" type="search" placeholder="Food name or barcode" autocomplete="off"></label>
+                  <label class="field">Search foods<input id="n-search" maxlength="96" type="search" placeholder="Food name or barcode" autocomplete="off"></label>
                   <label class="field">Category<select id="n-group"></select></label>
                 </div>
                 <div class="food-tools" aria-label="Filter foods" role="group">
@@ -436,12 +436,17 @@
                   <button type="button" data-n="filter" data-id="favourites" aria-pressed="false">Favourites</button>
                 </div>
                 <div id="n-results"></div>
+                <div id="n-online" hidden>
+                  <button class="button button-secondary" type="button" id="n-online-search">Search Open Food Facts</button>
+                  <small>Tap to send this food name to Open Food Facts (ODbL).</small>
+                  <p role="status" id="n-online-status"></p><div id="n-online-results"></div>
+                </div>
                 <div id="n-item" hidden>
                   <div class="n-head"><strong id="n-food"></strong><button type="button" class="n-link" data-n="star" id="n-star"></button></div>
                   <p id="n-source"></p>
                   <div class="n-grid">
                     <label class="field">Portion<select id="n-portion"></select></label>
-                    <label class="field" hidden id="n-manual"><span></span><input id="n-amount" type="number" step="any" min="0.01" max="10000"></label>
+                    <label class="field" hidden id="n-manual"><span></span><input id="n-amount" type="number" step="any" min="0.1" max="10000"></label>
                     <label class="field">Quantity<input type="number" step="any" min="0.01" max="100" value="1" required id="n-qty"></label>
                     <label class="field" id="n-meal-field">MEAL<select id="n-meal"></select></label>
                   </div>
@@ -465,7 +470,7 @@
                     <label class="field">Protein · g<input id="n-p" type="number" min="0" max="100" step="any" required></label>
                     <label class="field">Carbs · g<input id="n-c" type="number" min="0" max="100" step="any" required></label>
                     <label class="field">Fat · g<input id="n-f" type="number" min="0" max="100" step="any" required></label>
-                    <label class="field">Serving weight or volume · g / ml<input id="n-serving" type="number" step="any" min="0.01" max="10000" required value="100"></label>
+                    <label class="field">Serving weight or volume · g / ml<input id="n-serving" type="number" step="any" min="0.1" max="10000" required value="100"></label>
                   </div>
                   <details class="n-extra" id="n-custom-extras"></details><button class="button button-secondary">Save &amp; select food</button>
                 </form>
@@ -504,7 +509,7 @@
             <section class="panel goal-form-panel">
               <div class="panel-heading"><div><p class="eyebrow">ADD A GOAL</p><h2>What are you working toward?</h2></div></div>
               <form id="goal-form" class="goal-form">
-                <label class="field field-wide">GOAL DESCRIPTION<input id="goal-description" name="description" type="text" maxlength="100" placeholder="e.g. Ring fight" required /></label>
+                <label class="field field-wide">GOAL DESCRIPTION<input id="goal-description" name="description" type="text" maxlength="100" placeholder="Run my first 5 km" required /></label>
                 <label class="field field-wide">GOAL DATE<input id="goal-date" name="date" type="date" required /></label>
                 <button class="button button-primary modal-submit" type="submit">Set goal</button>
               </form>
@@ -662,7 +667,7 @@
               <p class="checkin-copy">Check-ins keep your starting weight unchanged.</p>
               <form id="checkin-form" class="checkin-form">
                 <label for="checkin-weight">CURRENT WEIGHT <span>KG</span></label>
-                <div class="input-with-action"><input id="checkin-weight" name="weight" type="number" min="1" max="500" step="0.1" placeholder="e.g. 72.5" required /><button class="button button-primary" type="submit">Save check-in</button></div>
+                <div class="input-with-action"><input id="checkin-weight" name="weight" type="number" min="1" max="500" step="any" placeholder="72.5" required /><button class="button button-primary" type="submit">Save check-in</button></div>
               </form>
               <div class="checkin-history" id="checkin-history"></div>
             </section>
@@ -760,11 +765,11 @@
         <h2 id="profile-modal-title">Start your story.</h2>
         <p class="modal-intro">A few starting numbers help ASCND measure how far you go. You can update your profile later.</p>
         <div class="form-grid">
-          <label data-setup="1" class="field field-wide">Your name<input name="name" type="text" maxlength="40" placeholder="e.g. Alex" autocomplete="name" required /></label>
+          <label data-setup="1" class="field field-wide">Your name<input name="name" type="text" maxlength="40" placeholder="Alex" autocomplete="name" required /></label>
           <label data-setup="2" class="field">Height <span class="unit">cm</span><input name="height" type="number" min="80" max="250" step="1" placeholder="175" required /></label>
-          <label data-setup="2" class="field">Starting weight <span class="unit">kg</span><input name="weight" type="number" min="1" max="500" step="0.1" placeholder="72.5" required /></label>
+          <label data-setup="2" class="field">Starting weight <span class="unit">kg</span><input name="weight" type="number" min="1" max="500" step="any" placeholder="72.5" required /></label>
           <label data-setup="1" class="field">Gender<select name="gender" required><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
-          <label data-setup="1" class="field">Age in years<input name="age" type="number" required min="1" max="120" step="1"></label>
+          <label data-setup="1" class="field">Date of birth<input name="birthDate" type="date" autocomplete="bday" required></label>
           <label data-setup="2" class="field field-wide">Activity level<select name="activity" id="profile-activity" required aria-describedby="activity-guide"></select></label>
           <details data-setup="2" class="field-wide fold"><summary>Which activity level fits me?</summary><div id="activity-guide"></div></details>
           <div data-setup="2" class="field-wide" id="manual-starts" hidden><label class="remember-device"><input type="checkbox" id="enter-maxes"><span>Add my starting lifts and reps (optional)</span></label></div>
@@ -772,7 +777,7 @@
           <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Pull-ups or alternative<select name="choice-pullups"></select></label><label class="field">Reps<input name="pullups" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
           <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Hanging leg raises or alternative<select name="choice-hangingLegRaises"></select></label><label class="field">Reps<input name="hangingLegRaises" type="number" min="0" max="1000" step="1" placeholder="Auto" /></label></div>
           <div data-setup="3" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Dips or alternative<select name="choice-dips"></select></label><label class="field">Reps<input name="dips" type="number" min="0" max="500" step="1" placeholder="Auto" /></label></div>
-          <div data-setup="4" class="field field-wide baseline-caption">STARTING ONE-REP MAXES <span>Leave blank to estimate from your first session.</span></div>
+          <div data-setup="4" class="field field-wide baseline-caption">STARTING MAXES <span>Enter kg for lifts or reps for bodyweight exercises. Leave blank to use your first session.</span></div>
           <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Bench press or alternative<select name="choice-benchPress"></select></label><label class="field">Kg<input name="benchPressMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
           <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Deadlift or alternative<select name="choice-deadlift"></select></label><label class="field">Kg<input name="deadliftMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
           <div data-setup="4" class="field-wide" style="display:grid;grid-template-columns:minmax(0,1fr) 30%;align-items:end;gap:12px"><label class="field">Barbell squat or alternative<select name="choice-squat"></select></label><label class="field">Kg<input name="squatMax" type="number" min="1" max="1000" step="0.1" placeholder="Auto" /></label></div>
@@ -828,6 +833,7 @@
       <div class="modal-form" style="gap:16px">
         <h2 id="verification-heading">Verify your email</h2>
         <strong id="verification-address"></strong>
+        <p class="verification-tip">Your verification email may land in Spam or Junk. Check there if it’s missing from your inbox.</p>
         <p class="modal-intro" id="verification-status" role="status"></p>
         <button type="button" class="button button-primary" id="verification-check">I’ve verified</button>
         <button type="button" class="button button-secondary" id="verification-resend">Resend email</button>
@@ -869,7 +875,7 @@
     <dialog class="modal" id="help-centre" aria-labelledby="help-heading">
       <div class="modal-form">
         <div class="modal-top"><h2 id="help-heading">Help centre</h2><button type="button" class="icon-button" id="help-close" aria-label="Close help">×</button></div>
-        <details class="fold"><summary>Where is my unfinished workout?</summary><p>Open Overview and choose Resume workout. Check the date before saving. Tomorrow’s workouts are plans and earn XP only once logged.</p></details>
+        <details class="fold"><summary>Where is my unfinished workout?</summary><p>Open Overview and choose Resume workout. Check the date before saving. Future workouts are plans and earn XP only once logged.</p></details>
         <details class="fold"><summary>How do I log a meal again?</summary><p>In Nutrition, choose Recent or Favourites under Log food. Choose a portion and meal, then add it. Use My recipes to combine two or more foods.</p></details>
         <details class="fold"><summary>Why won’t the camera open?</summary><p>Open ASCND in your browser and allow camera access for this site. If the camera is busy, close other camera apps. You can also choose a photo or type the barcode digits.</p></details>
         <details class="fold"><summary>Can I use ASCND offline?</summary><p>On a private device, choose Keep me logged in when signing in online. Let the app finish installing. Reconnect to sync before switching devices. New accounts, email resets and online barcode lookups require internet access.</p></details>
@@ -1034,16 +1040,16 @@
       <div class="n-head"><h2 id="n-scan-title">Scan barcode</h2><button type="button" class="icon-button" id="n-scan-close" aria-label="Close scanner">×</button></div>
       <p>Keep the bars upright and centre the whole barcode. Camera images stay on your device. ASCND checks local products first, then sends unknown codes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" class="button button-primary" id="n-camera-toggle">Start camera</button>
+        <button type="button" class="button button-primary" id="n-camera-toggle">Allow camera &amp; scan</button>
         <button type="button" class="button button-secondary" id="n-take-photo">Take photo</button>
         <input type="file" id="n-snap" accept="image/*" capture="environment" hidden>
       </div>
       <p role="status" id="n-scan-status"></p>
       <button type="button" class="button button-primary" id="n-resume-preview" hidden>Show camera preview</button>
-      <details id="n-camera-help" hidden>
-        <summary>Camera access help</summary>
-        <p>In Chrome, open the site controls beside the address, choose Permissions and allow Camera. In Safari, open the page menu and check Website Settings → Camera.</p>
-        <p>Also check the browser’s camera permission in device settings. If you opened ASCND inside another app, open the site directly in Chrome or Safari. Return here and tap Start camera again.</p>
+      <details id="n-camera-help" class="fold">
+        <summary>How to allow camera access</summary>
+        <p><b>Chrome</b> · Tap the sliders beside the web address → Permissions or Site settings → Camera → Allow. Reload if prompted.<br><b>Safari</b> · Open the page menu → Website Settings → Camera → Allow.</p>
+        <p>If you use the installed app, check your device settings for camera access for ASCND or your browser. Return here and retry. You can also use Take photo.</p>
       </details>
       <div id="n-camera" hidden><video id="n-video" autoplay muted playsinline webkit-playsinline></video></div>
       <button type="button" id="n-capture" class="button button-secondary" hidden>Read frame</button>
@@ -1055,12 +1061,13 @@
       </form>
       <button type="button" class="n-link" id="n-photo-pick">Choose a barcode photo</button>
       <input type="file" id="n-photo" accept="image/*" hidden>
+      <button id="n-find-name" type="button" class="button button-secondary" hidden>Search by product name</button>
       <form id="n-review" hidden>
         <div class="n-grid">
           <label class="field">Product name<input id="n-product" maxlength="96" required></label>
           <label class="field">Brand<input id="n-brand" maxlength="64"></label>
           <label class="field">Label values per<select id="n-basis" required><option value="">Choose unit</option><option value="g">100 g</option><option value="ml">100 ml</option></select></label>
-          <label class="field">One serving (g or ml)<input id="n-size" required type="number" min="0.01" max="10000" step="any"></label>
+          <label class="field">One serving (g or ml)<input id="n-size" required type="number" min="0.1" max="10000" step="any"></label>
           <label class="field">Calories (kcal)<input id="n-scan-kcal" required type="number" min="0" max="1000" step="any"></label>
           <label class="field">Protein (g)<input id="n-scan-protein" required type="number" min="0" max="100" step="any"></label>
           <label class="field">Carbs (g)<input id="n-scan-carbs" required type="number" min="0" max="100" step="any"></label>
@@ -1107,7 +1114,7 @@
           </select>
         </label>
         <label class="field date-field" id="session-template-name-field" hidden>Saved session name
-          <input id="session-template-name" name="templateName" type="text" maxlength="60" placeholder="e.g. Upper body A" />
+          <input id="session-template-name" name="templateName" type="text" maxlength="60" placeholder="Upper body A" />
         </label>
         <label class="field date-field" id="session-date-field">Session date<input id="session-date" name="date" type="date" required /></label>
         </div>
@@ -1126,10 +1133,10 @@
                 <option value="weighted">Additional weight</option>
               </select>
             </label>
-            <label class="field" id="exercise-weight-field">Weight <span class="unit">kg</span><input id="exercise-weight" name="weight" type="text" inputmode="decimal" placeholder="10" /></label>
+            <label class="field" id="exercise-weight-field">Weight <span class="unit">kg</span><input id="exercise-weight" name="weight" type="text" inputmode="decimal" placeholder="10.0" /></label>
             <label class="field" id="exercise-reps-field">Reps<input id="exercise-reps" name="reps" type="number" min="1" max="1000" step="1" placeholder="10" /></label>
-            <label class="field" id="exercise-duration-field" hidden>Duration <span class="unit" id="exercise-duration-unit">seconds</span><input id="exercise-duration" name="duration" type="number" min="1" max="36000" step="1" placeholder="e.g. 60" /></label>
-            <label class="field" id="exercise-distance-field" hidden>Distance <span class="unit">km</span><input id="exercise-distance" name="distance" type="number" min="0.01" max="1000" step="0.01" placeholder="e.g. 5" /></label>
+            <label class="field" id="exercise-duration-field" hidden>Duration <span class="unit" id="exercise-duration-unit">seconds</span><input id="exercise-duration" name="duration" type="number" min="1" max="36000" step="1" placeholder="60" /></label>
+            <label class="field" id="exercise-distance-field" hidden>Distance <span class="unit">km</span><input id="exercise-distance" name="distance" type="number" min="0.01" max="1000" step="0.01" placeholder="5" /></label>
             <label class="field" id="exercise-sets-field">Sets<input id="exercise-sets" name="sets" type="number" min="1" max="30" step="1" value="3" required /></label>
             <button class="button button-add" id="add-exercise" type="button" aria-label="Add exercise">＋</button>
           </div>
@@ -1157,13 +1164,13 @@
     </dialog>
 
     <script src="./foods.js?v=5"></script>
-    <script src="./nutrition-model.js?v=4"></script>
-    <script src="./barcode.js?v=10"></script>
-    <script src="./nutrition.js?v=24"></script>
-    <script src="./friends.js?v=4"></script>
-    <script src="./muscles.js?v=20"></script>
+    <script src="./nutrition-model.js?v=5"></script>
+    <script src="./barcode.js?v=11"></script>
+    <script src="./nutrition.js?v=25"></script>
+    <script src="./friends.js?v=5"></script>
+    <script src="./muscles.js?v=21"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=79"></script>
+    <script src="./app.js?v=80"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>

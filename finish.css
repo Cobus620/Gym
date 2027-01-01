@@ -584,3 +584,14 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
 #n-routine-fields select { max-width:100%; min-width:0; }
 #n-routine-fields[hidden],#n-routine[hidden] {display:none!important}
 #n-scan-extras .n-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px; }
+
+
+/* Consistent hint contrast for light and dark fields, including modal forms. */
+body :is(input,textarea)::placeholder { color:currentColor !important; opacity:.56 !important; font:inherit; }
+#exercise-sets:not(.edited):not(:focus) { color:color-mix(in srgb, currentColor 56%, transparent); }
+.verification-tip { color:var(--lime); line-height:1.45; margin:8px 0; }
+#n-online { margin-block:12px; }
+#n-online small { display:block; margin:8px 0; line-height:1.4; }
+#n-online-results { display:grid; gap:8px; }
+#n-online-results button { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+#n-camera-help { margin-block:10px; line-height:1.5; }

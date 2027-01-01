@@ -1,11 +1,11 @@
 // Keep full precision until presentation. Energy reported by labels can include fibre.
 const NutritionModel = (() => {
   const activities = [
-    ["Sedentary", "Little or no exercise", 1.2],
-    ["Lightly active", "Light exercise 1–3 days per week", 1.375],
-    ["Moderately active", "Moderate exercise 3–5 days per week", 1.55],
-    ["Very active", "Hard exercise 6–7 days per week", 1.725],
-    ["Extremely active", "Very intense activity or physically demanding work", 1.9]
+    ["Sedentary", "Exercise less than once a week", 1.2],
+    ["Lightly active", "Exercise 1–2 days per week", 1.375],
+    ["Moderately active", "Exercise 3–5 days per week", 1.55],
+    ["Very active", "Exercise 6–7 days per week", 1.725],
+    ["Extremely active", "Exercise more than once a day on most days, or exercise alongside a physical job", 1.9]
   ];
   const meals = ["Breakfast", "Lunch", "Dinner", "Snacks"];
   const settings = (data = {}) => ({

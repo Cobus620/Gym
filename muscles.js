@@ -17,6 +17,14 @@ const MuscleMap = (() => {
     for (const name of names.split("|")) moves.set(name,points);
   }
   assign("Bicep curls|Barbell curls|Preacher curls|Concentration curls|Incline dumbbell curls|Hammer curls","biceps","forearms");
+  assign("Lunges|Box squats · bodyweight|Sumo squats · bodyweight|Single-leg sit-to-stands|Kneeling squats|Lateral bounds","quads glutes","inner hips hams");
+  assign("Squat to calf raises","quads glutes calves","hams");
+  assign("Standing knee raises|Knee tucks|Standing bicycle crunches","abs flexors","obliques");
+  assign("Plank walkouts|Inchworms","abs front","triceps hams");
+  assign("Spiderman push-ups|Tempo push-ups|Kneeling diamond push-ups|Hindu push-ups","upperChest lowerChest triceps","front abs");
+  assign("Jumping pull-ups|Negative chin-ups","lats biceps","forearms mid");
+  assign("Assisted bench dips","triceps","front lowerChest");
+  assign("Wall angels","mid rear","traps");
   assign("Power clean|Hang clean","glutes hams traps","quads lower forearms abs");
   assign("Clean and jerk|Snatch","quads glutes traps","hams lower front side triceps abs forearms");
   assign("Muscle-ups","lats triceps","biceps forearms mid lowerChest abs");
@@ -220,7 +228,7 @@ const MuscleMap = (() => {
       if (!credit || profile[field]==null || profile[field]==="") continue;
       const start=Number(profile[field]);
       let ratio;
-      if (field.endsWith("Max")) {
+      if (profile.anchorMetrics?.[field] ? profile.anchorMetrics[field]==="kg" : field.endsWith("Max")) {
         if (!(start>0)) continue;
         ratio=(load || body*.6)/(.75*start)*Math.sqrt(set.reps/8);
       } else {
@@ -252,8 +260,9 @@ const MuscleMap = (() => {
     const weight=Math.max(0,Number(set.weight)||0);
     const field=profile.anchorNames ? Object.keys(profile.anchorNames).find(k=>profile.anchorNames[k]===name) :
       liftFields.get(name) || repFields.get(name);
-    const lift=field?.endsWith("Max") ? Number(profile[field]) : 0;
-    const start=field && !field.endsWith("Max") ? profile[field] : null;
+    const isLift=profile.anchorMetrics?.[field] ? profile.anchorMetrics[field]==="kg" : field?.endsWith("Max");
+    const lift=isLift ? Number(profile[field]) : 0;
+    const start=field && !isLift ? profile[field] : null;
     const body=Number(profile.weight)||0;
     let ratio;
     if (lift>0 && weight>0) {

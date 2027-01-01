@@ -23,7 +23,21 @@ const RiseBarcode = (() => {
     ["6005044005633","Chickpeas in Brine",478,4.8,21,2.4,"chicks-peas-in-brine"],
     ["6005044000393","Butter Beans in Brine",210,3.4,9,.2,"butter-beans-in-brine"]
   ].map(([code,...row])=>[key(code),row]));
+  // Per 100 g. Open Food Facts, ODbL (identified by GTIN), plus SA label data.
+  const packaged=[
+    ["6009704170693","Bakers","Tennis biscuits",445,5.8,69,17],
+    ["6001056414975","Bakers","Royal Creams biscuits",486,5.8,66,20.7],
+    ["6001056413978","Bakers","Boudoir finger biscuits",393,9.1,79,3.5],
+    ["6001052001049","Bokomo","Weet-Bix wholegrain wheat biscuits",354,12.5,63,2.8],
+    // Original Choc-Kits 200 g. Troli 28069, PriceView classic oat label.
+    ["6001056119009","Bakers","Original Choc-Kits biscuits",494.5,6.3,66,23.6,"Bakers · 2069 kJ per 100 g"]
+  ];
   function localProduct(code) {
+    const snack=packaged.find(row=>key(row[0])===key(code));
+    if(snack) {
+      const [,brand,name,kcal,protein,carbs,fat,source]=snack;
+      return {brand,name,base:[kcal,protein,carbs,fat],unit:"g",serving:100,source:source || "Open Food Facts · ODbL"};
+    }
     const row=labels.get(key(code));
     if(!row) return null;
     const [name,kj,protein,carbs,fat]=row;
@@ -31,19 +45,30 @@ const RiseBarcode = (() => {
       base:[Math.round(kj/4.184*100)/100,protein,carbs,fat],
       source:"Rhodes Quality · as packed, per 100 g"};
   }
+  function localFoods() {
+    return [...packaged.map(row=>row[0]), ...labels.keys()].map(code=>{
+      const item=localProduct(code);
+      return {...item,id:"label-"+code,name:item.brand+" · "+item.name,
+        group:item.brand==="Rhodes Quality"?"Vegetables":item.brand==="Bokomo"?"Breakfast":"Bakery",
+        portions:[["100 g",100]]};
+    });
+  }
   function product(p) {
     const n = p.nutriments || {};
+    const basis=String(p.nutrition_data_per || "").toLowerCase().replace(/\s/g,"");
     const serving = String(p.serving_size || "").match(/(\d+(?:[.,]\d+)?)\s*(ml|g)\b/i);
-    const unit = (p.serving_quantity_unit || serving?.[2] || "").toLowerCase();
+    const unit = String(p.serving_quantity_unit || serving?.[2] || (basis==="100ml" ? "ml" : "")).toLowerCase();
     const size = number(p.serving_quantity) || (serving && +serving[1].replace(",","."));
     function values(suffix) {
       const read=key=>{
         const known=number(n[key+"_"+suffix]);
-        if(known!==null || p.nutrition_data_per!==suffix) return known;
+        if(known!==null) return known;
+        if(suffix==="100g" && basis==="100ml" && number(n[key+"_100ml"])!==null) return number(n[key+"_100ml"]);
+        if((basis==="100ml" ? "100g" : basis)!==suffix) return null;
         // Raw label entries require an explicit basis and matching units.
         const unit=String(n[key+"_unit"] || "").toLowerCase();
         if(unit!==(key==="energy-kcal" ? "kcal" : key.startsWith("energy") ? "kj" : "g")) return null;
-        return number(n[key+"_value"]);
+        return number(n[key+"_value"]) ?? number(n[key]);
       };
       const kj=read("energy-kj") ?? read("energy");
       return [read("energy-kcal") ?? (kj===null ? null : kj/4.184),
@@ -53,7 +78,7 @@ const RiseBarcode = (() => {
     // Convert serving-only records only when the portion has a known mass or volume.
     // Do not mix per-serving and per-100 records from conflicting labels.
     if(base.includes(null) && size>0 && size<=10000 && ["g","ml"].includes(unit)
-        && (number(p.serving_quantity) || /^\s*\d+(?:[.,]\d+)?\s*(?:g|ml)\s*$/i.test(p.serving_size))) {
+        && (number(p.serving_quantity) || (String(p.serving_size).match(/\d+(?:[.,]\d+)?\s*(?:g|ml)\b/gi)||[]).length===1 && !/\d\s*[x×]/i.test(p.serving_size))) {
       const scaled=values("serving").map(v=>v===null ? null : Math.round(v*10000/size)/100);
       const shared=base.map((v,i)=>i).filter(i=>base[i]!==null && scaled[i]!==null);
       if(base.every(v=>v===null) || (shared.length && shared.every(i=>Math.abs(base[i]-scaled[i])<=Math.max(.1,base[i]*.03)))){
@@ -90,7 +115,7 @@ const RiseBarcode = (() => {
       if(valid.startsWith("00")) candidates.push(valid.slice(2));
     }
     if(valid.length===14 && valid.startsWith("000000")) candidates.push(valid.slice(6));
-    let best=null, score=-1;
+    let best=null, score=-1, failure;
     for(const value of candidates) {
       try {
       const response=await fetch("https://world.openfoodfacts.org/api/v2/product/"+value+".json?fields="+fields+"&app_name=ASCND",{
@@ -106,10 +131,11 @@ const RiseBarcode = (() => {
         if(score===9) break;
       }
       } catch(error) {
-        if(!best || signal?.aborted) throw error;
-        break;
+        if(signal?.aborted) throw error;
+        failure=error;
       }
     }
+    if(!best && failure) throw failure;
     return best;
   }
 
@@ -418,5 +444,21 @@ const RiseBarcode = (() => {
     }
     await scan();
   }
-  return {normalize,key,product,localProduct,lookup,camera,capture,photo,decodeRow,readFrame};
+  async function search(query,signal) {
+    const params=new URLSearchParams({search_terms:query,search_simple:"1",action:"process",
+      fields:"code,product_name,product_name_en,product_name_af,brands",json:"1",page_size:"24",app_name:"ASCND"});
+    const response=await fetch("https://world.openfoodfacts.org/cgi/search.pl?"+params,{
+      signal,credentials:"omit",referrerPolicy:"no-referrer"
+    });
+    if(!response.ok) throw Error("Search unavailable");
+    const {products}=await response.json();
+    if(!Array.isArray(products)) throw Error("Unexpected product list");
+    const seen=new Set();
+    return products.map(p=>({code:normalize(p.code),...product(p)})).filter(item=>{
+      if(!item.code || !item.name || seen.has(key(item.code))) return false;
+      seen.add(key(item.code));
+      return true;
+    });
+  }
+  return {normalize,key,product,localProduct,localFoods,search,lookup,camera,capture,photo,decodeRow,readFrame};
 })();

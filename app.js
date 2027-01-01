@@ -346,6 +346,11 @@ const WEIGHTED_EXERCISES = [
   "Renegade rows"
 ];
 const BODYWEIGHT_EXERCISES = [
+  "Lunges", "Box squats · bodyweight", "Sumo squats · bodyweight", "Squat to calf raises",
+  "Single-leg sit-to-stands", "Kneeling squats", "Lateral bounds", "Standing knee raises",
+  "Knee tucks", "Standing bicycle crunches", "Plank walkouts", "Inchworms",
+  "Spiderman push-ups", "Tempo push-ups", "Kneeling diamond push-ups", "Hindu push-ups",
+  "Jumping pull-ups", "Negative chin-ups", "Assisted bench dips", "Wall angels",
   "Push-ups",
   "Muscle-ups",
   "Incline push-ups",
@@ -692,9 +697,9 @@ const RANK_PRESETS = [
 const OPTIONAL_GROUPS = [
   {label:"Pressing", metric:"kg", exercises:["Machine chest press","Military press","Shoulder press","Incline bench press","Decline bench press","Close-grip bench press","Dumbbell press","Incline dumbbell press","Push press","Weighted dips"]},
   {label:"Pulling", metric:"kg", exercises:["Bent-over barbell rows","Pendlay rows","T-bar rows","Lat pulldowns","Seated cable rows","Barbell curls","Bicep curls","Weighted pull-ups","Weighted chin-ups"]},
-  {label:"Legs & hips", metric:"kg", exercises:["Front squats","Leg press","Hack squats","Romanian deadlifts","Sumo deadlift","Trap bar deadlift","Hip thrusts"]},
+  {label:"Legs & hips", metric:"kg", exercises:["Goblet squats","Dumbbell squats","Smith machine squats","Front squats","Leg press","Hack squats","Romanian deadlifts","Sumo deadlift","Trap bar deadlift","Hip thrusts"]},
   {label:"Olympic lifts & variations", metric:"kg", exercises:["Power clean","Hang clean","Clean and jerk","Snatch"]},
-  {label:"Bodyweight", metric:"reps", exercises:["Knee push-ups","Lying leg raises","Reverse crunches","Push-ups","Muscle-ups","Chin-ups","Sit-ups","Squats","Diamond push-ups","Handstand push-ups","Pistol squats","Inverted rows","Burpees","Toes to bar"]}
+  {label:"Bodyweight", metric:"reps", exercises:["Glute bridges","Bench dips","Incline push-ups","Chair squats","Split squats","Lunges","Crunches","Hanging knee raises","Band-assisted pull-ups","Negative pull-ups","Knee push-ups","Lying leg raises","Reverse crunches","Push-ups","Muscle-ups","Chin-ups","Sit-ups","Squats","Diamond push-ups","Handstand push-ups","Pistol squats","Inverted rows","Burpees","Toes to bar"]}
 ];
 const OPTIONAL_PRESETS = OPTIONAL_GROUPS.flatMap(({metric,exercises})=>exercises.map(name=>({
   key:"extra-"+name.toLowerCase().replaceAll(" ","-"), name, exercise:name, optional:true,
@@ -703,12 +708,12 @@ const OPTIONAL_PRESETS = OPTIONAL_GROUPS.flatMap(({metric,exercises})=>exercises
 })));
 const ALL_PRESETS = [...RANK_PRESETS,...OPTIONAL_PRESETS];
 const BASELINE_OPTIONS = {
-  benchPress:["Machine chest press","Dumbbell press","Incline bench press"],
-  squat:["Leg press","Hack squats","Front squats"],
-  deadlift:["Romanian deadlifts","Trap bar deadlift","Hip thrusts"],
-  pullups:["Inverted rows","Chin-ups"],
-  dips:["Push-ups","Knee push-ups","Diamond push-ups"],
-  hangingLegRaises:["Lying leg raises","Reverse crunches","Sit-ups"]
+  benchPress:["Machine chest press","Dumbbell press","Incline bench press","Incline push-ups","Shoulder press"],
+  squat:["Squats","Chair squats","Split squats","Lunges","Goblet squats","Dumbbell squats","Smith machine squats","Leg press","Hack squats","Front squats"],
+  deadlift:["Glute bridges","Romanian deadlifts","Trap bar deadlift","Hip thrusts","Sumo deadlift"],
+  pullups:["Inverted rows","Chin-ups","Band-assisted pull-ups","Negative pull-ups"],
+  dips:["Bench dips","Push-ups","Knee push-ups","Diamond push-ups"],
+  hangingLegRaises:["Hanging knee raises","Crunches","Lying leg raises","Reverse crunches","Sit-ups"]
 };
 function baselineChoices(slot) {
   return [slot,...BASELINE_OPTIONS[slot.key].map(rankPresetForName)];
@@ -2094,6 +2099,7 @@ function hydrateState(account) {
   Nutrition.clear();
   state.nutrition = NutritionModel.settings(account.nutrition);
   state.profile = account.profile || null;
+  refreshAge();
   state.draft = account.draft || null;
   state.backupId=account.backupId || null;
   draftExercises=[];
@@ -2449,9 +2455,11 @@ function getProgress() {
   const markers=strengthMarkers();
   const trainingProfile={...state.profile};
   trainingProfile.anchorNames={};
+  trainingProfile.anchorMetrics={};
   for (const [index,preset] of selectedBaselines(state.profile).entries()) {
     const field=RANK_PRESETS[index].profileField;
     trainingProfile.anchorNames[field]=preset.exercise;
+    trainingProfile.anchorMetrics[field]=preset.metric;
     const marker=markers.find(m=>m.exercise===preset.key);
     if (marker) trainingProfile[field]=marker.baseline;
     else delete trainingProfile[field];
@@ -2574,12 +2582,26 @@ function rankProgress(profile,markers,sessions,today,maxEntries=[],trainingProfi
 }
 const formatXP=points=>points.toLocaleString("en-US")+" XP";
 
+function ageOn(birthDate, today=localDate(new Date())) {
+  if (!isCalendarDate(birthDate) || birthDate>today) return NaN;
+  return Number(today.slice(0,4))-Number(birthDate.slice(0,4))-Number(today.slice(5)<birthDate.slice(5));
+}
+function refreshAge() {
+  const p=state.profile;
+  if(!p?.birthDate) return false; // Legacy profiles keep their age until the user supplies a birthday.
+  const age=ageOn(p.birthDate);
+  if(!Number.isFinite(age) || age===p.age) return false;
+  p.age=age;
+  state.nutrition.history[localDate(new Date())]=NutritionModel.snapshot(p);
+  return true;
+}
 function currentWeight() {
   const checkins = state.weighIns.filter(w=>w.date<=localDate(new Date())).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   return checkins.length ? Number(checkins[checkins.length - 1].weight) : Number(state.profile?.weight);
 }
 
 function render() {
+  refreshAge();
   updateSyncStatus();
   paintBackdrop(backdrop.dataset.view || "overview");
   if (!isAuthenticated) {
@@ -2722,7 +2744,7 @@ function renderOverview(progress = getProgress()) {
     : "Top rank reached";
   $("#stat-sessions").textContent = String(sessions.length);
   $("#sessions-this-month").textContent = `${thisMonth} this month`;
-  $("#stat-weight").textContent = Number.isFinite(weight) ? weight.toFixed(weight % 1 ? 1 : 0) : "—";
+  $("#stat-weight").textContent = Number.isFinite(weight) ? weight.toFixed(1) : "—";
   $("#weight-change").textContent = `${weightDelta > 0 ? "+" : ""}${weightDelta.toFixed(1)} kg from start`;
   $("#weight-change").classList.toggle("accent-text", weightDelta >= 0);
   $("#streak-value").textContent = String(calculateStreak());
@@ -3193,10 +3215,16 @@ function weekFor(key) {
 // Local calendar boundaries, including month changes and DST.
 function dayWindow(now=new Date()) {
   const offset=n=>localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+n));
-  return {yesterday:offset(-1),today:offset(0),tomorrow:offset(1)};
+  return {yesterday:offset(-1),today:offset(0),tomorrow:offset(1),lastPlan:offset(10)};
+}
+function isCalendarDate(date) {
+  return typeof date==="string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && localDate(dateFromKey(date))===date;
+}
+function canLogFood(date,days=dayWindow()) {
+  return date===days.today || date===days.yesterday || date===days.tomorrow;
 }
 function canLogDay(date, days=dayWindow()) {
-  return date===days.yesterday || date===days.today || date===days.tomorrow;
+  return isCalendarDate(date) && date<=days.lastPlan;
 }
 function canRest(date, days=dayWindow()) {
   return date===days.tomorrow && !getSessionsOn(date).length && !state.plans.some(p=>p.date===date);
@@ -3289,7 +3317,7 @@ function renderPlans(date,days) {
   for(const plan of state.plans.filter(p=>p.date===date)) {
     const row=document.createElement("article");
     row.className="day-session";
-    const ready=date===days.today || date===days.yesterday;
+    const ready=date<=days.today;
     row.innerHTML=`<div class="day-session-head"><strong>Planned workout</strong>
       ${ready ? '<button class="button button-primary" type="button">Log</button>' : ""}
       <button class="remove-log" type="button">Remove</button></div>
@@ -3329,7 +3357,7 @@ async function resolvePlan(plan,log) {
 
 function requireDay() {
   if(canLogDay(selectedDate)) return true;
-  $("#day-help").textContent="Select yesterday, today or tomorrow to log.";
+  $("#day-help").textContent="Choose any past date or up to 10 days ahead.";
   return false;
 }
 
@@ -3346,8 +3374,9 @@ function finishDayEditor(selector) {
 }
 function openDayEditor(selector,focus) {
   if(!requireDay()) return;
+  if(selector===".checkin-card" && selectedDate>dayWindow().today) return;
   if(selector===".max-log-panel" && (selectedDate>dayWindow().today || state.restDays.includes(selectedDate))) {
-    $("#day-help").textContent="Log a PR after training, today or yesterday. Cancel rest first if needed.";
+    $("#day-help").textContent="Log a PR after training, today or earlier. Cancel rest first if needed.";
     return;
   }
   const panel=$(selector);
@@ -3386,6 +3415,7 @@ function refreshDayBoundary() {
     selectedDate=today;
     visibleMonth=dateFromKey(today);
   }
+  if(refreshAge()) { renderProfile(); renderNutrition(); }
   renderOverview();
   if(sessionMode==="log" && $("#session-modal").open) updateSessionDate();
 }
@@ -3407,15 +3437,17 @@ function renderSelectedDay() {
   $("#jump-today").hidden=isToday;
   for(const button of $$("#day-actions button")) button.disabled=!allowed;
   $("#toggle-rest-day").disabled=!planned && !canRest(selectedDate,days);
+  $("#day-weight").disabled=!allowed || future;
+  $("#log-day-food").disabled=!canLogFood(selectedDate,days);
   $("#day-pr").disabled=!allowed || future || planned;
   $("#log-selected-day").disabled=!allowed || planned;
   $("#today-label").textContent=formatDate(selectedDate,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
   $("#log-selected-day").textContent=future ? "Plan workout" : "Workout";
   $("#toggle-rest-label").textContent=planned ? "Cancel rest" : "Rest";
-  $("#day-help").textContent=!allowed ? "History only. Log yesterday, today or tomorrow." :
+  $("#day-help").textContent=!allowed ? "Workouts can be planned up to 10 days ahead." :
     planned ? "Rest planned. Cancel rest to add a workout." :
-    future ? "Plan training or rest. Tap Log on the day to count a workout." :
-    "Select tomorrow to plan a workout or rest.";
+    future ? "Plan a workout. Log it on or after the selected day. Weight check-ins cannot be planned." :
+    "Log any past workout or plan up to 10 days ahead. Rest can be planned for tomorrow.";
   renderPlans(selectedDate, days);
   const content = $("#selected-day-content");
   const records = $("#n-day-records");
@@ -3423,7 +3455,7 @@ function renderSelectedDay() {
   $("#n-day-logs summary").textContent = "Manage logs · " + formatDate(selectedDate);
   if (!sessions.length && !weighIns.length && !nutritionEntries.length && !isRestDay) {
     records.textContent = "No activity logged.";
-    content.innerHTML = state.plans.some(p=>p.date===selectedDate) ? "" : `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>${future ? "No plans yet" : allowed ? "Ready to log?" : "No activity logged"}</strong><p>${future ? "Choose a workout or plan a rest day." : allowed ? "Choose Workout to add sets or Food to log a meal." : "Select a different date to see your training."}</p></div>`;
+    content.innerHTML = state.plans.some(p=>p.date===selectedDate) ? "" : `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>${future ? "No plans yet" : allowed ? "Ready to log?" : "No activity logged"}</strong><p>${future ? "Plan a workout up to 10 days ahead." : allowed ? "Choose Workout to add sets." : "Select a different date to see your training."}</p></div>`;
     return;
   }
   const removals = [];
@@ -3431,7 +3463,7 @@ function renderSelectedDay() {
     const i = removals.push({label, change}) - 1;
     return `<button type="button" class="remove-log" data-remove="${i}" aria-label="Remove ${escapeHtml(label)}">${text}</button>`;
   }
-  const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(Number(checkin.weight) % 1 ? 1 : 0)} kg</span>${removeButton("weight check-in", () => { state.weighIns = state.weighIns.filter(w => w !== checkin); })}</div></article>`).join("");
+  const weightMarkup = weighIns.map((checkin) => `<article class="day-session"><div class="day-session-head"><strong>Weight check-in</strong><span>${Number(checkin.weight).toFixed(1)} kg</span>${removeButton("weight check-in", () => { state.weighIns = state.weighIns.filter(w => w !== checkin); })}</div></article>`).join("");
   const restMarkup = isRestDay
     ? `<article class="day-session rest-day-detail"><div class="day-session-head"><strong>Rest day planned</strong><span>Recovery</span></div></article>`
     : "";
@@ -3611,7 +3643,7 @@ function renderStrengthProgression() {
   const pct = baseline.value > 0 ? (delta / baseline.value) * 100 : (current>0 ? 100 : 0);
   summary.innerHTML = `<div class="progression-summary-row"><span>BASELINE</span><strong>${baseline.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row"><span>CURRENT BEST</span><strong>${current.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><div class="progression-summary-row progression-summary-gain"><span>IMPROVEMENT</span><strong>${delta >= 0 ? "+" : ""}${delta.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}${baseline.value > 0 ? ` · ${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%` : ""}</span></div>`;
   container.innerHTML = entries.map((entry) => {
-    const detail = entry.source==="max" ? "Manual max" : preset.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
+    const detail = entry.source==="max" ? "Manual max" : preset.metric === "kg" ? `${entry.weight.toFixed(1)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
     return `<div class="progression-row"><span>${formatDate(entry.date)}</span><div><strong>${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)}</strong><span>${preset.unit}</span></div><span class="progression-type ${entry.baseline ? "baseline" : "pr"}">${entry.baseline ? "Baseline" : "New PR"}</span><span class="progression-detail">${entry.baseline ? "" : detail}</span></div>`;
   }).join("");
   drawProgressionChart(graph, preset, entries);
@@ -3770,7 +3802,7 @@ function ensureProgressionTooltip() {
 
 function showProgressionTooltip(circle, x, y, svg, preset, entry) {
   const tooltip = ensureProgressionTooltip();
-  const detail = entry.metric === "kg" ? `${entry.weight.toFixed(entry.weight % 1 ? 1 : 0)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
+  const detail = entry.metric === "kg" ? `${entry.weight.toFixed(1)} kg × ${entry.reps} reps ≈ ${entry.value.toFixed(1)} kg e1RM` : `${entry.reps} reps`;
   tooltip.innerHTML = `<strong>${escapeHtml(preset.name)}</strong><div style="margin-top:2px">${entry.baseline ? "Original baseline" : "New PR"} · <span style="color:var(--lime)">${entry.value.toFixed(preset.metric === "kg" ? 1 : 0)} ${preset.unit}</span></div><div style="margin-top:2px;color:var(--muted-copy)">${formatDate(entry.date)} · ${entry.baseline ? "" : detail}</div>`;
   const ctm = svg.getScreenCTM();
   const pt = svg.createSVGPoint();
@@ -3807,7 +3839,7 @@ function renderProfile(rank = getProgress()) {
   $("#profile-nutrition").textContent = profile.age ? [profile.gender, profile.age + " years",
     NutritionModel.routine(profile) ? "Weekly routine · "+NutritionModel.sports[profile.routine.sport][0] : NutritionModel.activities[profile.activity]?.[0],profile.age >= 18 ? "Nutrition goal · " + (profile.goal || "maintain") : ""].filter(Boolean).join(" · ")
     : "Edit profile to complete your nutrition details.";
-  $("#profile-start-weight").textContent = Number(profile.weight).toFixed(Number(profile.weight) % 1 ? 1 : 0);
+  $("#profile-start-weight").textContent = Number(profile.weight).toFixed(1);
   $("#profile-rank").textContent = rank.current.name;
   $("#profile-progress").textContent = `${formatXP(rank.score)}`;
   const missing=selectedBaselines(profile).filter(p=>!rank.markers.some(m=>m.exercise===p.key));
@@ -3816,10 +3848,10 @@ function renderProfile(rank = getProgress()) {
   $("#baseline-markers").innerHTML = selectedBaselines(profile).map(p=>{
     const marker=rank.markers.find(m=>m.exercise===p.key);
     const label=marker?.baselineSource==="workout" ? (p.metric==="kg"?"Estimated from first workout":"First workout") : "Your starting max";
-    return `<div class="marker-card"><div class="marker-title"><span>${p.name}</span><span>START</span></div><div class="marker-values"><strong>${marker?Number(marker.baseline.toFixed(1)):"—"}</strong><span>${p.unit}</span></div><div class="marker-note">${marker?label:"Waiting for first workout"}</div></div>`;
+    return `<div class="marker-card"><div class="marker-title"><span>${p.name}</span><span>START</span></div><div class="marker-values"><strong>${marker?marker.baseline.toFixed(p.metric==="kg"?1:0):"—"}</strong><span>${p.unit}</span></div><div class="marker-note">${marker?label:"Waiting for first workout"}</div></div>`;
   }).join("");
   const history = [...state.weighIns].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
-  $("#checkin-history").innerHTML = history.map((entry) => `<div class="checkin-row"><span>${escapeHtml(formatDate(entry.date, { month: "short", day: "numeric", year: "numeric" }))}</span><strong>${Number(entry.weight).toFixed(Number(entry.weight) % 1 ? 1 : 0)} kg</strong></div>`).join("");
+  $("#checkin-history").innerHTML = history.map((entry) => `<div class="checkin-row"><span>${escapeHtml(formatDate(entry.date, { month: "short", day: "numeric", year: "numeric" }))}</span><strong>${Number(entry.weight).toFixed(1)} kg</strong></div>`).join("");
   $("#checkin-weight").value = "";
 }
 
@@ -3833,25 +3865,53 @@ function renderLevelUp() {
     const date = entry.date || localDate(new Date());
     const value = Number(entry.value);
     const metric = maxEntryMetric(entry);
-    const formattedValue = metric === "reps" ? `${value} reps` : `${value.toFixed(value % 1 ? 1 : 0)} kg`;
+    const formattedValue = metric === "reps" ? `${value} reps` : `${value.toFixed(1)} kg`;
     return `<div class="checkin-row"><span>${escapeHtml(preset ? preset.name : maxEntryExercise(entry) || "Strength max")} · ${escapeHtml(formatDate(date, { month: "short", day: "numeric" }))}</span><strong>${formattedValue}</strong></div>`;
   }).join("");
   $("#max-value").value = "";
   updateMaxFields();
 }
 
+// Short, literal names beat aliases, prefixes and incidental word matches across groups.
+function rankSearch(query) {
+  const fold=value=>String(value).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f’']/g,"")
+    .replace(/[^a-z0-9\u0080-\uffff]+/g," ").replace(/[·–—]/g," ").trim().replace(/\s+/g," ");
+  const stem=w=>w.length>3 ? w.replace(/ies$/,"y").replace(/([^s])s$/,"$1") : w;
+  const words=str=>str.split(" ").map(stem);
+  const q=fold(query), terms=words(q), flat=terms.join("");
+  const oneEdit=(a,b)=>{
+    if(a.length<5 || Math.abs(a.length-b.length)>1) return false;
+    let i=0;
+    while(i<a.length && a[i]===b[i]) i++;
+    return a.slice(i+1)===b.slice(i+1) || a.slice(i+1)===b.slice(i) || a.slice(i)===b.slice(i+1) ||
+      (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2));
+  };
+  return (name,aliases="")=>{
+    const text=fold(name), list=words(text), key=list.join("");
+    if(!q || text===q) return 0;
+    if(key===flat || stem(text.replaceAll(" ",""))===stem(q.replaceAll(" ",""))) return 1;
+    if(text.split(" ")[0] && stem(text.split(" ")[0])===flat && String(name).includes("·")) return 10;
+    if(key.startsWith(flat)) return 100+key.length;
+    if(list.some((_,i)=>list.slice(i).join("").startsWith(flat))) return 200+key.length;
+    if(terms.every(term=>list.some(w=>w.startsWith(term)))) return 300+key.length;
+    if(key.includes(flat)) return 400+key.length;
+    const extra=words(fold(aliases));
+    if(aliases && (extra.join("").includes(flat) || terms.every(t=>[...list,...extra].some(w=>w.startsWith(t))))) return 500+key.length;
+    if(oneEdit(flat,key) || terms.every(t=>list.some(w=>w===t || oneEdit(t,w)))) return 600+key.length;
+    return Infinity;
+  };
+}
 function renderExerciseOptions(select, search = "") {
   const previousValue = select.value;
-  const searchKey = value => value.toLowerCase().replace(/[\s’'–-]/g, "");
+
   const expanded=search.toLowerCase().trim()
     .replace(/\bdb\b/g,"dumbbell").replace(/\bbb\b/g,"barbell").replace(/\bkb\b/g,"kettlebell")
     .replace(/\brdls?\b/g,"romanian deadlift").replace(/\bohp\b/g,"military press")
     .replace(/\bback squat/g,"barbell squat").replace(/\boverhead press\b/g,"military press")
     .replace(/\bbjj\b/g,"brazilian jiu-jitsu").replace(/\bjump rope\b/g,"skipping rope")
     .replace(/\btriceps\b/g,"tricep").replace(/\bbiceps\b/g,"bicep");
-  const normalizedSearch=searchKey(expanded);
-  const terms=expanded.split(/\s+/).map(searchKey);
-  const aliases={"Bench press":"barbell bench press flat","Dumbbell press":"dumbbell bench press flat",
+  const score=rankSearch(expanded);
+  const aliases={"Squats":"normal squats bodyweight squats air squats unweighted squats","Push-ups":"normal push ups press ups pushups","Pull-ups":"pullups","Bench press":"barbell bench press flat","Dumbbell press":"dumbbell bench press flat",
     "Barbell squats":"back squat","Seated cable rows":"cable row seated","Leg curls":"hamstring curl",
     "Lat pulldowns":"lat pull down","Tricep pushdowns":"cable tricep pushdown","Face pulls":"cable face pull",
     "Pec deck":"machine chest fly","Stair climber":"stairmaster","Inverted rows":"australian pull ups",
@@ -3861,12 +3921,11 @@ function renderExerciseOptions(select, search = "") {
   select.replaceChildren();
   let firstValue = "";
   let matchCount = 0;
-  groups.forEach((group) => {
-    const matches = group.exercises.filter(name=>{
-      if (!normalizedSearch || searchKey(name).includes(normalizedSearch)) return true;
-      const keys=searchKey(name+" "+(aliases[name] || "")+" "+(group.label==="CABLE" || group.label==="RESISTANCE BAND" ? group.label : ""));
-      return terms.every(term=>keys.includes(term));
-    });
+  const visible=expanded ? [{label:"Closest matches",exercises:groups.flatMap(group=>
+    group.exercises.map(name=>({name,score:score(name,(aliases[name] || "")+" "+group.label)})))
+    .filter(item=>Number.isFinite(item.score)).sort((a,b)=>a.score-b.score).map(item=>item.name)}] : groups;
+  visible.forEach((group) => {
+    const matches=group.exercises;
     if (!matches.length) return;
     const optgroup = document.createElement("optgroup");
     optgroup.label = group.label;
@@ -3888,7 +3947,7 @@ function renderExerciseOptions(select, search = "") {
     select.append(option);
     return;
   }
-  select.value = [ ...select.options ].some((option) => option.value === previousValue) ? previousValue : firstValue;
+  select.value = !expanded && [ ...select.options ].some((option) => option.value === previousValue) ? previousValue : firstValue;
 }
 
 function getRecentExerciseNames() {
@@ -3903,8 +3962,8 @@ function getRecentExerciseNames() {
 
 function formatExerciseLoad(exercise) {
   const weight = Number(exercise.weight) || 0;
-  if (exercise.isBodyweight) return weight > 0 ? `Bodyweight + ${weight} kg` : "Bodyweight";
-  return `${weight} kg`;
+  if (exercise.isBodyweight) return weight > 0 ? `Bodyweight + ${displayMass(weight)} kg` : "Bodyweight";
+  return `${displayMass(weight)} kg`;
 }
 
 function isTimedExercise(name) {
@@ -4086,7 +4145,7 @@ function updateExerciseLoadControls(reset = false) {
   $("#exercise-duration").min = isCardio ? "0.1" : "1";
   $("#exercise-duration").max = isCardio ? "600" : "36000";
   $("#exercise-duration").step = isCardio ? "0.1" : "1";
-  $("#exercise-duration").placeholder = isCardio ? "e.g. 30" : "e.g. 60";
+  $("#exercise-duration").placeholder = isCardio ? "30" : "60";
   $("#exercise-distance-field").hidden = !hasDistance;
   $("#exercise-reps-field").hidden = isTimed || isCardio;
   $("#exercise-sets-field").hidden = isCardio;
@@ -4109,11 +4168,11 @@ function updateMaxFields() {
   $("#max-error").textContent="";
   const hint=preset?.name.startsWith("Weighted ") ? "Enter added weight only. " : "";
   $("#max-hint").textContent=hint+(first ? "Your first entry sets your starting max. Beat it to earn XP." :
-    start?.value!=null ? `Start · ${Number(start.value.toFixed(1))} ${preset.unit}  /  Best · ${Number(getPrBest(preset.key)).toFixed(isBodyweight?0:1)} ${preset.unit}` : "");
+    start?.value!=null ? `Start · ${start.value.toFixed(isBodyweight?0:1)} ${preset.unit}  /  Best · ${Number(getPrBest(preset.key)).toFixed(isBodyweight?0:1)} ${preset.unit}` : "");
   $("#max-value-label").textContent = isBodyweight ? "MAX REPS" : "ONE-REP MAX";
   $("#max-unit").textContent = isBodyweight ? "REPS" : "KG";
-  $("#max-value").step = isBodyweight ? "1" : "0.1";
-  $("#max-value").placeholder = isBodyweight ? "e.g. 25" : "e.g. 80";
+  $("#max-value").step = isBodyweight ? "1" : "any";
+  $("#max-value").placeholder = isBodyweight ? "25" : "80.0";
 }
 
 function copyTemplateExercises(template) {
@@ -4222,10 +4281,10 @@ $("#discard-draft").addEventListener("click",async()=>{
 
 function updateSessionDate() {
   const input=$("#session-date"), days=dayWindow();
-  input.min=sessionMode==="log" ? days.yesterday : "";
-  input.max=sessionMode==="log" ? days.tomorrow : "";
+  input.removeAttribute("min");
+  input.max=sessionMode==="log" ? days.lastPlan : "";
   if(sessionMode!=="log") return;
-  const plan=input.value===days.tomorrow;
+  const plan=input.value>days.today;
   $("#session-modal h2").textContent=plan ? "Plan a session." : "Log a session.";
   $("#session-submit span").textContent=plan ? "Save plan" : "Log session";
 }
@@ -4326,7 +4385,7 @@ function renderDraftExercises() {
       <label>MIN<input type="number" min="0.1" max="600" step="0.1" value="${set.duration ? escapeHtml(set.duration / 60) : ""}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-cardio-duration /></label>`
         : isTimed
         ? `<label>SEC<input type="number" min="1" max="36000" step="1" required value="${escapeHtml(set.duration)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-duration /></label>`
-        : `${exercise.bodyweightOnly ? `<span class="draft-bodyweight">Bodyweight</span>` : `<label>KG<input type="text" inputmode="decimal" required value="${escapeHtml(set.weight)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-weight /></label>`}
+        : `${exercise.bodyweightOnly ? `<span class="draft-bodyweight">Bodyweight</span>` : `<label>KG<input type="text" inputmode="decimal" required value="${escapeHtml(displayMass(set.weight))}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-weight /></label>`}
       <label>REPS<input type="number" min="1" max="1000" step="1" required value="${escapeHtml(set.reps)}" data-group-index="${groupIndex}" data-set-index="${setIndex}" data-draft-reps /></label>`}
       <button class="remove-exercise remove-draft-set" type="button" data-remove-group="${groupIndex}" data-remove-set="${setIndex}" aria-label="Remove set ${setIndex + 1} of ${escapeHtml(exercise.name)}">×</button>
     </div>`).join("")}
@@ -4392,10 +4451,10 @@ function paintBackdrop(view) {
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
-  ["overview", "#home-calendar", "Pick a training day", "Select a date to see its workouts and meals. Choose tomorrow to plan a workout or a rest day."],
+  ["overview", "#home-calendar", "Pick a training day", "Log workouts on any past date or plan up to 10 days ahead. Weight check-ins are for today or earlier."],
   ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
   ["progress", "#muscle-map .mm-map", "See what you’ve trained", "Select a muscle to see its level. Under Charts, tap a result or use the arrows to compare personal bests."],
-  ["nutrition", "#n-wheel", "Track your meals", "Log a food or scan a label. Below the wheel, set your weekly routine and check the separate nutrient bars. Partial totals have missing food data."],
+  ["nutrition", "#n-wheel", "Track your meals", "Search offline or tap Search Open Food Facts to send a food name online. Tap Scan barcode and allow the camera when prompted. Check values against the label."],
   ["profile", "#data-settings", "Keep your history safe", "Use Data & privacy for backups. Save your recovery code privately. In My profile, open Bugs & improvements and tap Send to share feedback."],
   ["overview", "#log-selected-day", "Log a workout", "Choose an exercise, enter the set details and tap +. Edit individual sets or repeat the last one, then tap Log session."]
 ];
@@ -4699,23 +4758,33 @@ $("#goals-list").addEventListener("click", async (event) => {
 });
 $$(".close-modal").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 const setupPages = [
-  ["About you", "Your name appears on your profile. Age and gender help personalise nutrition estimates for adults."],
+  ["About you", "Your name appears on your profile. Your date of birth stays private. We calculate your age automatically for nutrition estimates."],
   ["Your starting point", "Height, weight and activity help estimate nutrition needs. Skip the optional lifts and ASCND will learn from your workouts."],
   ["Baseline · Bodyweight", "Pick one exercise per group. Leave unknown rep counts blank. Enter 0 only if you know you cannot do one rep yet."],
-  ["Baseline · Lifts", "Choose your lifts. Enter known maxes in kg or leave them blank. Your first session will give us an estimate."],
+  ["Baseline · Lifts", "Choose lifts or bodyweight alternatives. Enter kg for lifts or your best set in reps. You can leave these blank."],
   ["Personal bests · Optional", "Add any maxes you know or continue without them. Use estimated one-rep maxes in kg, added weight for weighted bodyweight moves and best single-set reps for bodyweight."],
-  ["Choose your look", "Keep the selected avatar or pick a different one. You can change it later."],
+  ["Choose your avatar", "Keep the selected avatar or pick a different one. You can change it later."],
   ["Terms & privacy", "Review both documents before continuing. Each opens in a new tab. These are test versions."],
   ["Secure your account", "Use an email you can access to sign in and recover your password."]
 ];
 let setupPage = 1;
 $("#optional-starts").innerHTML=OPTIONAL_GROUPS.map(group=>
   `<details class="fold"><summary>${group.label} · ${group.metric}</summary><div class="form-grid">${group.exercises.map(name=>
-    `<label class="field">${name} · ${group.metric}<input name="start-${rankPresetForName(name).key}" type="number" min="${group.metric==="kg"?1:0}" max="1000" step="${group.metric==="kg"?0.1:1}" placeholder="Optional"></label>`
+    `<label class="field">${name} · ${group.metric}<input name="start-${rankPresetForName(name).key}" type="number" min="${group.metric==="kg"?1:0}" max="1000" step="${group.metric==="kg"?"any":1}" placeholder="Optional"></label>`
   ).join("")}</div></details>`
 ).join("");
 const profileModal = $("#profile-modal");
 const profileForm = $("#profile-form");
+function setBirthDateLimits() {
+  const now=new Date(), field=profileForm.elements.birthDate;
+  const anniversary=years=>new Date(now.getFullYear()-years,now.getMonth(),Math.min(now.getDate(),new Date(now.getFullYear()-years,now.getMonth()+1,0).getDate()));
+  const min=anniversary(121);
+  min.setDate(min.getDate()+1);
+  field.min=localDate(min);
+  field.max=localDate(anniversary(1));
+}
+setBirthDateLimits();
+window.addEventListener("focus",setBirthDateLimits);
 const profileIntro = $("#profile-form .modal-intro").textContent;
 
 function loadBaselineFields(profile={}) {
@@ -4736,7 +4805,12 @@ function loadBaselineFields(profile={}) {
     picker.value=selected[i].key;
     function display() {
       const p=selected[i];
-      input.value=values.get(p.key) ?? markerStart(profile,p)?.value ?? "";
+      const kg=p.metric==="kg";
+      input.parentElement.firstChild.textContent=kg ? "Kg" : "Reps";
+      input.min=kg ? "1" : "0";
+      input.step=kg ? "any" : "1";
+      const value=values.get(p.key) ?? markerStart(profile,p)?.value ?? "";
+      input.value=kg && value!=="" ? displayMass(value) : value;
       input.setAttribute("aria-label",p.name+" starting "+p.unit);
     }
     picker.onchange=()=>{
@@ -4956,9 +5030,9 @@ $("#edit-profile").addEventListener("click", () => {
   form.elements.name.value = profile.name;
   form.elements.height.value = profile.height;
   form.elements.gender.value = profile.gender || "";
-  form.elements.age.value = profile.age || "";
+  form.elements.birthDate.value = profile.birthDate || "";
   form.elements.activity.value = profile.activity ?? "";
-  form.elements.weight.value = profile.weight;
+  form.elements.weight.value = displayMass(profile.weight);
   loadBaselineFields(profile);
   $("#profile-modal-title").textContent = "Update your profile.";
   $("#profile-submit-label").textContent = "Save changes";
@@ -5909,12 +5983,13 @@ $("#profile-form").addEventListener("submit", async (event) => {
     ...(creatingAccount ? {verifyEmail:true,policyAcceptance:{
       termsVersion:"2026-12-28-test",risksAcknowledged:true,privacyVersion:"2026-12-29-verification-test",acceptedAt:new Date().toISOString()
     }} : {}),
-    age: Number(formData.get("age")),
+    birthDate: formData.get("birthDate"),
+    age: ageOn(formData.get("birthDate")),
     gender: formData.get("gender"),
     activity: Number(formData.get("activity")),
     name: String(formData.get("name")).trim(),
     height: Number(formData.get("height")),
-    weight: Number(formData.get("weight")),
+    weight: roundedMass(formData.get("weight")),
     rankCredit: oldProfile?.rankCredit ?? 0,
     avatarRank: creatingAccount ? 0 : earnedAvatarRank(),
     avatar: selectedAvatar,
@@ -5933,7 +6008,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
       else delete nextProfile[slot.profileField];
       continue;
     }
-    const value=Number(raw);
+    const value=preset.metric==="kg" ? roundedMass(raw) : Number(raw);
     if (preset.optional) {
       const prior=nextProfile.maxStarts[preset.exercise];
       nextProfile.maxStarts[preset.exercise]={date:nextProfile.createdAt,...prior,value};
@@ -5947,7 +6022,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
     for (const preset of OPTIONAL_PRESETS) {
       if (selectedBaselines(nextProfile).includes(preset)) continue;
       const raw=formData.get("start-"+preset.key);
-      if (raw!=null && raw!=="") nextProfile.maxStarts[preset.exercise]={value:Number(raw),date:nextProfile.createdAt};
+      if (raw!=null && raw!=="") nextProfile.maxStarts[preset.exercise]={value:preset.metric==="kg" ? roundedMass(raw) : Number(raw),date:nextProfile.createdAt};
     }
   }
   if (!nextProfile.name || numericKeys.some((key) => !Number.isFinite(nextProfile[key]) || nextProfile[key] < 0)) {
@@ -5978,7 +6053,7 @@ $("#profile-form").addEventListener("submit", async (event) => {
   if (!Number.isInteger(nextProfile.age) || nextProfile.age < 1 || nextProfile.age > 120 ||
       !["Male","Female"].includes(nextProfile.gender) || !formData.get("activity") ||
       !NutritionModel.activities[nextProfile.activity]) {
-    $("#profile-error").textContent = "Check your age, gender and activity level.";
+    $("#profile-error").textContent = "Check your date of birth, gender and activity level. Age must be 1–120 years.";
     return;
   }
   if (nextProfile.age < 18) {
@@ -6073,9 +6148,24 @@ $("#profile-form").addEventListener("submit", async (event) => {
 });
 
 // Number inputs can discard a decimal comma before the add button is clicked.
+// Store input masses as numbers. Preserve full precision for derived estimates.
+function roundedMass(value) {
+  const n=Number(value);
+  return Number.isFinite(n) && n>=0 && n<=10000 ? Math.round((n+Number.EPSILON)*10)/10 : n;
+}
+function displayMass(value) {
+  return value==="" || value==null || !Number.isFinite(Number(value)) ? "" : roundedMass(value).toFixed(1);
+}
+document.addEventListener("change",event=>{
+  const field=event.target;
+  if(!(field instanceof HTMLInputElement) || !field.matches('input[name="weight"],[data-draft-weight],#n-amount,#n-serving,#n-size,#n-ingredients input[type=number],#max-value,[name$="Max"],[name^="start-"]')) return;
+  if(field.step==="1" || !field.value.trim()) return;
+  const value=field.value.trim().replace(",",".");
+  if(/^([0-9]+(\.[0-9]*)?|\.[0-9]+)$/.test(value) && Number(value)<=10000) field.value=displayMass(value);
+},true);
 function parseExerciseWeight(value) {
   const raw = value.trim().replace(",", ".");
-  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) ? Number(raw) : NaN;
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) ? roundedMass(raw) : NaN;
 }
 
 function exerciseError(selector, message) {
@@ -6283,7 +6373,7 @@ $("#session-form").addEventListener("submit", async (event) => {
               };
             }
             return {
-              weight: group.bodyweightOnly ? 0 : Number(set.weight),
+              weight: group.bodyweightOnly ? 0 : roundedMass(set.weight),
               ...(isTimedExercise(group.name) ? { duration: Number(set.duration) } : { reps: Number(set.reps) })
             };
           })
@@ -6309,7 +6399,7 @@ $("#session-form").addEventListener("submit", async (event) => {
     return;
   }
   if (!canLogDay(date) || state.restDays.includes(date)) {
-    $("#session-error").textContent="Choose yesterday, today or tomorrow. Cancel planned rest before adding exercise.";
+    $("#session-error").textContent="Log a past workout or plan up to 10 days ahead. Cancel planned rest before adding exercise.";
     return;
   }
   const session = {
@@ -6360,13 +6450,13 @@ $("#session-form").addEventListener("submit", async (event) => {
 
 $("#checkin-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const weight = Number($("#checkin-weight").value);
+  const weight = roundedMass($("#checkin-weight").value);
   if (!Number.isFinite(weight) || weight < 1 || weight > 500) {
     window.alert("Enter a body weight between 1 and 500 kg.");
     return;
   }
   const date=editorDate("#checkin-form");
-  if(!canLogDay(date)) return window.alert("Choose yesterday, today or tomorrow.");
+  if(!canLogDay(date) || date>dayWindow().today) return window.alert("Weight check-ins must be today or earlier.");
   const checkin = { id:crypto.randomUUID(), date, weight };
   state.weighIns.push(checkin);
   try {
@@ -6406,7 +6496,7 @@ $("#max-form").addEventListener("submit", async (event) => {
   const lift = PROFILE_MAX_LIFTS.find((item) => item.exercise === exerciseName || (item.legacyExercises || []).includes(exerciseName));
   const currentBest=getPrBest(preset.key);
   const first=preset.optional && currentBest===null;
-  const value = Number($("#max-value").value);
+  const value = isBodyweight ? Number($("#max-value").value) : roundedMass($("#max-value").value);
   if ($("#max-value").value === "" || !Number.isFinite(value) || value < (first && isBodyweight ? 0 : 1) || value > 1000 || (isBodyweight && !Number.isInteger(value))) {
     $("#max-error").textContent = isBodyweight
       ? "Choose a bodyweight exercise and enter a whole-number rep max between 1 and 1000."
@@ -6426,7 +6516,7 @@ $("#max-form").addEventListener("submit", async (event) => {
     createdAt: new Date().toISOString()
   };
   if (!canLogDay(entry.date) || entry.date>dayWindow().today || state.restDays.includes(entry.date)) {
-    $("#max-error").textContent="Record a PR on a training day, today or yesterday.";
+    $("#max-error").textContent="Record a PR on a training day, today or earlier.";
     return;
   }
   const submitButton = $("#max-form button[type=\"submit\"]");

@@ -12,7 +12,8 @@ const Nutrition = (() => {
   const el = id => document.getElementById("n-" + id);
   const today = () => localDate(new Date());
   const data = () => state.nutrition;
-  const all = () => RiseFoods.concat(data().foods);
+  const localFoods=RiseFoods.concat(RiseBarcode.localFoods());
+  const all = () => localFoods.concat(data().foods);
   const entries = date => state.nutritionEntries.filter(e => e.date === date);
   const format = x => (+x.toFixed(2)).toLocaleString("en-ZA",{maximumFractionDigits:2});
   const unit = i => i ? "g" : "kcal";
@@ -22,7 +23,7 @@ const Nutrition = (() => {
   const uid = () => crypto.randomUUID();
   let selected = 0, food, editing, pending = false, lastAdd = "", lastTime = 0;
 
-  const catalogue = new Map(RiseFoods.map(f=>[f.id,f]));
+  const catalogue = new Map(localFoods.map(f=>[f.id,f]));
   function drawBars(day) {
     const refs=M.references(state.profile);
     const stats=M.extras(day,catalogue);
@@ -152,7 +153,7 @@ const Nutrition = (() => {
       ? "These are estimates. Compare activity levels in Training & daily activity."
       : energy ? "Macro rings illustrate one possible split during growth. Tap a ring for meal totals. Needs vary from day to day."
       : adult || M.growthEnergy(state.profile) ? "This date has no recorded estimate. Select a nutrient for amounts by meal."
-      : "Complete your height, starting weight, age, gender and activity in Edit profile for a daily estimate.";
+      : "Complete your height, starting weight, date of birth, gender and activity in Edit profile for a daily estimate.";
     if (selectedDate===today() && energy) {
       const range=M.range(state.profile);
       if (range && range[0]!==range[1]) {
@@ -220,6 +221,7 @@ const Nutrition = (() => {
   }
   // Alternative names point to the same food and saved favourites.
   const foodAliases={
+    "18158":"cookies biscuits koekies choc chip biscuits",
     "20322":"mieliemeel mielie meal","extra-french-fries":"slap chips hot chips",
     "pap":"mieliepap mielie meal maize porridge","extra-samp-cooked":"stampmielies",
     "meal-umngqusho":"samp beans umngqusho isitambu","za-maas":"amasi maas sour milk",
@@ -229,6 +231,42 @@ const Nutrition = (() => {
     "14066":"whey shake","14148":"coke cooldrink soda","14210":"espresso coffee",
     "21091":"cheese burger","21102":"chicken sandwich","21118":"hotdog"
   };
+  let onlineRequest, nextSearch=0;
+  function clearOnline() {
+    onlineRequest?.abort();
+    onlineRequest=null;
+    el("online").hidden=true;
+    el("online-search").disabled=false;
+    el("online-status").textContent="";
+    el("online-results").replaceChildren();
+  }
+  async function searchOnline() {
+    const query=el("search").value.trim(), owner=activeAccountId;
+    if(query.length<2 || onlineRequest) return;
+    const status=el("online-status");
+    if(!navigator.onLine) { status.textContent="Offline. Use the foods on this device."; return; }
+    if(Date.now()<nextSearch) { status.textContent="Wait a few seconds before searching again."; return; }
+    nextSearch=Date.now()+6100;
+    const controller=onlineRequest=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    el("online-search").disabled=true;
+    el("online-results").replaceChildren();
+    status.textContent="Searching Open Food Facts…";
+    try {
+      const items=await RiseBarcode.search(query,controller.signal);
+      if(onlineRequest!==controller || owner!==activeAccountId) return;
+      const score=rankSearch(query);
+      const rank=p=>Math.min(score(p.name),score(p.brand+" "+p.name));
+      items.sort((a,b)=>rank(a)-rank(b));
+      status.textContent=items.length ? "Choose your product and check its label before saving." : "No products found. Try a shorter name or enter the label.";
+      el("online-results").innerHTML=items.map(p=>action("lookup-code",[p.brand,p.name,p.code].filter(Boolean).join(" · "),p.code)).join("");
+    } catch {
+      if(onlineRequest===controller && owner===activeAccountId) status.textContent="Online search unavailable. Try a barcode or add a custom food.";
+    } finally {
+      clearTimeout(timeout);
+      if(onlineRequest===controller) { onlineRequest=null; el("online-search").disabled=false; }
+    }
+  }
   function results(limit=36) {
     if (typeof limit!=="number") limit=36;
     for (const button of el("log").querySelectorAll('[data-n="filter"]')) {
@@ -241,7 +279,9 @@ const Nutrition = (() => {
       .replace(/\bmielies\b/g,"sweetcorn").replace(/\bhoender\b/g,"chicken")
       .replace(/\brys\b/g,"rice").replace(/\bmelk\b/g,"milk").replace(/\bbrood\b/g,"bread")
       .replace(/\baartappels?\b/g,"potato").replace(/\bkaas\b/g,"cheese");
+    clearOnline();
     const barcode=RiseBarcode.normalize(el("search").value);
+    el("online").hidden=!!barcode || q.length<2;
     if(barcode) {
       const saved=data().foods.find(f=>f.barcode && RiseBarcode.key(f.barcode)===RiseBarcode.key(barcode));
       el("results").innerHTML=saved ? action("pick",saved.name,saved.id) :
@@ -250,7 +290,8 @@ const Nutrition = (() => {
       el("item").hidden=true;
       return;
     }
-    const terms = q.split(/\s+/).map(term => term.length>3 ? term.replace(/ies$/, "y").replace(/s$/, "") : term);
+    const score=rankSearch(q);
+    const scores=new Map();
     const group = el("group").value;
     const recent = new Map();
     if (foodFilter==="recent") {
@@ -273,16 +314,16 @@ const Nutrition = (() => {
         (group==="Drinks" && ["milk","extra-low-fat-milk-2","14209"].includes(f.id));
       if (!inGroup) return false;
       if (!q || f.barcode?.includes(q)) return true;
-      const name = normal(f.name+" "+(foodAliases[f.id] || "")).replace(/ies\b/g,"y");
-      return terms.every(term => name.includes(term));
+      const value=score(f.name,(foodAliases[f.id] || "")+(/biscuits/i.test(f.name)?" cookies koekies":""));
+      scores.set(f,value);
+      return Number.isFinite(value);
     });
     if (foodFilter==="recent") {
       const order=new Map([...recent.keys()].map((id,index)=>[id,index]));
       matches.sort((a,b)=>recent.get(b.id).localeCompare(recent.get(a.id)) || order.get(b.id)-order.get(a.id));
     }
     if (q) {
-      const relevance=f=>normal(f.name).startsWith(q) ? 0 : normal(f.name).includes(q) ? 1 : 2;
-      matches.sort((a,b)=>relevance(a)-relevance(b));
+      matches.sort((a,b)=>(scores.get(a)??0)-(scores.get(b)??0));
     }
     const list=el("results");
     const previousTop=limit>36 ? list.scrollTop : 0;
@@ -301,17 +342,18 @@ const Nutrition = (() => {
   }
   function pick(f,old=null) {
     if (!f) return;
+    clearOnline();
     food = f;
     if (old) editing = old;
     el("item").hidden = false;
     el("results").hidden = true;
     el("food").textContent = f.name;
     el("source").textContent = f.source+" · per 100 "+f.unit+" · "+line(f.base)+". Portion weights are approximate.";
-    el("portion").innerHTML = f.portions.map(([label,a],i) => option(i,label+(label===a+" "+f.unit?"":" · "+a+" "+f.unit))).join("")+option("custom","Custom "+f.unit);
+    el("portion").innerHTML = f.portions.map(([label,a],i) => option(i,(label===a+" "+f.unit?"":label+" · ")+displayMass(a)+" "+f.unit)).join("")+option("custom","Custom "+f.unit);
     const match = old ? f.portions.findIndex(([label,a]) => a===old.amount && label===old.portion) : 0;
     el("portion").value = match < 0 ? "custom" : String(match);
     el("manual").querySelector("span").textContent = "AMOUNT · "+f.unit.toUpperCase();
-    el("amount").value = old?.amount || 100;
+    el("amount").value = displayMass(old?.amount || 100);
     el("qty").value = old?.qty || 1;
     if (old) el("meal").value = old.meal;
     el("picker-title").textContent = editing ? "Edit food" : "Log food";
@@ -324,17 +366,17 @@ const Nutrition = (() => {
     const portion = food.portions[el("portion").value];
     el("manual").hidden = el("amount").disabled = !!portion;
     el("amount").required = !portion;
-    const amount = portion ? portion[1] : +el("amount").value;
+    const amount = portion ? portion[1] : roundedMass(el("amount").value);
     const qty = +el("qty").value;
     const valid = amount>=.01 && amount<=10000 && qty>=.01 && qty<=100;
     for(const button of el("item").querySelectorAll('[data-n="quantity"]')) button.setAttribute("aria-pressed",String(+button.dataset.id===qty));
     el("submit").disabled = !valid;
-    el("calc").textContent = valid ? format(amount*qty)+" "+food.unit+"  ·  "+line(M.values(food.base,amount,qty)) : "Check the portion and quantity.";
+    el("calc").textContent = valid ? displayMass(amount*qty)+" "+food.unit+"  ·  "+line(M.values(food.base,amount,qty)) : "Check the portion and quantity.";
     if (valid) return {type:"food",food:food.id,extra:food.extra??null,base:food.base,portion:portion?.[0]||"Custom",amount,qty,meal:el("meal").value,date:selectedDate};
   }
   function label(item) {
     const f = all().find(f => f.id===item.food);
-    return (item.recipeName ? item.recipeName+" · " : "")+(f?.name || "Food")+" · "+format(item.qty)+" × "+item.portion+" ("+format(item.amount*item.qty)+" "+(f?.unit || "g")+")";
+    return (item.recipeName ? item.recipeName+" · " : "")+(f?.name || "Food")+" · "+format(item.qty)+" × "+item.portion+" ("+displayMass(item.amount*item.qty)+" "+(f?.unit || "g")+")";
   }
   function mealEntries(date,meal) {
     return entries(date).filter(e => e.type==="food" && e.meal===meal);
@@ -376,19 +418,19 @@ const Nutrition = (() => {
       const f = all().find(f=>f.id===select.value);
       row.querySelector("span").textContent = f ? "AMOUNT · "+f.unit.toUpperCase() : "AMOUNT";
       amount.disabled = !f;
-      amount.value = f ? f.portions[0][1] : "";
+      amount.value = f ? displayMass(f.portions[0][1]) : "";
     }
     select.onchange = () => { update(); previewRecipe(); };
     if (item) select.value = item.food;
     update();
-    if (item) amount.value = +(item.amount*item.qty).toFixed(5);
+    if (item) amount.value = displayMass(item.amount*item.qty);
     el("ingredients").append(row);
   }
   function previewRecipe() {
     const items = [];
     for (const row of el("ingredients").children) {
       const f = all().find(f=>f.id===row.querySelector("select").value);
-      const amount = row.querySelector("input").valueAsNumber;
+      const amount = roundedMass(row.querySelector("input").valueAsNumber);
       if (f && amount>=0.01 && amount<=10000) {
         items.push({type:"food",food:f.id,amount,qty:1,extra:f.extra??null,base:f.base,portion:"Custom",meal:el("recipe-meal").value});
       }
@@ -434,12 +476,14 @@ const Nutrition = (() => {
     const foods=new Map(all().map(f=>[f.id,f]));
     el("recipe-filter").hidden=!recipes.length;
     const query=el("recipe-search").value.trim().toLowerCase();
-    const matching=recipes.filter(m=>!query || [m.name,...m.items.map(i=>foods.get(i.food)?.name||"")].some(name=>name.toLowerCase().includes(query)));
+    const score=rankSearch(query);
+    const matching=recipes.map(m=>({m,score:score(m.name,m.items.map(i=>foods.get(i.food)?.name||"").join(" "))}))
+      .filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.score-b.score).map(x=>x.m);
     el("recipe-list").innerHTML = matching.map(m=>
       '<div class="n-row"><div><strong>'+escapeHtml(m.name)+'</strong><p>'+
       escapeHtml(m.items.map(i=>{
         const f = foods.get(i.food);
-        return format(i.amount*i.qty)+" "+(f?.unit||"g")+" "+(f?.name||"Food");
+        return displayMass(i.amount*i.qty)+" "+(f?.unit||"g")+" "+(f?.name||"Food");
       }).join(" • "))+'</p><p>'+line(M.totals(m.items))+'</p></div>'+
       '<div class="n-line"><label class="field">MEAL<select>'+
       M.meals.map(x=>'<option'+(x===m.meal?" selected":"")+'>'+x+'</option>').join("")+
@@ -475,6 +519,7 @@ const Nutrition = (() => {
     draw();
   }
   function clear() {
+    clearOnline();
     endScan();
     if (el("day-dialog").open) el("day-dialog").close();
     returnPicker();
@@ -553,7 +598,7 @@ const Nutrition = (() => {
     if (owner===activeAccountId) after?.();
   }
   function log(items) {
-    if (!canLogDay(selectedDate)) return window.alert("Choose yesterday, today or tomorrow to log food.");
+    if (!canLogFood(selectedDate)) return window.alert("Choose yesterday, today or tomorrow to log food.");
     if (!items.length) return;
     const signature = JSON.stringify([selectedDate,items]);
     if (signature===lastAdd && Date.now()-lastTime<1800) return;
@@ -686,12 +731,12 @@ const Nutrition = (() => {
     el("camera").hidden=true;
     el("resume-preview").hidden=true;
     el("resume-preview").onclick=null;
-    el("camera-help").hidden=true;
+    el("camera-help").hidden=false;
     el("camera-help").open=false;
     el("capture").hidden=true;
     el("zoom").hidden=true;
     el("zoom").onclick=null;
-    el("camera-toggle").textContent="Start camera";
+    el("camera-toggle").textContent="Allow camera & scan";
   }
   function resetScan() {
     clearTimeout(typingTimer);
@@ -700,6 +745,7 @@ const Nutrition = (() => {
     request=null;
     reviewed=null;
     el("review").hidden=true;
+    el("find-name").hidden=true;
     el("scan-status").textContent="";
   }
   function endScan() {
@@ -770,7 +816,7 @@ const Nutrition = (() => {
       track?.addEventListener?.("ended",()=>{
         if (signal.aborted) return;
         stopCamera();
-        el("scan-status").textContent="Camera disconnected. Tap Start camera to retry.";
+        el("scan-status").textContent="Camera disconnected. Tap Allow camera & scan to retry.";
       },{once:true});
       let zoom;
       try { zoom=track?.getCapabilities?.().zoom; } catch { return; }
@@ -792,7 +838,7 @@ const Nutrition = (() => {
     } catch (error) {
       if (signal.aborted) return;
       const blocked=["NotAllowedError","SecurityError","PermissionDeniedError"].includes(error.name);
-      const reason=blocked ? "Camera access blocked. Allow it in site and device settings, then retry." :
+      const reason=blocked ? "Camera access is blocked. Follow the steps below, then tap Retry camera." :
         error.name==="NotReadableError" ? "Close other apps using the camera and retry." :
         error.name==="NotFoundError" ? "No camera detected." :
         error.name==="NotSupportedError" ? "This browser does not support live camera access. Open the site in Safari or Chrome." :
@@ -809,7 +855,7 @@ const Nutrition = (() => {
     if(code) {
       el("code").value=code;
       lookupCode();
-    } else el("scan-status").textContent="Tap Start camera and choose Allow if asked. You can also take a photo or enter the digits.";
+    } else startCamera();
   }
   function codeHint() {
     const digits=el("code").value.trim().replace(/[\s-]/g,"");
@@ -847,7 +893,7 @@ const Nutrition = (() => {
         info=await RiseBarcode.lookup(code,controller.signal);
         if(request!==controller || scanOwner!==activeAccountId) return;
         if(info) source="Open Food Facts · ODbL";
-        if(!info) status.textContent="Barcode read. Product not found. Enter the label once to save it for next time.";
+        if(!info) status.textContent="Barcode read, but this product isn’t in Open Food Facts. Search by name or enter the label once to remember this barcode.";
         else if(info.base.every(v=>v===null)) status.textContent="Product found, but nutrition values are missing. Enter them from the label once to save them.";
         else if(info.base.includes(null)) status.textContent="Some nutrition values are missing. Fill in the blanks from the label.";
         else status.textContent="Check the values and serving size against your label before saving.";
@@ -857,10 +903,24 @@ const Nutrition = (() => {
         status.textContent="Lookup unavailable. Retry or enter the values from the label.";
       } finally { clearTimeout(timeout); }
     }
+    if(!saved && (!info || info.base.includes(null))) {
+      el("find-name").hidden=recipeMode;
+      el("find-name").onclick=()=>{
+        const name=el("product").value;
+        endScan();
+        resetPicker();
+        el("search").value=name;
+        results();
+        el("search").focus();
+      };
+      const note=document.createElement("span");
+      note.textContent=" A barcode identifies the product. Nutrition values come from a separate listing.";
+      status.append(note);
+    }
     reviewed={code,source,saved};
     el("product").value=info?.name || "";
     el("brand").value=info?.brand || "";
-    el("size").value=info?.serving || 100;
+    el("size").value=displayMass(info?.serving || 100);
     el("basis").value=info?.unit || "";
     el("basis").disabled=!!saved;
     nutrients.forEach((id,i)=>el(id).value=info?.base[i] ?? "");
@@ -868,7 +928,7 @@ const Nutrition = (() => {
     el("scan-extras").open=!!info?.extra?.some(Number.isFinite);
     el("use-product").textContent=recipeMode ? "Save & add to recipe" : "Save & select food";
     el("review").hidden=false;
-    status.scrollIntoView({block:"nearest"});
+    status.scrollIntoView({block:"start"});
   }
   async function useProduct(event) {
     event.preventDefault();
@@ -878,7 +938,7 @@ const Nutrition = (() => {
     if(!product) return el("product").focus();
     const name=brand && !product.toLowerCase().includes(brand.toLowerCase()) ? brand+" · "+product : product;
     const f={extra:readExtras("scan"),id:saved?.id || uid(),name,product,brand,barcode:saved?.barcode || code,source,group:"Custom",
-      unit:el("basis").value,portions:[["1 serving",+el("size").value]],base:nutrients.map(id=>+el(id).value)};
+      unit:el("basis").value,portions:[["1 serving",roundedMass(el("size").value)]],base:nutrients.map(id=>+el(id).value)};
     const dialog=el("scan");
     dialog.inert=true;
     const current=reviewed;
@@ -929,7 +989,7 @@ const Nutrition = (() => {
     el("photo-pick").onclick=()=>{
       resetScan();
       stopCamera();
-      el("scan-status").textContent="Choose a clear photo or tap Start camera to scan live.";
+      el("scan-status").textContent="Choose a clear photo or tap Allow camera & scan to scan live.";
       el("photo").click();
     };
     el("take-photo").onclick=()=>{
@@ -972,7 +1032,7 @@ const Nutrition = (() => {
     window.addEventListener("pagehide",endScan);
     document.addEventListener("visibilitychange",()=>{ if(document.hidden && camera && el("video").srcObject) {
       stopCamera();
-      el("scan-status").textContent="Camera paused. Tap Start camera to resume.";
+      el("scan-status").textContent="Camera paused. Tap Allow camera & scan to resume.";
     } });
   }
   function init() {
@@ -988,10 +1048,10 @@ const Nutrition = (() => {
     el("recipe-meal").innerHTML = M.meals.map(m=>option(m,m)).join("");
     el("recipe").addEventListener("submit",saveRecipe);
     el("recipe").addEventListener("input",previewRecipe);
-    el("group").innerHTML = option("","All foods")+[...new Set(RiseFoods.map(f=>f.group)),"Custom"].map(g=>option(g,g)).join("");
+    el("group").innerHTML = option("","All foods")+[...new Set(localFoods.map(f=>f.group)),"Custom"].map(g=>option(g,g)).join("");
     el("meal").innerHTML = el("from-meal").innerHTML = M.meals.map(m => option(m,m)).join("");
     const activity = $("#profile-activity");
-    activity.innerHTML = option("","Select activity level")+M.activities.map(([name],i)=>option(i,name)).join("");
+    activity.innerHTML = option("","Select activity level")+M.activities.map(([name,description],i)=>option(i,name+" · "+description)).join("");
     $("#activity-guide").innerHTML = M.activities.map(([name,desc])=>'<div><b>'+name+'</b> · '+desc+'</div>').join("");
     $("#nutrition-view").addEventListener("click",click);
     $("#log-day-food").addEventListener("click",openDayFood);
@@ -1001,6 +1061,7 @@ const Nutrition = (() => {
       if (!el("day-dialog").open) returnPicker();
     });
     $("#nutrition-date").addEventListener("change",e=>go(e.target.value));
+    el("online-search").onclick=searchOnline;
     el("search").addEventListener("input",results);
     el("search").addEventListener("keydown",event=>{
       if(event.key!=="Enter" || event.isComposing || el("results").hidden) return;
@@ -1029,7 +1090,7 @@ const Nutrition = (() => {
       const name = el("name").value.trim();
       if (!name || all().some(f=>f.name.toLowerCase()===name.toLowerCase())) return alert("Enter a unique food name.");
       const f = {name,id:uid(),extra:readExtras("custom"),unit:el("unit").value,base:["energy","p","c","f"].map(k=>+el(k).value),
-        group:"Custom",source:"Your label",portions:[["1 serving",+el("serving").value]]};
+        group:"Custom",source:"Your label",portions:[["1 serving",roundedMass(el("serving").value)]]};
       commit(()=>data().foods.push(f),()=>{
         el("custom-form").reset();
         el("custom").open=false;
