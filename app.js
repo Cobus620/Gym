@@ -3396,7 +3396,7 @@ function finishDayEditor(selector) {
   return true;
 }
 function openDayEditor(selector,focus) {
-  if(!requireDay()) return;
+  if(selector!==".goal-form-panel" && !requireDay()) return;
   if(selector===".checkin-card" && selectedDate>dayWindow().today) return;
   if(selector===".max-log-panel" && (selectedDate>dayWindow().today || state.restDays.includes(selectedDate))) {
     $("#day-help").textContent="Log a PR after training, today or earlier. Cancel rest first if needed.";
@@ -3458,7 +3458,7 @@ function renderSelectedDay() {
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
   const days=dayWindow(), allowed=canLogDay(selectedDate,days), future=selectedDate>days.today;
   $("#jump-today").hidden=isToday;
-  for(const button of $$("#day-actions button")) button.disabled=!allowed;
+  $("#day-goal").disabled=false; // Goal dates are independent of the workout window.
   $("#toggle-rest-day").disabled=!planned && !canRest(selectedDate,days);
   $("#day-weight").disabled=!allowed || future;
   $("#log-day-food").disabled=!canLogFood(selectedDate,days);
