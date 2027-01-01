@@ -413,7 +413,31 @@ body .button.button-secondary:enabled { border-color:#ffffff20; background-color
 #overview-view .streak-pill { border:1px solid #ffad6044; font-weight:650; }
 #resume-workout:not([hidden]) { width:100%; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center; color:var(--lime); background:#15161df2; border:1px solid var(--rank-line); padding:14px 16px; border-radius:14px; font:inherit; cursor:pointer; margin-bottom:14px; }
 #resume-detail { font-size:.9rem; color:var(--muted-copy); }
-#week-summary { font-size:.84rem; font-weight:600; color:var(--muted-copy); margin-top:12px; }
+#day-help:empty { display:none; }
+.training-totals { display:grid; gap:4px; color:var(--muted-copy); font-size:.84rem; line-height:1.35; }
+.training-totals b { color:var(--lime); font-variant-numeric:tabular-nums; }
+#home-calendar .calendar-legend { border-top:1px solid var(--line); margin-top:14px; padding-top:13px; }
+#home-calendar .day-key { display:grid; grid-template-columns:1fr; gap:7px; }
+#home-calendar .day-key span { display:grid; grid-template-columns:16px 1fr; gap:10px; align-items:center; }
+#home-calendar .day-key i { width:14px; height:14px; justify-self:center; }
+#jump-today { align-items:center; justify-content:center; }
+#jump-today:not([hidden]) { display:inline-flex; }
+.app-update:disabled:empty { color:transparent; opacity:.25; background:none; box-shadow:none; border:1px solid var(--muted-copy); cursor:default; }
+.topbar-right .app-update:empty { width:44px; min-height:36px; }
+#auth-form .app-update:empty { min-height:32px; }
+@media(max-width:740px) {
+  .training-totals { font-size:clamp(.72rem,3.1vw,.82rem); }
+  .topbar-right .app-update { min-width:0; padding-inline:8px; font-size:.8rem; }
+  .topbar .breadcrumb { min-width:max-content; }
+  .topbar .topbar-right { min-width:0; justify-content:flex-end; }
+  .topbar #phone-shop { padding-inline:8px; }
+  .side-nav .nav-link::after { font-size:clamp(.68rem,3vw,.78rem); letter-spacing:0; }
+  #home-calendar .day-key { gap:5px; }
+}
+@media(max-width:385px) {
+  .topbar-right .app-update:not(:empty) { font-size:0; width:40px; height:44px; padding:0; }
+  .topbar-right .app-update:not(:empty)::after { content:"↻"; font-size:1.5rem; }
+}
 #home-calendar .calendar-day.selected { outline:2px solid var(--lime); outline-offset:-2px; }
 #home-calendar .calendar-day.today:not(.selected) { text-decoration:underline; text-underline-offset:3px; }
 #day-actions #log-selected-day:enabled { background:var(--lime); color:#101116; border-color:transparent; font-weight:750; }

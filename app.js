@@ -2002,18 +2002,43 @@ function showOfflineReadiness() {
     "Waiting for the offline download. Stay connected until it finishes.";
 }
 
+// Do not reload after interaction, on an account action or while saving changes.
+let websiteInUse=false;
+for(const event of ["pointerdown","keydown","input","submit"]) {
+  window.addEventListener(event,()=>{websiteInUse=true;},{capture:true,once:true});
+}
+function canRefreshWebsite() {
+  return !websiteInUse && performance.now()<20000 && !location.search && !location.hash &&
+    !recoverySession && !writingVault && !uploading && !pendingFor(activeAccountId) &&
+    !$("#auth-submit").disabled && !$("#session-modal").open && !$("#setup-complete").open;
+}
 function watchUpdates(registration, workers) {
   const buttons = $$(".app-update");
   let waiting = null;
   let applying = false;
   let changed = false;
   let timer;
-  const offer = worker => {
-    waiting = worker;
+  const display=window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)");
+  const installed=()=>display.matches || navigator.standalone===true;
+  function paint() {
+    const available=!!waiting || changed;
     for (const button of buttons) {
-      button.hidden = false;
-      button.disabled = false;
-      button.textContent = "Update app";
+      button.hidden=!installed();
+      button.disabled=!available || applying;
+      button.textContent=!available ? "" : applying ? "Updating…" : "Update app";
+      button.setAttribute("aria-label",button.textContent || "App up to date");
+      button.title=button.getAttribute("aria-label");
+    }
+  }
+  display.addEventListener?.("change",paint);
+  paint();
+  const offer = worker => {
+    waiting=worker;
+    paint();
+    // Browser tabs adopt a cached release at startup, never interrupt a live workout.
+    if(!installed() && worker && !applying && canRefreshWebsite()) {
+      applying=true;
+      worker.postMessage({type:"APPLY_UPDATE"});
     }
   };
   const watch = worker => {
@@ -2026,7 +2051,8 @@ function watchUpdates(registration, workers) {
   };
   const initial = workers.controller;
   workers.addEventListener("controllerchange", () => {
-    if (applying) return location.reload();
+    if (applying && (installed() || canRefreshWebsite())) return location.reload();
+    applying=false;
     if (initial || waiting) {
       changed = true;
       offer(null);
@@ -2046,7 +2072,7 @@ function watchUpdates(registration, workers) {
     const worker = registration.waiting || waiting;
     if (!worker || worker.state !== "installed") return location.reload();
     applying = true;
-    for (const b of buttons) { b.disabled = true; b.textContent = "Updating…"; }
+    paint();
     worker.postMessage({type:"APPLY_UPDATE"});
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -2060,6 +2086,7 @@ function watchUpdates(registration, workers) {
     lastCheck = Date.now();
     registration.update().catch(() => { lastCheck = 0; });
   }
+  if(!installed()) checkForUpdate();
   window.addEventListener("online",checkForUpdate);
   document.addEventListener("visibilitychange",checkForUpdate);
   setInterval(checkForUpdate, 30*60*1000);
@@ -2727,11 +2754,15 @@ function renderAvatarPicker() {
 function renderOverview(progress = getProgress()) {
   const today=localDate(new Date());
   const sessions = uniqueWorkouts(state.sessions).filter(s=>sessionGems(s,today)).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
-  const now = new Date();
-  const thisMonth = sessions.filter((session) => {
-    const date = dateFromKey(session.date);
-    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-  }).length;
+  const [monday] = weekFor(today);
+  const days = [...new Set(sessions.map(session=>session.date))];
+  const trainingCount=(id,count,period)=>{
+    const number=$(id);
+    number.textContent=String(count);
+    number.nextSibling.textContent=" training "+(count===1?"day":"days")+" this "+period;
+  };
+  trainingCount("#days-week",days.filter(key=>key>=monday).length,"week");
+  trainingCount("#days-month",days.filter(key=>key.slice(0,7)===today.slice(0,7)).length,"month");
   const weight = currentWeight();
   const weightDelta = weight - Number(state.profile.weight);
   $("#stat-rank").textContent = progress.current.name;
@@ -2743,7 +2774,6 @@ function renderOverview(progress = getProgress()) {
     ? `${formatXP(progress.next.threshold-progress.score)} to ${progress.next.name}`
     : "Top rank reached";
   $("#stat-sessions").textContent = String(sessions.length);
-  $("#sessions-this-month").textContent = `${thisMonth} this month`;
   $("#stat-weight").textContent = Number.isFinite(weight) ? weight.toFixed(1) : "—";
   $("#weight-change").textContent = `${weightDelta > 0 ? "+" : ""}${weightDelta.toFixed(1)} kg from start`;
   $("#weight-change").classList.toggle("accent-text", weightDelta >= 0);
@@ -3257,10 +3287,6 @@ function renderCalendar() {
   const today = localDate(new Date());
   const calendar = $("#calendar-days");
   const [monday,sunday] = weekFor(selectedDate);
-  const trained=[...workoutDays].filter(key=>key>=monday && key<=sunday && key<=today).length;
-  const planned=state.plans.filter(plan=>plan.date>=monday && plan.date<=sunday).length;
-  $("#week-summary").textContent=trained+" training "+(trained===1?"day":"days")+
-    (today>=monday && today<=sunday ? " this week" : " in selected week")+(planned?" · "+planned+" planned":"");
   const shortDay = {day:"numeric",month:"short"};
   $("#week-range").textContent = formatDate(monday,monday.slice(0,7) === sunday.slice(0,7) ? {day:"numeric"} : shortDay)
     + " – " + formatDate(sunday,shortDay);
@@ -3296,11 +3322,7 @@ function renderCalendar() {
     nutritionDay.addEventListener("click", () => Nutrition.go(key));
     $("#n-days").appendChild(nutritionDay);
   }
-  const count = state.sessions.filter((session) => {
-    const date = dateFromKey(session.date);
-    return date.getMonth() === month && date.getFullYear() === year;
-  }).length;
-  $("#calendar-count").textContent = `${count} ${count === 1 ? "session" : "sessions"}`;
+
 }
 
 function workoutReward(session,today) {
@@ -3357,7 +3379,7 @@ async function resolvePlan(plan,log) {
 
 function requireDay() {
   if(canLogDay(selectedDate)) return true;
-  $("#day-help").textContent="Choose any past date or up to 10 days ahead.";
+  $("#day-help").textContent="This date is outside the workout window.";
   return false;
 }
 
@@ -3431,7 +3453,7 @@ function renderSelectedDay() {
   const planned = state.restDays.includes(selectedDate);
   const isRestDay = !sessions.length && planned;
   const isToday = selectedDate === localDate(new Date());
-  $("#selected-date-title").textContent = isToday ? "Today" : formatDate(selectedDate, { weekday: "long", month: "short", day: "numeric" });
+  $("#selected-date-title").textContent = formatDate(selectedDate, { weekday: "long" });
   $("#selected-date-badge").textContent = formatDate(selectedDate, { month: "short", day: "numeric" }).toUpperCase();
   const days=dayWindow(), allowed=canLogDay(selectedDate,days), future=selectedDate>days.today;
   $("#jump-today").hidden=isToday;
@@ -3444,10 +3466,7 @@ function renderSelectedDay() {
   $("#today-label").textContent=formatDate(selectedDate,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
   $("#log-selected-day").textContent=future ? "Plan workout" : "Workout";
   $("#toggle-rest-label").textContent=planned ? "Cancel rest" : "Rest";
-  $("#day-help").textContent=!allowed ? "Workouts can be planned up to 10 days ahead." :
-    planned ? "Rest planned. Cancel rest to add a workout." :
-    future ? "Plan a workout. Log it on or after the selected day. Weight check-ins cannot be planned." :
-    "Log any past workout or plan up to 10 days ahead. Rest can be planned for tomorrow.";
+  $("#day-help").textContent="";
   renderPlans(selectedDate, days);
   const content = $("#selected-day-content");
   const records = $("#n-day-records");
@@ -3455,7 +3474,7 @@ function renderSelectedDay() {
   $("#n-day-logs summary").textContent = "Manage logs · " + formatDate(selectedDate);
   if (!sessions.length && !weighIns.length && !nutritionEntries.length && !isRestDay) {
     records.textContent = "No activity logged.";
-    content.innerHTML = state.plans.some(p=>p.date===selectedDate) ? "" : `<div class="day-empty"><span class="empty-calendar-icon">＋</span><strong>${future ? "No plans yet" : allowed ? "Ready to log?" : "No activity logged"}</strong><p>${future ? "Plan a workout up to 10 days ahead." : allowed ? "Choose Workout to add sets." : "Select a different date to see your training."}</p></div>`;
+    content.replaceChildren();
     return;
   }
   const removals = [];
@@ -4451,7 +4470,7 @@ function paintBackdrop(view) {
 
 // Keep each stop tied to a real control so the tour follows the user's theme and layout.
 const TOUR_STEPS = [
-  ["overview", "#home-calendar", "Pick a training day", "Log workouts on any past date or plan up to 10 days ahead. Weight check-ins are for today or earlier."],
+  ["overview", "#home-calendar", "Pick a training day", "Choose a date to log a workout or check in with Bodyweight. The totals above count each training day once."],
   ["overview", ".stats-grid .stat-card", "Climb the ranks", "Training days and personal bests earn XP. The bar shows how far you are from your next rank."],
   ["progress", "#muscle-map .mm-map", "See what you’ve trained", "Select a muscle to see its level. Under Charts, tap a result or use the arrows to compare personal bests."],
   ["nutrition", "#n-wheel", "Track your meals", "Search offline or tap Search Open Food Facts to send a food name online. Tap Scan barcode and allow the camera when prompted. Check values against the label."],
@@ -4560,7 +4579,7 @@ for (const link of $$(".nav-link")) {
   const view = link.dataset.view;
   link.addEventListener("click", () => navigateTo(view));
   if (primaryTabs.includes(view)) {
-    link.dataset.phoneLabel = view === "overview" ? "Home" : link.textContent.trim();
+    link.dataset.phoneLabel = link.textContent.trim();
     continue;
   }
   const item = document.createElement("button");
@@ -4694,7 +4713,7 @@ $("#next-month").addEventListener("click", () => {
 Nutrition.init();
 $("#toggle-rest-day").addEventListener("click", async () => {
   if (!state.restDays.includes(selectedDate) && !canRest(selectedDate)) {
-    $("#day-help").textContent="Rest can only be planned for tomorrow, on a day without training.";
+    $("#day-help").textContent="Rest is unavailable for this date.";
     return;
   }
   const previousRestDays = [...(state.restDays || [])];

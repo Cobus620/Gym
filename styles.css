@@ -366,7 +366,7 @@ h1 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 35px); line-height: 1.16; }
 .progression-empty p { margin: 0; color: var(--muted-copy); font-size: var(--label-size); line-height: 1.5; max-width: 260px; }
 .progression-tooltip { position: fixed; pointer-events: none; visibility: hidden; padding: 8px 10px; border-radius: 7px; background: #141612; border: 1px solid #353a31; box-shadow: 0 10px 30px rgba(0,0,0,.45); color: #e2e5dc; font-size: var(--label-size); line-height: 1.45; z-index: 60; max-width: 240px; }
 .progression-tooltip strong { display: block; color: var(--lime); font-size: var(--label-size); margin-bottom: 2px; }
-.profile-layout { display: grid; grid-template-columns: 1fr 1.1fr; gap: 14px; }
+.profile-layout { display:grid; grid-template-columns:minmax(0,1fr); }
 .profile-card, .checkin-card { padding: 20px; }
 .profile-card-top { display: flex; align-items: center; gap: 13px; }
 .profile-avatar-button { position: relative; width: 58px; height: 58px; flex: 0 0 58px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
@@ -1179,7 +1179,6 @@ dialog[open] { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   #phone-profile .avatar { width:36px; height:36px; }
   .topbar-right { gap:6px; }
   .topbar-right .button { min-height:44px; padding:8px 12px; font-size:14px; }
-  .topbar:has(.app-update:not([hidden])) .breadcrumb { display:none; }
   #phone-menu #install-app { width:100%; margin-top:12px; }
   #badge-toast:not([hidden]) { bottom:calc(var(--dock) + 10px); }
   .view { padding-top:14px; }
@@ -1349,8 +1348,14 @@ dialog.setup-screen {
 .fold { display:block; }
 .fold > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; list-style:none; cursor:pointer; font-weight:650; color:var(--text); }
 .fold > summary::-webkit-details-marker { display:none; }
-.fold > summary::after { content:"+"; font-size:1.25rem; color:var(--lime); }
-.fold[open] > summary::after { content:"−"; }
+.fold > summary::after {
+  content:""; width:9px; height:9px; flex:none; margin:0 5px 4px 12px;
+  border:solid var(--lime); border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.fold[open] > summary::after { transform:rotate(225deg); margin-block:4px 0; }
+@media (prefers-reduced-motion:no-preference) {
+  .fold > summary::after { transition:transform .16s ease; }
+}
 .fold[open] > summary { margin-bottom:8px; }
 .fold:not(.panel) { border-top:1px solid #ffffff21; margin-top:16px; }
 #profile-form .fold { margin-top:0; }
@@ -1412,7 +1417,7 @@ dialog.setup-screen {
   #week-prev,#week-next { font-size:24px; min-width:38px; }
   #week-range { flex:1; text-align:center; font-size:.875rem; line-height:1.2; }
   #calendar-range { border-radius:12px; background:var(--rank-surface); border:1px solid var(--rank-line); padding-inline:11px; }
-  #home-calendar[data-range="week"] :is(.panel-heading,.calendar-legend,.calendar-day:not(.in-week)),
+  #home-calendar[data-range="week"] :is(.panel-heading,.calendar-day:not(.in-week)),
   #home-calendar[data-range="month"] :is(#week-prev,#week-next,#week-range,.panel-heading > div:first-child) { display:none; }
   #home-calendar[data-range="month"] .week-tools { justify-content:flex-end; }
   #home-calendar[data-range="month"] .calendar-controls { width:100%; justify-content:space-between; }

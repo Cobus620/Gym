@@ -28,8 +28,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="styles.css?v=45" />
-    <link rel="stylesheet" href="finish.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=46" />
+    <link rel="stylesheet" href="finish.css?v=10" />
   </head>
   <body>
     <div class="wolf-backdrop" aria-hidden="true">
@@ -94,7 +94,7 @@
     </div>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="#" aria-label="ASCND home">
+        <a class="brand" href="#" aria-label="ASCND overview">
           <img class="brand-mark" src="./icon-192.png?v=13" alt="">
           <span class="brand-wordmark">ASCND<span class="brand-period">_</span></span>
         </a>
@@ -137,7 +137,7 @@
               <img src="tab-gems.svg" width="21" height="21" alt=""><span id="phone-balance"></span>
             </button>
             <span class="today-label" id="today-label"></span>
-        <button type="button" class="button button-primary app-update" hidden>Update app</button>
+        <button type="button" class="button button-primary app-update" hidden disabled aria-label="App up to date"></button>
             <button class="button button-secondary install-app-button" id="install-app" type="button" hidden>Install app</button>
             <button class="button button-primary top-log-button" id="open-session"><span aria-hidden="true">＋</span><span class="log-label">Log session</span></button>
           </div>
@@ -162,7 +162,10 @@
             <article class="stat-card">
               <div class="stat-top"><span>Total sessions</span></div>
               <div class="stat-value"><span id="stat-sessions">0</span></div>
-              <div class="stat-foot"><span class="accent-text" id="sessions-this-month">0 this month</span></div>
+              <div class="training-totals">
+                <span><b id="days-week">0</b> training days this week</span>
+                <span><b id="days-month">0</b> training days this month</span>
+              </div>
             </article>
             <article class="stat-card">
               <div class="stat-top"><span>Body weight</span></div>
@@ -186,7 +189,7 @@
                 <button type="button" id="week-prev" aria-label="Previous week">‹</button>
                 <strong id="week-range" aria-live="polite"></strong>
                 <button type="button" id="week-next" aria-label="Next week">›</button>
-                <button type="button" id="jump-today">Today</button>
+                <button type="button" id="jump-today" aria-label="Return to current date"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 10h18"/><circle fill="currentColor" cx="12" cy="15.5" r="1.6"/></svg></button>
                 <button type="button" id="calendar-range" aria-expanded="false" aria-controls="calendar-days">Month</button>
               </div>
               <div class="panel-heading">
@@ -201,19 +204,18 @@
                 <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
               </div>
               <div class="calendar-days" id="calendar-days"></div>
-              <div id="week-summary"></div>
               <div class="calendar-legend"><div class="day-key">
                   <span><i class="key-train"></i>Trained</span>
                   <span><i class="key-plan"></i>Planned workout</span>
                   <span><i class="key-rest"></i>Planned rest</span>
                   <span><i class="key-log"></i>Food logged</span>
                   <span><i class="key-done"></i>Nutrition met</span>
-                </div><span><b id="calendar-count">0 sessions</b> this month</span></div>
+                </div></div>
             </section>
 
             <section class="panel selected-day-panel">
               <div class="panel-heading selected-day-heading">
-                <div><h2 id="selected-date-title">Today</h2></div>
+                <div><h2 id="selected-date-title"></h2></div>
                 <span class="date-badge" id="selected-date-badge"></span>
               </div>
               <div class="selected-day-content" id="selected-day-content"></div>
@@ -658,19 +660,9 @@
               <h3 class="settings-label">Device &amp; account</h3>
               <p id="offline-access" role="status"></p>
               <button class="button button-secondary full-button" id="lock-account" type="button">Sign out and lock</button>
-              <details class="fold"><summary>Reset options</summary>
-                <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
-              </details>
+              <button class="button button-danger full-button" id="reset-account" type="button">Reset account</button>
             </section>
-            <section class="panel checkin-card">
-              <div class="panel-heading"><div><p class="eyebrow">KEEP YOUR NUMBERS CURRENT</p><h2>Weight check-in</h2></div><span class="stat-icon">↗</span></div>
-              <p class="checkin-copy">Check-ins keep your starting weight unchanged.</p>
-              <form id="checkin-form" class="checkin-form">
-                <label for="checkin-weight">CURRENT WEIGHT <span>KG</span></label>
-                <div class="input-with-action"><input id="checkin-weight" name="weight" type="number" min="1" max="500" step="any" placeholder="72.5" required /><button class="button button-primary" type="submit">Save check-in</button></div>
-              </form>
-              <div class="checkin-history" id="checkin-history"></div>
-            </section>
+
           </div>
           <details class="panel baseline-panel fold"><summary>Starting strength</summary><div class="markers-grid" id="baseline-markers"></div></details>
         </section>
@@ -996,7 +988,7 @@
         <div class="modal-top"><strong class="account-brand">ASCND</strong><img class="modal-logo" src="./icon-192.png?v=13" alt="">
         </div>
         <p class="eyebrow"><span class="status-dot"></span> ASCND ACCOUNT ACCESS</p>
-        <button type="button" class="button button-primary app-update" hidden>Update app</button>
+        <button type="button" class="button button-primary app-update" hidden disabled aria-label="App up to date"></button>
         <h2 id="auth-title">Log in to ASCND</h2>
         <p class="modal-intro" id="auth-description">Use the same email and password on your computer and phone.</p>
         <button class="button button-secondary auth-create-account" type="button" id="google-login" style="background:white;color:#202124;width:100%;gap:10px;margin-bottom:16px">
@@ -1076,6 +1068,17 @@
         <details class="n-extra" id="n-scan-extras"></details><button class="button button-primary" id="n-use-product">Save &amp; select</button>
       </form>
     </dialog>
+    <div hidden>
+            <section class="panel checkin-card">
+              <div class="panel-heading"><div><p class="eyebrow">KEEP YOUR NUMBERS CURRENT</p><h2>Weight check-in</h2></div><span class="stat-icon">↗</span></div>
+              <p class="checkin-copy">Check-ins keep your starting weight unchanged.</p>
+              <form id="checkin-form" class="checkin-form">
+                <label for="checkin-weight">CURRENT WEIGHT <span>KG</span></label>
+                <div class="input-with-action"><input id="checkin-weight" name="weight" type="number" min="1" max="500" step="any" placeholder="72.5" required /><button class="button button-primary" type="submit">Save check-in</button></div>
+              </form>
+              <div class="checkin-history" id="checkin-history"></div>
+            </section>
+    </div>
     <dialog class="modal" id="day-editor" aria-labelledby="day-caption">
       <div class="modal-form">
         <button class="text-button" type="button" id="day-back">← Overview</button>
@@ -1170,7 +1173,7 @@
     <script src="./friends.js?v=5"></script>
     <script src="./muscles.js?v=21"></script>
     <script src="./timer.js?v=3"></script>
-    <script src="./app.js?v=80"></script>
+    <script src="./app.js?v=81"></script>
     <script src="./progress-card.js?v=2"></script>
   </body>
 </html>
